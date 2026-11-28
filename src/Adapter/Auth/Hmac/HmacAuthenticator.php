@@ -85,16 +85,16 @@ final class HmacAuthenticator implements Authenticator
             throw new AuthException('Invalid credential', HttpStatus::UNAUTHORIZED);
         }
 
-        // validate that the content matches the content-sha256 hash
+        // Only a zero-byte body requires no digest, as in the request signer.
         $content = (string) $request->getBody();
-        if (!empty($content) && !$request->hasHeader('X-Content-SHA256')) {
-            throw new AuthException(
-                'X-Content-SHA256 header is required with content',
-                HttpStatus::UNPROCESSABLE_ENTITY
-            );
-        }
+        if ($content !== '') {
+            if (!$request->hasHeader('X-Content-SHA256')) {
+                throw new AuthException(
+                    'X-Content-SHA256 header is required with content',
+                    HttpStatus::UNPROCESSABLE_ENTITY
+                );
+            }
 
-        if (!empty($content)) {
             $contentHash = hash('sha256', $content);
             if (!hash_equals($contentHash, $request->getHeaderLine('X-Content-SHA256'))) {
                 throw new AuthException('Invalid content hash', HttpStatus::BAD_REQUEST);
