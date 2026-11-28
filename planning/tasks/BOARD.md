@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | ready-for-agent | — |
+| Ready Frontier | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,7 +40,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 3 | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | — (standalone chore) | ready-for-agent | — | — |
+| 4 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | — (standalone bug) | ready-for-agent | — | — |
 | 5 | [TASK-00238](00238-TASK.md) | Prepare Common v1.2.1 | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00239](00239-TASK.md) | Prepare Common v1.3.1 | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00240](00240-TASK.md) | Prepare Common v1.4.3 | — (standalone bug) | ready-for-agent | — | — |
@@ -50,7 +50,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 4 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | — (standalone bug) | ready-for-agent | [TASK-00236](00236-TASK.md) | — |
+| None | — | — | — | — | — | — |
 
 ## Needs Info
 
@@ -78,6 +78,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 1 | [TASK-00235](00235-TASK.md) | Prepare Common v1.0.1 | — (standalone bug) | done | — | [PR #341](https://github.com/johnnickell/fight-common/pull/341) |
 | 1 | [TASK-00242](00242-TASK.md) | Let Composer derive the Common 1.0 package version from Git tags | — (standalone bug) | done | — | [PR #342](https://github.com/johnnickell/fight-common/pull/342) |
 | 2 | [TASK-00234](00234-TASK.md) | Align signed request body integrity checks in Common | — (standalone bug) | done | — | [PR #343](https://github.com/johnnickell/fight-common/pull/343) |
+| 3 | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | — (standalone chore) | done | — | [PR #346](https://github.com/johnnickell/fight-common/pull/346) |
 <!-- /planning:board -->
 
 ## Wayfinder
