@@ -63,7 +63,7 @@ final readonly class SymfonyMessageSerializer implements SerializerInterface
             );
         }
 
-        $stamps = $this->decodeStamps($encodedEnvelope);
+        $stamps = $this->decodeStamps($encodedEnvelope['headers'] ?? []);
         $body = $encodedEnvelope['body'];
 
         try {
@@ -108,16 +108,15 @@ final readonly class SymfonyMessageSerializer implements SerializerInterface
     /**
      * Decodes serialized transport stamps from envelope headers
      *
-     * @param array{body: string, headers?: array<string, string>} $encodedEnvelope
+     * @param array<string, string> $headers
      *
      * @return array<int, object>
      *
      * @throws MessageDecodingFailedException|ErrorException
      */
-    private function decodeStamps(array $encodedEnvelope): array
+    private function decodeStamps(array $headers): array
     {
         $stamps = [];
-        $headers = $encodedEnvelope['headers'] ?? [];
 
         foreach ($headers as $name => $value) {
             if (!str_starts_with((string) $name, self::STAMP_HEADER_PREFIX)) {
