@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00234](tasks/00234-TASK.md) | Align signed request body integrity checks in Common | in-progress | — |
+| Ready Frontier | [TASK-00235](tasks/00235-TASK.md) | Prepare Common v1.0.1 | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
