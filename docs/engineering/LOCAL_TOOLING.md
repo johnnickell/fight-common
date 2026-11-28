@@ -76,6 +76,19 @@ Run the public `bin/down --worktree PATH` first, independently of source/deliver
 native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
+From a checkout outside the target, check for consumers before disposing of known ignored output:
+
+```sh
+./bin/runtime check-consumers --worktree /absolute/registered/path
+```
+
+Run the command after isolated teardown. Exit zero and `consumers_absent: true` identify the checkout
+that was inspected. An idle running container can retain a parent bind mount if its processes can be
+inspected and none uses the checkout. A direct mount, a live consumer, or incomplete visibility
+holds disposal. Keep the shared stack running. A pass is a point-in-time observation. Identify the
+specific disposable outputs separately, preserve evidence and unknown files, and run the full
+`finish` checks at source retirement.
+
 After required independent acceptance, exact publication verification and durable outcome recording, run from
 the canonical safe checkout:
 
@@ -110,8 +123,11 @@ application or QA environments use the Docker-first path above.
 ## Local QA
 
 Use the isolated Docker environment and the focused or full project gate above for library QA.
-Browser HTTPS is supplied by the framework checkout that hosts the library. Keep that application's
-runtime and this repository's test services in their respective Compose projects.
+Common's PHP, MySQL and PostgreSQL stack has no browser application or ingress route.
+For a browser check, start the consuming application's isolated environment using its own runbook,
+confirm its ingress maps the worktree hostname to that environment, then open its reported HTTPS URL
+and exercise the intended action. Tear down the application's route and stack with its own tools.
+For Common alone, finish with `./bin/down --worktree "$PWD"` from the isolated checkout.
 
 ## Maintainer ownership
 

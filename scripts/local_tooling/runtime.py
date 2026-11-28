@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .preparation import resolve
+from .preparation import live_linked_checkout, resolve
 from .resources import Hold, native_ids, query, registrations, require, run, text, write_private
 
 
@@ -195,7 +195,7 @@ def down(root, selector=None):
 def main(root):
     os.umask(0o077)
     parser = argparse.ArgumentParser(prog='runtime.py', description=__doc__)
-    parser.add_argument('action', choices=('up', 'down', 'docker', 'inspect', 'finish', 'image-name'))
+    parser.add_argument('action', choices=('up', 'down', 'docker', 'inspect', 'check-consumers', 'finish', 'image-name'))
     parser.add_argument('--worktree')
     parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--outcome')
@@ -209,6 +209,14 @@ def main(root):
     if args.action == 'down':
         require(not argv, 'Unexpected down arguments')
         down(root, args.worktree)
+        return 0
+    if args.action == 'check-consumers':
+        from .source import check_consumers
+        require(args.worktree and not (argv or args.build_only or args.outcome or args.published_oid or args.pr),
+                'check-consumers requires only --worktree PATH')
+        safe, checkout = live_linked_checkout(root, args.worktree)
+        check_consumers(checkout, safe)
+        print(json.dumps({'checkout': str(checkout), 'consumers_absent': True}))
         return 0
     if args.action == 'finish':
         require(not argv and args.worktree and args.outcome and args.published_oid and args.pr,

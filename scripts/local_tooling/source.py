@@ -78,7 +78,7 @@ def readonly_docker_handles(output, safe):
             qualified.add(pid)
 
 
-def check(checkout, safe):
+def check_consumers(checkout, safe):
     # Exact/child mounts always hold, including stopped containers. Parent-only
     # exposure needs positive live qualification, not shared shutdown.
     ids = text(['docker', 'ps', '-aq'], safe).splitlines()
@@ -97,6 +97,10 @@ def check(checkout, safe):
     # Docker VM handles are not an active task; unknown readers/writers still hold.
     if result.stdout.strip():
         readonly_docker_handles(result.stdout, safe)
+
+
+def check(checkout, safe):
+    check_consumers(checkout, safe)
     for directory, dirs, files in os.walk(checkout, followlinks=False):
         for path in [Path(directory), *(Path(directory) / name for name in [*dirs, *files])]:
             info = path.lstat()
