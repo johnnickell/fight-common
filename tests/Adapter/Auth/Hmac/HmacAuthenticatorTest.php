@@ -7,6 +7,7 @@ namespace Fight\Test\Common\Adapter\Auth\Hmac;
 use Fight\Common\Adapter\Auth\Hmac\HmacAuthenticator;
 use Fight\Common\Adapter\Auth\Hmac\HmacMethods;
 use Fight\Common\Application\Auth\Exception\AuthException;
+use Fight\Common\Application\HttpFoundation\HttpStatus;
 use Fight\Common\Domain\Auth\NonceRepository;
 use Fight\Common\Domain\Auth\Nonce;
 use Fight\Common\Domain\Exception\DomainException;
@@ -323,6 +324,43 @@ class HmacAuthenticatorTest extends UnitTestCase
 
         $this->expectException(AuthException::class);
         $authenticator->validate($request);
+    }
+
+    #[DataProvider('invalidBodyIntegrity')]
+    public function test_that_validate_reports_body_integrity_failure_before_signature_validation(
+        array $bodyHeaders,
+        int $expectedCode,
+        string $expectedMessage
+    ): void {
+        $timestamp = 1700000000;
+        $request = new ServerRequest('POST', 'https://example.test/api', [
+            ...$bodyHeaders,
+            'Authorization' => 'HMAC-SHA256',
+            'Credential' => self::PUBLIC_KEY,
+            'Signature' => 'invalid-signature',
+            'X-Timestamp' => (string) $timestamp,
+            'X-Nonce' => 'fixture-nonce',
+        ], '0', serverParams: ['REQUEST_TIME' => $timestamp]);
+        $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300);
+
+        $this->expectException(AuthException::class);
+        $this->expectExceptionCode($expectedCode);
+        $this->expectExceptionMessage($expectedMessage);
+        $authenticator->validate($request);
+    }
+
+    public static function invalidBodyIntegrity(): iterable
+    {
+        yield 'missing digest' => [
+            [],
+            HttpStatus::UNPROCESSABLE_ENTITY,
+            'X-Content-SHA256 header is required with content',
+        ];
+        yield 'mismatched digest' => [
+            ['X-Content-SHA256' => hash('sha256', 'different fixture body')],
+            HttpStatus::BAD_REQUEST,
+            'Invalid content hash',
+        ];
     }
 
     public function test_that_validate_throws_when_signature_does_not_match_for_request_with_body(): void

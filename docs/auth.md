@@ -306,8 +306,9 @@ explicit null remains valid and provides no replay protection. The historical au
    Throws `AuthException` (400) if out of bounds.
 3. **Credential** — checks `Credential` header matches `$this->public`. Throws
    `AuthException` (401) on mismatch.
-4. **Body content** — if body is non-empty, validates `X-Content-SHA256` header exists
-   (422) and matches `sha256(body)` (400).
+4. **Body content** — a body with at least one byte must include `X-Content-SHA256`.
+   A missing header throws `AuthException` (422); a digest that does not match the exact body bytes
+   throws `AuthException` (400). A zero-byte body does not require a digest.
 5. **Signature** — builds the canonical request string via `HmacMethods` and compares it with
    `hash_equals()`. Throws `AuthException` (401) on mismatch.
 6. **Replay consumption** — when a `NonceRepository` is supplied, consumes the signed nonce with
@@ -348,11 +349,13 @@ final class HmacRequestService implements RequestService
 
 1. Normalizes the URI (sorts query parameters alphabetically)
 2. Adds headers: `X-Timestamp` (current time), `X-Nonce` (8 random bytes hex), and
-   `X-Content-SHA256` (if body is non-empty)
+   `X-Content-SHA256` (the SHA-256 digest of the exact body bytes if the body has at least one byte)
 3. Builds canonical request string via `HmacMethods`
 4. Creates signature via `HmacMethods` derived-key scheme
 5. Adds `Authorization: HMAC-SHA256`, `Credential: {public}`, `Signature: {signature}`
 6. Sorts all headers by key and returns the modified request
+
+Sign after setting the final body, and send the returned request without changing the body bytes.
 
 ```php-inline
 $requestSigner = new HmacRequestService($publicCredential, $sharedSecretHex);
