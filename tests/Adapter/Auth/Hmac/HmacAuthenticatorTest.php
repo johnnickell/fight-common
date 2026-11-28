@@ -12,6 +12,7 @@ use Fight\Common\Domain\Auth\Nonce;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UriInterface;
@@ -148,6 +149,8 @@ class HmacAuthenticatorTest extends UnitTestCase
         $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300);
 
         $this->expectException(AuthException::class);
+        $this->expectExceptionCode(401);
+        $this->expectExceptionMessageMatches('/\AInvalid signature\z/');
         $authenticator->validate($request);
     }
 
@@ -201,13 +204,15 @@ class HmacAuthenticatorTest extends UnitTestCase
         $authenticator->validate($request);
     }
 
-    public function test_that_validate_throws_when_body_is_present_without_content_hash_header(): void
+    #[TestWith(['request-body'])]
+    #[TestWith(['0'])]
+    public function test_that_validate_throws_when_body_is_present_without_content_hash_header(string $content): void
     {
         $timestamp = time();
 
         /** @var MockInterface|StreamInterface $body */
         $body = $this->mock(StreamInterface::class);
-        $body->shouldReceive('__toString')->andReturn('request-body');
+        $body->shouldReceive('__toString')->andReturn($content);
 
         /** @var MockInterface|ServerRequestInterface $request */
         $request = $this->mock(ServerRequestInterface::class);
@@ -224,16 +229,20 @@ class HmacAuthenticatorTest extends UnitTestCase
         $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300);
 
         $this->expectException(AuthException::class);
+        $this->expectExceptionCode(422);
+        $this->expectExceptionMessageMatches('/\AX-Content-SHA256 header is required with content\z/');
         $authenticator->validate($request);
     }
 
-    public function test_that_validate_throws_when_body_content_hash_does_not_match(): void
+    #[TestWith(['request-body'])]
+    #[TestWith(['0'])]
+    public function test_that_validate_throws_when_body_content_hash_does_not_match(string $content): void
     {
         $timestamp = time();
 
         /** @var MockInterface|StreamInterface $body */
         $body = $this->mock(StreamInterface::class);
-        $body->shouldReceive('__toString')->andReturn('request-body');
+        $body->shouldReceive('__toString')->andReturn($content);
 
         /** @var MockInterface|ServerRequestInterface $request */
         $request = $this->mock(ServerRequestInterface::class);
@@ -251,6 +260,8 @@ class HmacAuthenticatorTest extends UnitTestCase
         $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300);
 
         $this->expectException(AuthException::class);
+        $this->expectExceptionCode(400);
+        $this->expectExceptionMessageMatches('/\AInvalid content hash\z/');
         $authenticator->validate($request);
     }
 
