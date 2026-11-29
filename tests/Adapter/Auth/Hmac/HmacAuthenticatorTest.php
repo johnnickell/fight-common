@@ -7,6 +7,7 @@ namespace Fight\Test\Common\Adapter\Auth\Hmac;
 use Fight\Common\Adapter\Auth\Hmac\HmacAuthenticator;
 use Fight\Common\Adapter\Auth\Hmac\HmacMethods;
 use Fight\Common\Application\Auth\Exception\AuthException;
+use Fight\Common\Application\HttpFoundation\HttpStatus;
 use Fight\Common\Domain\Auth\NonceRepository;
 use Fight\Common\Domain\Auth\Nonce;
 use Fight\Test\Common\TestCase\UnitTestCase;
@@ -225,6 +226,8 @@ class HmacAuthenticatorTest extends UnitTestCase
         $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300);
 
         $this->expectException(AuthException::class);
+        $this->expectExceptionCode(HttpStatus::UNPROCESSABLE_ENTITY);
+        $this->expectExceptionMessageMatches('/\AX-Content-SHA256 header is required with content\z/');
         $authenticator->validate($request);
     }
 
@@ -252,6 +255,8 @@ class HmacAuthenticatorTest extends UnitTestCase
         $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300);
 
         $this->expectException(AuthException::class);
+        $this->expectExceptionCode(HttpStatus::BAD_REQUEST);
+        $this->expectExceptionMessageMatches('/\AInvalid content hash\z/');
         $authenticator->validate($request);
     }
 
