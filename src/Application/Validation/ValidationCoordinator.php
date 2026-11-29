@@ -95,7 +95,7 @@ final class ValidationCoordinator
 
                 return $valid;
             },
-            $valid = true
+            true
         );
 
         if ($context->hasErrors() || !$valid) {
