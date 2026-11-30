@@ -11,7 +11,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | done | — |
 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | done | — |
 | [TASK-00238](00238-TASK.md) | Prepare Common v1.2.1 | done | — |
-| [TASK-00239](00239-TASK.md) | Prepare Common v1.3.1 | ready-for-agent | — |
+| [TASK-00239](00239-TASK.md) | Prepare Common v1.3.1 | done | — |
 | [TASK-00240](00240-TASK.md) | Prepare Common v1.4.3 | ready-for-agent | — |
 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | ready-for-agent | — |
 | [TASK-00242](00242-TASK.md) | Let Composer derive the Common 1.0 package version from Git tags | done | — |
