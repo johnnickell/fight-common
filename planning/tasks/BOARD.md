@@ -14,6 +14,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00243](00243-TASK.md) | Restore the Common 1.3 default build | — (standalone bug) | in-progress | — | — |
+| 1 | [TASK-00244](00244-TASK.md) | Build the Common 1.3 release archive from clean source | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 

@@ -19,9 +19,15 @@ resolution, certification invokes the full build with `FIGHT_COMMON_DEPENDENCY_P
 uses `composer update --lock` to retain the resolved versions while validating lock metadata; it requires an
 existing candidate lockfile. Without this boundary, the ordinary build's `composer update` would upgrade the
 lowest-compatible lane back to latest-compatible versions. No product checks are skipped. Ordinary library
-builds use the default profile and resolve dependency versions afresh. It then creates a Composer archive, resolves and installs that
-archive with `--no-dev`, exercises one
-installed-consumer behavior probe, and compares the installed package surface with `compatibility/manifest.json`.
+builds use the default profile and resolve dependency versions afresh.
+
+After the three lane gates, the certifier exports the same commit into a separate directory for the archive.
+The manifest helper runs from the default lane so it can use that lane's development autoloader, but writes the
+version only to the archive copy of `composer.json`. No dependencies are installed and no build runs in the archive
+directory, so the Composer archive does not include installed `vendor/`, generated lockfiles, or build output.
+The certifier resolves and installs the archive with `--no-dev` in an isolated consumer with its own dependencies,
+runs the installed-consumer behavior probe, and compares the installed package surface with
+`compatibility/manifest.json`.
 
 On success it writes the archive and `certification.json` beneath
 `.runs/handoffs/release-<version>-<full-commit>/`. The record includes command outcomes and output digests, exact

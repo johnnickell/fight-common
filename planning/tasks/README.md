@@ -29,4 +29,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00124](00124-TASK.md) | Defer Dynamic Resource-Provider Validation Until Guarded Dispatch | done | — |
 | [TASK-00125](00125-TASK.md) | Reconcile v1.3 MCP documentation and prepare release qualification | done | — |
 | [TASK-00243](00243-TASK.md) | Restore the Common 1.3 default build | in-progress | — |
+| [TASK-00244](00244-TASK.md) | Build the Common 1.3 release archive from clean source | in-progress | — |
 <!-- /planning:records -->
