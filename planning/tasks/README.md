@@ -21,4 +21,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | ready-for-agent | — |
 | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | ready-for-agent | — |
 | [TASK-00248](00248-TASK.md) | Recover from interrupted build and Docker configuration writes | ready-for-agent | — |
+| [TASK-00249](00249-TASK.md) | Run the release build once per distinct dependency resolution | ready-for-agent | — |
 <!-- /planning:records -->

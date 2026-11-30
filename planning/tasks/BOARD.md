@@ -46,6 +46,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00248](00248-TASK.md) | Recover from interrupted build and Docker configuration writes | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00249](00249-TASK.md) | Run the release build once per distinct dependency resolution | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
