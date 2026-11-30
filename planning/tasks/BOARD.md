@@ -44,6 +44,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 8 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
