@@ -17,4 +17,8 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00242](00242-TASK.md) | Let Composer derive the Common 1.0 package version from Git tags | done | — |
 | [TASK-00243](00243-TASK.md) | Restore the Common 1.3 default build | done | — |
 | [TASK-00244](00244-TASK.md) | Build the Common 1.3 release archive from clean source | done | — |
+| [TASK-00245](00245-TASK.md) | Run docs validation in one container | ready-for-agent | — |
+| [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | ready-for-agent | — |
+| [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | ready-for-agent | — |
+| [TASK-00248](00248-TASK.md) | Recover from interrupted build and Docker configuration writes | ready-for-agent | — |
 <!-- /planning:records -->
