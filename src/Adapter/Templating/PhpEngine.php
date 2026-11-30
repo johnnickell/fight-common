@@ -300,7 +300,7 @@ final class PhpEngine implements TemplateEngine
         try {
             require $evalFile;
         } finally {
-            $evalFile = null;
+            $this->clearTemplateFileVariable($evalFile);
             $content = ob_get_level() < $bufferLevel ? false : ob_get_clean();
         }
 
@@ -309,6 +309,16 @@ final class PhpEngine implements TemplateEngine
         }
 
         return $content;
+    }
+
+    /**
+     * Clears the template-scope file variable before collecting buffered output
+     *
+     * The included template can replace or alias this variable.
+     */
+    private function clearTemplateFileVariable(mixed &$evalFile): void
+    {
+        $evalFile = null;
     }
 
     /**
