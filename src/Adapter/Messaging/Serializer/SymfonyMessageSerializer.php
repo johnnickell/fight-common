@@ -107,7 +107,7 @@ final readonly class SymfonyMessageSerializer implements SerializerInterface
     /**
      * Decodes serialized transport stamps from envelope headers
      *
-     * @param array{body: string, headers?: array<string, string>} $encodedEnvelope
+     * @param array{body: string, headers?: array<string, string>, extra?: array<string, mixed>} $encodedEnvelope
      *
      * @return array<int, object>
      *
