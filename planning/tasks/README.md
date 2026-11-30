@@ -17,4 +17,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00242](00242-TASK.md) | Let Composer derive the Common 1.0 package version from Git tags | done | — |
 | [TASK-00243](00243-TASK.md) | Restore the Common 1.3 default build | done | — |
 | [TASK-00244](00244-TASK.md) | Build the Common 1.3 release archive from clean source | done | — |
+| [TASK-00245](00245-TASK.md) | Run docs validation in one container | ready-for-agent | — |
 <!-- /planning:records -->
