@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-01
+
+### Fixed
+
+- Improve signed-request validation on the 1.5 line while preserving existing caller and error contracts.
+- Align the Symfony Messenger serializer's internal type documentation with the supported envelope. Runtime behavior is unchanged.
+
 ## [1.5.1] - 2026-11-13
 
 Initial preparation was on 2026-11-10.
@@ -490,7 +497,8 @@ for exact limits and composition requirements.
 - PHP 8.5+ required
 - PSR-3, PSR-6, PSR-7, PSR-11, PSR-17, PSR-18 interface compliance
 
-[Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.5.2...HEAD
+[1.5.2]: https://github.com/johnnickell/fight-common/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/johnnickell/fight-common/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/johnnickell/fight-common/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/johnnickell/fight-common/compare/v1.4.1...v1.4.2
