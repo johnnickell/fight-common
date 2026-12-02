@@ -47,7 +47,8 @@ register_shutdown_function(static function () use ($directory, $requestKey, $dia
         'rows' => TaskLiveDiagnostics::rows($connection, $tables)
     ], JSON_THROW_ON_ERROR));
 });
-$fixture = new TaskLiveFixture($connection, mixed: ($_GET['mixed'] ?? '') === '1', subscriptionStore: $diagnostics, lifetime: (int) ($_GET['lifetime'] ?? 8), scope: $scope, tables: $tables);
+// The parent journey installs these tables before starting any server.
+$fixture = new TaskLiveFixture($connection, mixed: ($_GET['mixed'] ?? '') === '1', subscriptionStore: $diagnostics, lifetime: (int) ($_GET['lifetime'] ?? 8), scope: $scope, tables: $tables, installSchema: false);
 $fixture->endpoint->onDiagnostic = static fn (Throwable $failure) => $diagnostics->event('private-error', ['chain' => TaskLiveDiagnostics::chain($failure)]);
 $fixture->policy = static function () use ($directory, $scope): bool { clearstatcache(); return !file_exists($directory.'/revoke-'.$scope); };
 $fixture->taskFixture->onRead = static function () use ($fixture, $directory, $diagnostics): void {
