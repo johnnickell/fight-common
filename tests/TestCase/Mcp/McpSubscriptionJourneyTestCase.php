@@ -278,12 +278,15 @@ abstract class McpSubscriptionJourneyTestCase extends TestCase
 
     protected function assert_that_supported_native_compositions_emit_before_close_and_idle_disconnect_is_observed(string $composition, bool $configured): void
     {
-        $this->setupDatabase('sqlite', $configured); $server = $this->server('scope');
+        $this->setupDatabase('sqlite', $configured);
+        $producer = $this->prepareProducer(['operation' => 'record', 'notices' => [['id' => 'native', 'type' => 'mcp.tools.list_changed']]]);
+        $server = $this->server('scope');
         $socket = $this->open($server, ['toolsListChanged' => true], $composition);
         $start = microtime(true); $ack = $this->nextFrame($socket);
         self::assertSame('notifications/subscriptions/acknowledged', $ack['method']);
         self::assertSame(0, (int) $this->connection->fetchOne($this->sql('SELECT closed_at FROM fight_mcp_subscriptions')));
-        $this->worker(['operation' => 'record', 'notices' => [['id' => 'native', 'type' => 'mcp.tools.list_changed']]]);
+        file_put_contents($this->directory.'/release-producer', 'yes');
+        self::assertSame(0, $producer->wait(), $producer->getErrorOutput());
         self::assertSame('notifications/tools/list_changed', $this->nextFrame($socket)['method']);
         self::assertLessThan(2.0, microtime(true) - $start);
         stream_socket_shutdown($socket, STREAM_SHUT_RDWR); fclose($socket);

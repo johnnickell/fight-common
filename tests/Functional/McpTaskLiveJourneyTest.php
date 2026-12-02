@@ -40,10 +40,15 @@ final class McpTaskLiveJourneyTest extends UnitTestCase
     public function test_that_real_http_native_frames_follow_independent_suppliers_and_reconnect_without_replaying_intermediates(string $backend, string $composition, bool $configured): void
     {
         $this->database($backend, $configured);
+        if ($backend === 'sqlite') {
+            // Independent HTTP readers must not block writers in this delivery journey.
+            self::assertSame('wal', $this->connection->fetchOne('PRAGMA journal_mode = WAL'));
+        }
         $leftServer = $this->server(); $rightServer = $this->server(); $poll = $this->server();
         $start = $this->rpc($poll, TaskEndpoint::request()); self::assertSame('task', $start['result']['resultType']);
-        $left = $this->open($leftServer, $composition, ['taskIds' => [TaskFixture::ID]], 7, 'left');
-        $right = $this->open($rightServer, $composition.'&mixed=1', ['taskIds' => [TaskFixture::ID], 'toolsListChanged' => true], '7', 'right');
+        // This journey verifies live updates across several requests; expiry is covered separately.
+        $left = $this->open($leftServer, $composition.'&lifetime=20', ['taskIds' => [TaskFixture::ID]], 7, 'left');
+        $right = $this->open($rightServer, $composition.'&mixed=1&lifetime=20', ['taskIds' => [TaskFixture::ID], 'toolsListChanged' => true], '7', 'right');
         self::assertSame(['taskIds' => [TaskFixture::ID]], $this->next($left)['params']['notifications']);
         self::assertSame(['taskIds' => [TaskFixture::ID], 'toolsListChanged' => true], $this->next($right)['params']['notifications']);
         $baseline = $this->next($left); $other = $this->next($right);
