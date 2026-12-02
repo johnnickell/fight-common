@@ -64,7 +64,7 @@ not deleted or repointed.
       "line": "1.5",
       "branch": "1.5",
       "initial_release": {"tag": "v1.5.0", "commit": "06fb5cd3720af9cf8295198f74040d95b64c5155"},
-      "latest_release": {"tag": "v1.5.1", "commit": "c73690164a9f112dbf14d774c56a7c01519b88aa"},
+      "latest_release": {"tag": "v1.5.2", "commit": "76bdd8f437458ff0db2bb352a1392ae0d8e9cfa2"},
       "phase": "current",
       "allowed_fixes": ["bug", "security"],
       "ends_at": null,
@@ -81,7 +81,7 @@ not deleted or repointed.
 | 1.2 | Limited security, data-loss and critical-compatibility fixes | 2027-04-05 05:41:42 | `v1.2.0` |
 | 1.3 | Limited security, data-loss and critical-compatibility fixes | 2027-04-12 15:10:25 | `v1.3.0` |
 | 1.4 | Limited security, data-loss and critical-compatibility fixes | 2027-05-09 20:13:04 | `v1.4.2` |
-| 1.5 | Current: bug and security fixes | Not set until its successor publishes | `v1.5.1` |
+| 1.5 | Current: bug and security fixes | Not set until its successor publishes | `v1.5.2` |
 
 The six-month clock for **each** superseded minor survives later minor releases: 1.0 does not become
 end-of-life merely because 1.2 exists, nor 1.1 merely because 1.3 ships. The 1.1 deadline follows

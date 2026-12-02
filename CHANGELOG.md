@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.5.2] - 2026-12-01
+## [1.5.2] - 2026-12-02
+
+Prepared on 2026-12-01. [v1.5.2](https://github.com/johnnickell/fight-common/releases/tag/v1.5.2)
+was published at 2026-12-02T00:44:22Z as the immutable latest stable release with no uploaded assets.
+The signed tag, certified commit, Packagist references and clean production install were verified.
 
 ### Fixed
 
