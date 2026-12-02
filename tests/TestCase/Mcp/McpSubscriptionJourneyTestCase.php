@@ -48,8 +48,9 @@ abstract class McpSubscriptionJourneyTestCase extends TestCase
             ['id' => 'hidden-resource', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => 'file:///hidden']]
         ]]);
         $leftServer = $this->server('scope'); $rightServer = $this->server('scope-2');
-        $left = $this->open($leftServer, ['toolsListChanged' => true]);
-        $right = $this->open($rightServer, ['toolsListChanged' => true, 'resourceSubscriptions' => ['file:///allowed']]);
+        // Allow the shared journey to exercise delivery and revocation without racing short expiry.
+        $left = $this->open($leftServer, ['toolsListChanged' => true], 'psr&lifetime=15');
+        $right = $this->open($rightServer, ['toolsListChanged' => true, 'resourceSubscriptions' => ['file:///allowed']], 'psr&lifetime=15');
         $ackA = $this->nextFrame($left); $ackB = $this->nextFrame($right);
         self::assertSame('notifications/subscriptions/acknowledged', $ackA['method']);
         self::assertSame('notifications/subscriptions/acknowledged', $ackB['method']);
