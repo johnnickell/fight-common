@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-02
+
+### Fixed
+
+- Release certification now stops if Git cannot verify a clean checkout before certification or before finalizing the handoff. It also refuses to finalize if HEAD no longer matches the recorded candidate.
+
 ## [1.5.2] - 2026-12-02
 
 Prepared on 2026-12-01. [v1.5.2](https://github.com/johnnickell/fight-common/releases/tag/v1.5.2)
@@ -501,7 +507,8 @@ for exact limits and composition requirements.
 - PHP 8.5+ required
 - PSR-3, PSR-6, PSR-7, PSR-11, PSR-17, PSR-18 interface compliance
 
-[Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.5.3...HEAD
+[1.5.3]: https://github.com/johnnickell/fight-common/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/johnnickell/fight-common/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/johnnickell/fight-common/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/johnnickell/fight-common/compare/v1.4.2...v1.5.0
