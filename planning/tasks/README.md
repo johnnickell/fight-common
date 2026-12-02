@@ -22,4 +22,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | wontfix | — |
 | [TASK-00248](00248-TASK.md) | Recover from interrupted build and Docker configuration writes | ready-for-agent | — |
 | [TASK-00249](00249-TASK.md) | Certify the dependency versions selected by composer update | ready-for-agent | — |
+| [TASK-00250](00250-TASK.md) | Make Common 1.5 release certification fail closed | in-progress | — |
 <!-- /planning:records -->
