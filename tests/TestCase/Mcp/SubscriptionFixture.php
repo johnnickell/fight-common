@@ -66,10 +66,12 @@ final class SubscriptionFixture implements McpSubscriptionAdmission, NoticeReadA
     public readonly DbalSubscriptionStore $subscriptionStore;
     public readonly McpCapabilityRegistry $registry;
 
-    public function __construct(public readonly Connection $connection, public readonly string $scope = 'scope', int $lifetime = 1, int $frameBytes = 16384, bool $tools = true, bool $resources = true, bool $prompts = false, bool $servePrompts = false, ?Closure $subscriptionStoreDecorator = null, DbalNoticeTables $noticeTables = new DbalNoticeTables(), DbalSubscriptionTables $subscriptionTables = new DbalSubscriptionTables())
+    public function __construct(public readonly Connection $connection, public readonly string $scope = 'scope', int $lifetime = 1, int $frameBytes = 16384, bool $tools = true, bool $resources = true, bool $prompts = false, bool $servePrompts = false, ?Closure $subscriptionStoreDecorator = null, DbalNoticeTables $noticeTables = new DbalNoticeTables(), DbalSubscriptionTables $subscriptionTables = new DbalSubscriptionTables(), bool $installSchema = true)
     {
-        (new DbalNoticeSchema($noticeTables))->install($connection);
-        (new DbalSubscriptionSchema($subscriptionTables))->install($connection);
+        if ($installSchema) {
+            (new DbalNoticeSchema($noticeTables))->install($connection);
+            (new DbalSubscriptionSchema($subscriptionTables))->install($connection);
+        }
         $this->subscriptionStore = new DbalSubscriptionStore($connection, tables: $subscriptionTables);
         $router = new InMemoryQueryRouter();
         $handler = new RecoverNoticesHandler($this, new NoticeRecovery(new DbalNoticeRecoveryReader($connection, $noticeTables), NoticeRecoveryFixture::codec()));

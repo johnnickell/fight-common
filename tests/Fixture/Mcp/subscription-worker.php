@@ -15,6 +15,17 @@ if ($params['driver'] === 'pdo_sqlite') { $connection->executeStatement('PRAGMA 
 $data = json_decode(file_get_contents($argv[1].'/operation.json'), true, flags: JSON_THROW_ON_ERROR);
 if ($data['operation'] === 'record') {
     $writer = new NoticeFixture($connection, $tables->notice);
+    if (($argv[2] ?? '') === 'prepared') {
+        // Deliberately slower than the native stream lifetime; setup must finish before the stream opens.
+        usleep(2200000);
+        $connection->executeQuery('SELECT 1')->fetchOne();
+        touch($argv[1].'/producer-ready');
+        $deadline = microtime(true) + 5;
+        while (!file_exists($argv[1].'/release-producer')) {
+            if (microtime(true) > $deadline) { throw new RuntimeException('Prepared producer release unavailable'); }
+            usleep(10000);
+        }
+    }
     foreach ($data['notices'] as $notice) { $writer->record($notice); }
 } else {
     $subscriptionStore = new DbalSubscriptionStore($connection, tables: $tables->subscription);
