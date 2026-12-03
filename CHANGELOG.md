@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-03
+
+### Fixed
+
+- Release certification stops if Git cannot verify a clean checkout before certification or before finalizing the handoff. It also refuses to finalize if HEAD no longer matches the recorded candidate.
+- Stabilized the native HTTP subscription and Task delivery fixtures without changing the library API or dependencies.
+
+## [1.5.2] - 2026-12-02
+
+### Fixed
+
+- Improved signed-request validation on the 1.5 line while preserving existing caller and error contracts.
+- Aligned the Symfony Messenger serializer's internal type documentation with the supported envelope. Runtime behavior is unchanged.
+
+## [1.5.1] - 2026-11-13
+
+### Security
+
+- Corrected execution-inspection permissions. Activity grants now constrain activity-derived counts, usage, freshness, ordering and phase model projections, not just activity browsing. Restricted callers can see lower totals or fewer models; custom readers must enforce the corrected visibility contract. Public signatures, wire shapes and schema are unchanged. No schema migration is required.
+
 ## [1.5.0] - 2026-11-09
 
 Initial preparation was on 2026-11-07; these notes were refreshed on 2026-11-09 before publication.
@@ -472,6 +492,9 @@ for exact limits and composition requirements.
 - PSR-3, PSR-6, PSR-7, PSR-11, PSR-17, PSR-18 interface compliance
 
 [Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.4.2...HEAD
+[1.5.3]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.3
+[1.5.2]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.2
+[1.5.1]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.1
 [1.5.0]: https://github.com/johnnickell/fight-common/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/johnnickell/fight-common/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/johnnickell/fight-common/compare/v1.4.0...v1.4.1
