@@ -86,6 +86,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 7 | [TASK-00240](00240-TASK.md) | Prepare Common v1.4.3 | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-common/pull/359) |
 | 8 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | — (standalone bug) | done | — | [PR #363](https://github.com/johnnickell/fight-common/pull/363) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
+| — | [TASK-00251](00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | — (standalone bug) | done | — | [PR #374](https://github.com/johnnickell/fight-common/pull/374) |
 <!-- /planning:board -->
 
 ## Wayfinder

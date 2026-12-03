@@ -39,11 +39,12 @@ final class McpSubscriptionJourneyTest extends TestCase
         $this->setupDatabase($backend, $configured);
         $writer = new NoticeFixture($this->connection, $this->tables->notice);
         $leftServer = $this->server('scope'); $rightServer = $this->server('scope-2');
-        // Send both requests before waiting for either server to bootstrap and flush its headers.
-        $left = $this->sendOpenRequest($leftServer, ['toolsListChanged' => true], 'psr', 7);
-        $right = $this->sendOpenRequest($rightServer, ['toolsListChanged' => true, 'resourceSubscriptions' => ['file:///allowed']], 'psr', 7);
-        $this->assertOpenHeaders($left, 'psr');
-        $this->assertOpenHeaders($right, 'psr');
+        // Send both requests before waiting for headers, with time for delivery and revocation before expiry.
+        $composition = 'psr&lifetime=15';
+        $left = $this->sendOpenRequest($leftServer, ['toolsListChanged' => true], $composition, 7);
+        $right = $this->sendOpenRequest($rightServer, ['toolsListChanged' => true, 'resourceSubscriptions' => ['file:///allowed']], $composition, 7);
+        $this->assertOpenHeaders($left, $composition);
+        $this->assertOpenHeaders($right, $composition);
         $ackA = $this->nextFrame($left); $ackB = $this->nextFrame($right);
         self::assertSame('notifications/subscriptions/acknowledged', $ackA['method']);
         self::assertSame('notifications/subscriptions/acknowledged', $ackB['method']);
@@ -242,12 +243,15 @@ final class McpSubscriptionJourneyTest extends TestCase
     #[DataProvider('compositions')]
     public function test_that_supported_native_compositions_emit_before_close_and_idle_disconnect_is_observed(string $composition, bool $configured): void
     {
-        $this->setupDatabase('sqlite', $configured); $server = $this->server('scope');
+        $this->setupDatabase('sqlite', $configured);
+        $producer = $this->prepareProducer(['operation' => 'record', 'notices' => [['id' => 'native', 'type' => 'mcp.tools.list_changed']]]);
+        $server = $this->server('scope');
         $socket = $this->open($server, ['toolsListChanged' => true], $composition);
         $start = microtime(true); $ack = $this->nextFrame($socket);
         self::assertSame('notifications/subscriptions/acknowledged', $ack['method']);
         self::assertSame(0, (int) $this->connection->fetchOne($this->sql('SELECT closed_at FROM fight_mcp_subscriptions')));
-        $this->worker(['operation' => 'record', 'notices' => [['id' => 'native', 'type' => 'mcp.tools.list_changed']]]);
+        self::assertTrue(touch($this->directory.'/release-producer'));
+        $this->waitForWorker($producer);
         self::assertSame('notifications/tools/list_changed', $this->nextFrame($socket)['method']);
         self::assertLessThan(2.0, microtime(true) - $start);
         stream_socket_shutdown($socket, STREAM_SHUT_RDWR); fclose($socket);
@@ -676,13 +680,38 @@ final class McpSubscriptionJourneyTest extends TestCase
         return json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
     }
 
+    private function prepareProducer(array $operation): Process
+    {
+        $producer = $this->startWorker($operation, 'prepared');
+        $ready = $this->directory.'/producer-ready';
+        $deadline = microtime(true) + 5;
+        while (!file_exists($ready)) {
+            if (!$producer->isRunning() || microtime(true) > $deadline) { self::fail('Producer readiness unavailable: '.$producer->getErrorOutput()); }
+            usleep(10000);
+        }
+        $this->evidence['producer_ready'] = microtime(true);
+        return $producer;
+    }
+
     private function worker(array $operation, bool $success = true): int
     {
+        return $this->waitForWorker($this->startWorker($operation), $success);
+    }
+
+    private function startWorker(array $operation, string ...$arguments): Process
+    {
         file_put_contents($this->directory.'/operation.json', json_encode($operation, JSON_THROW_ON_ERROR));
-        $process = new Process([PHP_BINARY, 'tests/Fixture/Mcp/subscription-worker.php', $this->directory], dirname(__DIR__, 2));
-        $process->start(); $pid = $process->getPid(); $this->processes[] = $process; $process->wait();
-        $this->evidence['workers'][] = ['pid' => $pid, 'exit' => $process->getExitCode(), 'output' => $process->getOutput(), 'error' => $process->getErrorOutput()];
-        if ($success) { self::assertSame(0, $process->getExitCode(), $process->getErrorOutput()); }
-        return $process->getExitCode();
+        $process = new Process([PHP_BINARY, 'tests/Fixture/Mcp/subscription-worker.php', $this->directory, ...$arguments], dirname(__DIR__, 2));
+        $this->processes[] = $process;
+        $process->start();
+        return $process;
+    }
+
+    private function waitForWorker(Process $process, bool $success = true): int
+    {
+        $pid = $process->getPid(); $exit = $process->wait();
+        $this->evidence['workers'][] = ['pid' => $pid, 'exit' => $exit, 'output' => $process->getOutput(), 'error' => $process->getErrorOutput()];
+        if ($success) { self::assertSame(0, $exit, $process->getErrorOutput()); }
+        return $exit;
     }
 }
