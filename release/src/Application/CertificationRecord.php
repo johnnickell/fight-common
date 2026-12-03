@@ -14,15 +14,11 @@ final readonly class CertificationRecord
     /**
      * Creates a compact certification record
      *
-     * @param string                                    $version            Candidate version
-     * @param string                                    $commit             Candidate commit
-     * @param string                                    $archive            Archive filename
-     * @param string                                    $archiveSha256      Archive digest
-     * @param list<array<string, int|string>>           $commands           Command outcomes
-     * @param array<string, array<string, mixed>>       $dependencyVersions Dependency lane evidence
-     * @param array<string, mixed>                      $surface            Package-surface result
-     * @param array<string, mixed>                      $consumer           Installed-consumer result
-     * @param list<array<string, string>>               $starterReceipts    Historical starter receipts
+     * @phpstan-param list<array<string, int|string>> $commands
+     * @phpstan-param array{lock_sha256: string, packages: array<string, string>} $dependencyVersions
+     * @phpstan-param array<string, mixed> $surface
+     * @phpstan-param array<string, mixed> $consumer
+     * @phpstan-param list<array<string, string>> $starterReceipts
      *
      * @return array<string, mixed>
      */
@@ -43,13 +39,7 @@ final readonly class CertificationRecord
         $this->requireSha256($archiveSha256, 'archive digest');
 
         $expectedCommands = [
-            'prepare-certifier-image',
-            'default-dependency-resolution',
-            'default-product-gate',
-            'latest-dependency-resolution',
-            'latest-product-gate',
-            'lowest-dependency-resolution',
-            'lowest-product-gate',
+            'product-gate',
             'composer-archive',
             'consumer-resolution',
             'production-install',
@@ -73,13 +63,9 @@ final readonly class CertificationRecord
         ($consumer['status'] ?? null) === 'passed'
             || throw new RuntimeException('The installed-consumer probe did not pass.');
 
-        array_keys($dependencyVersions) === ['default', 'latest', 'lowest']
-            || throw new RuntimeException('The dependency lanes are incomplete or out of order.');
-        foreach ($dependencyVersions as $lane => $evidence) {
-            $this->requireSha256($evidence['lock_sha256'] ?? null, $lane.' dependency lock digest');
-            is_array($evidence['packages'] ?? null) && $evidence['packages'] !== []
-                || throw new RuntimeException('The '.$lane.' dependency package versions are empty.');
-        }
+        $this->requireSha256($dependencyVersions['lock_sha256'], 'dependency lock digest');
+        $dependencyVersions['packages'] !== []
+            || throw new RuntimeException('The resolved dependency package versions are empty.');
 
         count($starterReceipts) === 5 || throw new RuntimeException('Exactly five starter receipts are required.');
         $frameworks = [];
@@ -106,7 +92,7 @@ final readonly class CertificationRecord
             || throw new RuntimeException('Starter receipt framework identities are incomplete.');
 
         $record = [
-            'schema_version'      => 'fight-common.release-certification/v2',
+            'schema_version'      => 'fight-common.release-certification/v3',
             'status'              => 'certified',
             'version'             => $version,
             'candidate'           => ['commit' => $commit, 'checkout' => 'clean'],

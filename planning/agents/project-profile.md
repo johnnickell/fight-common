@@ -81,7 +81,8 @@ records the verified PR URL as publication history, and retires eligible owned l
 No delivery marker/table, persistent merge queue or recurring post-merge planning chore remains. This Common
 policy overrides provider marker examples; direct exact owned-PR/default/base/head checks remain mandatory.
 
-This library ignores composer.lock. Ordinary builds use `composer update`. Release tooling resolves its candidate lanes first and uses `FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build` to preserve that resolution; use this mode only in the release-owned candidate procedure described in [the release guide](../../release/README.md).
+This library ignores `composer.lock`. Build preparation uses `composer update`, including the single
+fresh build run on an exported candidate by [release certification](../../release/README.md).
 
 Tooling uses the selected checkout's native Compose project. Follow [local tooling](../../docs/engineering/LOCAL_TOOLING.md)
 for startup, explicit main/worktree selection, cached gate evidence and guarded retirement. From the selected checkout:
@@ -106,8 +107,8 @@ Require exact 100% direct Unit statement coverage of owned production code and f
 
 The current checkout has no tracked release-process PHPUnit suite; do not resurrect historical suites. Retain:
 
-- `bin/release` and `release/scripts/{certify,functions}.php`: clean candidate/version checks, baseline/latest/lowest
-  dependency lanes with the complete product gate, archive generation and installed-consumer qualification.
+- `bin/release` and `release/scripts/{certify,functions}.php`: clean candidate/version checks, one ordinary
+  dependency resolution through the complete product gate, archive generation and installed-consumer qualification.
 - `release/consumer/{probe,functions}.php`: the installed-package public behavior probe invoked by certification.
 - `release/src/Adapter/{PackageSurfaceInspector,PhpParserStructuralInventory}.php` and
   `release/src/Application/CertificationRecord.php`: installed public-surface/autoload checks and bound evidence.

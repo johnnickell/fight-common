@@ -47,27 +47,23 @@ try {
         exit(0);
     }
 
-    if ($command === 'record' && count($arguments) === 13) {
+    if ($command === 'record' && count($arguments) === 11) {
         $archiveSha256 = hash_file('sha256', $arguments[4]);
         is_string($archiveSha256) || throw new RuntimeException('The archive digest is unavailable.');
-        $starterReferences = certification_json($arguments[11]);
+        $starterReferences = certification_json($arguments[9]);
         $record = new CertificationRecord()->create(
             $arguments[2],
             $arguments[3],
             basename($arguments[4]),
             $archiveSha256,
             certification_commands($arguments[5]),
-            [
-                'default' => certification_versions($arguments[6]),
-                'latest'  => certification_versions($arguments[7]),
-                'lowest'  => certification_versions($arguments[8])
-            ],
-            certification_json($arguments[9]),
-            certification_json($arguments[10]),
+            certification_versions($arguments[6]),
+            certification_json($arguments[7]),
+            certification_json($arguments[8]),
             $starterReferences['receipts'] ?? []
         );
         file_put_contents(
-            $arguments[12],
+            $arguments[10],
             json_encode($record, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR).PHP_EOL
         ) !== false || throw new RuntimeException('The certification record could not be written.');
         exit(0);
