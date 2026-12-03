@@ -2,10 +2,16 @@
 
 set -euo pipefail
 
-if (( $# != 1 )) || [[ "${1}" != 'preview' && "${1}" != 'build' && "${1}" != 'validate' ]]; then
+usage() {
     echo 'Usage: ./bin/docs {preview|build|validate}' >&2
     exit 2
-fi
+}
+
+(( $# == 1 )) || usage
+case "${1}" in
+    preview|build|validate|--prepare-image|--validate-prepared) ;;
+    *) usage ;;
+esac
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOCKER_BIN="${DOCKER_BIN:-docker}"
@@ -14,73 +20,39 @@ PYTHON_IMAGE="${FIGHT_COMMON_DOCS_PYTHON_IMAGE:-$("${ROOT_DIR}/bin/runtime" imag
 
 cd "${ROOT_DIR}"
 
-"${DOCKER_BIN}" build --pull --provenance=false -t "${PYTHON_IMAGE}" ./etc/docker/python/
+# The full gate prepares this image before taking its runtime fingerprint.
+if [[ "${1}" != '--validate-prepared' ]]; then
+    "${DOCKER_BIN}" build --pull --provenance=false -t "${PYTHON_IMAGE}" ./etc/docker/python/
+fi
+
+run_docs() {
+    "${ROOT_DIR}/bin/runtime" docker run \
+        --rm \
+        -v "${ROOT_DIR}:/app:delegated" \
+        -w /app \
+        --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
+        "$@"
+}
 
 case "${1}" in
+    --prepare-image) ;;
     preview)
-        "${ROOT_DIR}/bin/runtime" docker run \
-            --rm \
-            -p "127.0.0.1:${FIGHT_COMMON_DOCS_PORT:-0}:8000" \
-            -v "${ROOT_DIR}:/app:delegated" \
-            -w /app \
-            --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
-            "${PYTHON_IMAGE}" \
-            mkdocs serve --dev-addr 0.0.0.0:8000
+        run_docs -p "127.0.0.1:${FIGHT_COMMON_DOCS_PORT:-0}:8000" \
+            "${PYTHON_IMAGE}" mkdocs serve --dev-addr 0.0.0.0:8000
         ;;
-    build|validate)
-        if [[ "${1}" == 'validate' ]]; then
-            "${ROOT_DIR}/bin/runtime" docker run \
-                --rm \
-                -v "${ROOT_DIR}:/app:delegated" \
-                -w /app \
-                --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
-                "${PYTHON_IMAGE}" \
-                python scripts/generate_identity_assets.py --check
-
-            "${ROOT_DIR}/bin/runtime" docker run \
-                --rm \
-                -v "${ROOT_DIR}:/app:delegated" \
-                -w /app \
-                --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
-                "${PYTHON_IMAGE}" \
-                python scripts/validate_identity_assets.py docs/assets/identity
-
-            "${ROOT_DIR}/bin/runtime" docker run \
-                --rm \
-                -v "${ROOT_DIR}:/app:delegated" \
-                -w /app \
-                --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
-                "${PYTHON_IMAGE}" \
-                python scripts/validate_readme.py .
-
-        fi
-
+    build)
         rm -rf "${ROOT_DIR}/site"
-        "${ROOT_DIR}/bin/runtime" docker run \
-            --rm \
-            -v "${ROOT_DIR}:/app:delegated" \
-            -w /app \
-            --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
-            "${PYTHON_IMAGE}" \
+        run_docs "${PYTHON_IMAGE}" mkdocs build --strict --site-dir site
+        ;;
+    validate|--validate-prepared)
+        run_docs "${PYTHON_IMAGE}" sh -exc '
+            python scripts/generate_identity_assets.py --check
+            python scripts/validate_identity_assets.py docs/assets/identity
+            python scripts/validate_readme.py .
+            rm -rf site
             mkdocs build --strict --site-dir site
-
-        if [[ "${1}" == 'validate' ]]; then
-            "${ROOT_DIR}/bin/runtime" docker run \
-                --rm \
-                -v "${ROOT_DIR}:/app:delegated" \
-                -w /app \
-                --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
-                "${PYTHON_IMAGE}" \
-                python scripts/validate_docs_artifact.py site
-
-            "${ROOT_DIR}/bin/runtime" docker run \
-                --rm \
-                -v "${ROOT_DIR}:/app:delegated" \
-                -w /app \
-                --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
-                "${PYTHON_IMAGE}" \
-                python scripts/validate_docs_workflow.py .github/workflows/docs.yml
-
-        fi
+            python scripts/validate_docs_artifact.py site
+            python scripts/validate_docs_workflow.py .github/workflows/docs.yml
+        '
         ;;
 esac
