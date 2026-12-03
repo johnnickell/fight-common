@@ -26,7 +26,6 @@ closes eligible parents during the child-completion operation. Execution remains
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
 | Active Work | [TASK-00250](tasks/00250-TASK.md) | Make Common 1.5 release certification fail closed | in-progress | — |
-| Active Work | [TASK-00251](tasks/00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
