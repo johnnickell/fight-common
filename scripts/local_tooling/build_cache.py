@@ -1,4 +1,5 @@
 """Reuse a successful local gate only after fresh planning and exact input/evidence checks."""
+from contextlib import suppress
 import fcntl
 import hashlib
 import json
@@ -188,11 +189,18 @@ def main(root):
                 cacheable = False
         receipt['verification_exit'] = status
         receipt['cacheable'] = cacheable
-        write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
+        receipt_path = run_dir / 'receipt.json'
+        write_private(receipt_path, json.dumps(receipt, indent=2) + '\n')
         if cacheable:
-            write_private(cache, json.dumps({'schema': 1, 'receipt': str((run_dir / 'receipt.json').relative_to(root)),
-                                            'receipt_sha256': tree(run_dir / 'receipt.json')}) + '\n')
-        print('Build receipt: ' + str(run_dir / 'receipt.json'), flush=True)
+            try:
+                write_private(cache, json.dumps({'schema': 1, 'receipt': str(receipt_path.relative_to(root)),
+                                                 'receipt_sha256': tree(receipt_path)}) + '\n')
+            except (Hold, OSError, ValueError):
+                # The run directory is exclusive to this invocation. Keep its log.
+                with suppress(OSError):
+                    receipt_path.unlink()
+                raise
+        print('Build receipt: ' + str(receipt_path), flush=True)
         return status
 
 
