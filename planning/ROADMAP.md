@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00245](tasks/00245-TASK.md) | Run docs validation in one container | ready-for-agent | — |
+| Active Work | [TASK-00248](tasks/00248-TASK.md) | Recover from interrupted build and Docker configuration writes | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
