@@ -8,4 +8,4 @@ case "${FIGHT_COMMON_DEPENDENCY_PROFILE:-default}" in
     *) echo 'Unknown dependency profile' >&2; exit 2 ;;
 esac
 ./bin/runtime docker compose exec -T php composer update --no-interaction --no-progress --prefer-dist ${args[@]+"${args[@]}"}
-docker build --pull --provenance=false -t "$(./bin/runtime image-name docs)" ./etc/docker/python/
+./bin/docs --prepare-image

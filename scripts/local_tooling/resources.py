@@ -1,5 +1,5 @@
 """Small native-command helpers; Compose owns resource identity, not a second ledger."""
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 import json
 import os
 from pathlib import Path
@@ -35,6 +35,13 @@ def query(argv, cwd, env=None):
 
 
 def write_private(path, content):
+    with stage_private(path, content):
+        pass
+
+
+@contextmanager
+def stage_private(path, content):
+    """Yield the completed sibling file, then replace the destination on normal exit."""
     require(not path.is_symlink(), 'Refusing aliased runtime configuration: ' + str(path))
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     stream = NamedTemporaryFile(mode='w', dir=path.parent, prefix=f'.{path.name}.', delete=False)
@@ -43,6 +50,7 @@ def write_private(path, content):
         with stream:
             os.fchmod(stream.fileno(), 0o600)
             stream.write(content)
+        yield temporary
         temporary.replace(path)
     except BaseException:
         # A cleanup failure must not hide the original write or rename error.

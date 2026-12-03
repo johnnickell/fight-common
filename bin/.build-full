@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
 set -eu
 ./bin/quality
-./bin/docs validate
+./bin/docs --validate-prepared
 ./bin/planning-check
