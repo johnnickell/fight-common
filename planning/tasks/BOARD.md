@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00245](00245-TASK.md) | Run docs validation in one container | ready-for-agent | — |
+| Active Work | [TASK-00245](00245-TASK.md) | Run docs validation in one container | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,13 +34,12 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00248](00248-TASK.md) | Recover from interrupted build and Docker configuration writes | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00249](00249-TASK.md) | Certify the dependency versions selected by composer update | — (standalone chore) | ready-for-agent | — | — |

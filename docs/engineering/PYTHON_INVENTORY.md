@@ -39,7 +39,7 @@ These paths operate where checkout bytes, native Docker/Compose, Git registratio
 
 ## Docs, identity and image trust — TASK-00224
 
-The docs image (`etc/docker/python/Dockerfile`, `requirements.txt`) supplies pinned Python, MkDocs and validator dependencies. The Docs workflow and `bin/.build-full` call `bin/docs validate`; `bin/.build-prepare` prepares the image. `bin/docs preview` and `build` invoke third-party MkDocs, which is outside the migration scope. The PHP tooling image no longer installs Python for its OS trust check.
+The docs image (`etc/docker/python/Dockerfile`, `requirements.txt`) supplies pinned Python, MkDocs and validator dependencies. The Docs workflow calls `bin/docs validate`, which prepares the image and runs validation in one disposable container. The full gate runs the same validation using the image built by `bin/.build-prepare`. `bin/docs preview` and `build` invoke third-party MkDocs, which is outside the migration scope. The PHP tooling image no longer installs Python for its OS trust check.
 
 | Tracked file or embedded path | Entry point or caller | Runtime and disposition |
 | --- | --- | --- |
