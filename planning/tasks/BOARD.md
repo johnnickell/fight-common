@@ -42,6 +42,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | ready-for-agent | — | — |
+| 3 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 

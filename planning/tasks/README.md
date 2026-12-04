@@ -27,4 +27,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | done | — |
 | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | ready-for-agent | — |
 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | ready-for-agent | — |
+| [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | ready-for-agent | — |
 <!-- /planning:records -->
