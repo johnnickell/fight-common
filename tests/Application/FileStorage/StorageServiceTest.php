@@ -6,12 +6,14 @@ namespace Fight\Test\Common\Application\FileStorage;
 
 use Override;
 use Fight\Common\Application\FileStorage\Exception\DuplicateStorageException;
+use Fight\Common\Application\FileStorage\Exception\FileStorageException;
 use Fight\Common\Application\FileStorage\Exception\StorageNotFoundException;
 use Fight\Common\Application\FileStorage\FileStorage;
 use Fight\Common\Application\FileStorage\StorageService;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversClass(StorageService::class)]
 class StorageServiceTest extends UnitTestCase
@@ -66,13 +68,17 @@ class StorageServiceTest extends UnitTestCase
         $this->storageService->getStorage('unknown');
     }
 
-    public function test_that_copy_storage_to_storage_delegates_to_source_and_destination(): void
-    {
+    #[TestWith([false, 'images/photo.jpg'], 'same path in different storages')]
+    #[TestWith([true, 'uploads/photo.jpg'], 'different paths in one storage')]
+    public function test_that_copy_storage_to_storage_delegates_to_source_and_destination(
+        bool $sameStorage,
+        string $destinationPath
+    ): void {
         $resource = 'file-resource-handle';
         /** @var MockInterface|FileStorage $source */
         $source = $this->mock(FileStorage::class);
         /** @var MockInterface|FileStorage $destination */
-        $destination = $this->mock(FileStorage::class);
+        $destination = $sameStorage ? $source : $this->mock(FileStorage::class);
 
         $source->shouldReceive('getFileResource')
             ->once()
@@ -81,21 +87,25 @@ class StorageServiceTest extends UnitTestCase
 
         $destination->shouldReceive('putFile')
             ->once()
-            ->with('uploads/photo.jpg', $resource);
+            ->with($destinationPath, $resource);
 
         $this->storageService->addStorage('source', $source);
         $this->storageService->addStorage('destination', $destination);
 
-        $this->storageService->copyStorageToStorage('source', 'images/photo.jpg', 'destination', 'uploads/photo.jpg');
+        $this->storageService->copyStorageToStorage('source', 'images/photo.jpg', 'destination', $destinationPath);
     }
 
-    public function test_that_move_storage_to_storage_delegates_to_source_and_destination_and_removes_source(): void
-    {
+    #[TestWith([false, 'images/photo.jpg'], 'same path in different storages')]
+    #[TestWith([true, 'uploads/photo.jpg'], 'different paths in one storage')]
+    public function test_that_move_storage_to_storage_delegates_to_source_and_destination_and_removes_source(
+        bool $sameStorage,
+        string $destinationPath
+    ): void {
         $resource = 'file-resource-handle';
         /** @var MockInterface|FileStorage $source */
         $source = $this->mock(FileStorage::class);
         /** @var MockInterface|FileStorage $destination */
-        $destination = $this->mock(FileStorage::class);
+        $destination = $sameStorage ? $source : $this->mock(FileStorage::class);
 
         $source->shouldReceive('getFileResource')
             ->once()
@@ -104,15 +114,59 @@ class StorageServiceTest extends UnitTestCase
 
         $destination->shouldReceive('putFile')
             ->once()
-            ->with('uploads/photo.jpg', $resource);
+            ->with($destinationPath, $resource)
+            ->globally()
+            ->ordered();
 
         $source->shouldReceive('removeFile')
             ->once()
-            ->with('images/photo.jpg');
+            ->with('images/photo.jpg')
+            ->globally()
+            ->ordered();
 
         $this->storageService->addStorage('source', $source);
         $this->storageService->addStorage('destination', $destination);
 
-        $this->storageService->moveStorageToStorage('source', 'images/photo.jpg', 'destination', 'uploads/photo.jpg');
+        $this->storageService->moveStorageToStorage('source', 'images/photo.jpg', 'destination', $destinationPath);
+    }
+
+    #[TestWith(['copyStorageToStorage', 'local'], 'copy with same key')]
+    #[TestWith(['copyStorageToStorage', 'alias'], 'copy with alias key')]
+    #[TestWith(['moveStorageToStorage', 'local'], 'move with same key')]
+    #[TestWith(['moveStorageToStorage', 'alias'], 'move with alias key')]
+    public function test_that_same_location_transfer_does_not_access_storage(
+        string $operation,
+        string $destinationKey
+    ): void {
+        /** @var MockInterface|FileStorage $storage */
+        $storage = $this->mock(FileStorage::class);
+        $storage->shouldNotReceive('getFileResource');
+        $storage->shouldNotReceive('putFile');
+        $storage->shouldNotReceive('removeFile');
+        $this->storageService->addStorage('local', $storage);
+        $this->storageService->addStorage('alias', $storage);
+
+        self::expectException(FileStorageException::class);
+
+        $this->storageService->{$operation}('local', 'file.txt', $destinationKey, 'file.txt');
+    }
+
+    #[TestWith(['copyStorageToStorage', 'unknown', 'local'], 'copy with unknown source')]
+    #[TestWith(['copyStorageToStorage', 'local', 'unknown'], 'copy with unknown destination')]
+    #[TestWith(['moveStorageToStorage', 'unknown', 'unknown'], 'move with same unknown key')]
+    #[TestWith(['moveStorageToStorage', 'missing-source', 'unknown'], 'move with two unknown keys')]
+    public function test_that_transfer_preserves_unknown_storage_handling(
+        string $operation,
+        string $sourceKey,
+        string $destinationKey
+    ): void {
+        /** @var MockInterface|FileStorage $storage */
+        $storage = $this->mock(FileStorage::class);
+        $this->storageService->addStorage('local', $storage);
+
+        self::expectException(StorageNotFoundException::class);
+        self::expectExceptionMessage('Storage not found: unknown');
+
+        $this->storageService->{$operation}($sourceKey, 'file.txt', $destinationKey, 'file.txt');
     }
 }

@@ -42,9 +42,9 @@ final readonly class StorageService
     }
 
     /**
-     * Creates a file copy across storage instances
+     * Creates a file copy at a different storage location
      *
-     * @throws FileStorageException When an error occurs
+     * @throws FileStorageException When the locations match or a storage error occurs
      */
     public function copyStorageToStorage(
         string $sourceKey,
@@ -52,16 +52,20 @@ final readonly class StorageService
         string $destinationKey,
         string $destinationPath
     ): void {
-        $this->getStorage($destinationKey)->putFile(
-            $destinationPath,
-            $this->getStorage($sourceKey)->getFileResource($sourcePath)
-        );
+        $destinationStorage = $this->getStorage($destinationKey);
+        $sourceStorage = $this->getStorage($sourceKey);
+
+        if ($sourceStorage === $destinationStorage && $sourcePath === $destinationPath) {
+            throw new FileStorageException('Source and destination must be different storage locations');
+        }
+
+        $destinationStorage->putFile($destinationPath, $sourceStorage->getFileResource($sourcePath));
     }
 
     /**
-     * Replaces a file's storage location across instances
+     * Replaces a file's storage location
      *
-     * @throws FileStorageException When an error occurs
+     * @throws FileStorageException When the locations match or a storage error occurs
      */
     public function moveStorageToStorage(
         string $sourceKey,
@@ -69,11 +73,7 @@ final readonly class StorageService
         string $destinationKey,
         string $destinationPath
     ): void {
-        $this->getStorage($destinationKey)->putFile(
-            $destinationPath,
-            $this->getStorage($sourceKey)->getFileResource($sourcePath)
-        );
-
+        $this->copyStorageToStorage($sourceKey, $sourcePath, $destinationKey, $destinationPath);
         $this->getStorage($sourceKey)->removeFile($sourcePath);
     }
 
