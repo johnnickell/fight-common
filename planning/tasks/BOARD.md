@@ -51,6 +51,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 9 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | — (standalone bug) | ready-for-agent | — | — |
 | 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | ready-for-agent | — | — |
+| 12 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
