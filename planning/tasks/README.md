@@ -37,4 +37,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | ready-for-agent | — |
 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | ready-for-agent | — |
 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | ready-for-agent | — |
+| [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | ready-for-agent | — |
 <!-- /planning:records -->
