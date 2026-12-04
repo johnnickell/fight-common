@@ -6,6 +6,7 @@ namespace Fight\Test\Common\Adapter\Mcp\Persistence\Subscription\Dbal;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\DBAL\TransactionIsolationLevel;
 use Fight\Common\Adapter\Mcp\Persistence\Subscription\Dbal\DbalSubscriberReader;
@@ -33,6 +34,39 @@ final class DbalConfiguredSubscriptionIntegrationTest extends UnitTestCase
     private array $connections = [];
     private array $databases = [];
     private array $sqlitePaths = [];
+
+    public function test_that_a_failed_sqlite_commit_releases_the_writer_without_leaving_a_registration(): void
+    {
+        $directory = sys_get_temp_dir().'/fight-subscription-commit-'.bin2hex(random_bytes(8));
+        self::assertTrue(mkdir($directory, 0700));
+        $reader = $writer = null;
+        try {
+            $params = ['driver' => 'pdo_sqlite', 'path' => $directory.'/db.sqlite'];
+            $reader = DriverManager::getConnection($params);
+            $writer = DriverManager::getConnection($params);
+            $reader->executeStatement('PRAGMA busy_timeout = 50');
+            $writer->executeStatement('PRAGMA busy_timeout = 50');
+            self::assertSame('delete', $reader->fetchOne('PRAGMA journal_mode = DELETE'));
+            (new DbalSubscriptionSchema())->install($reader);
+            $store = new DbalSubscriptionStore($writer);
+            $count = 'SELECT COUNT(*) FROM fight_mcp_subscriptions';
+
+            // A read in rollback-journal mode blocks commit, not the writer's reserved lock.
+            $reader->beginTransaction();
+            self::assertSame(0, (int) $reader->fetchOne($count));
+            $failure = $this->fails(static fn () => $store->open(self::id(1), self::id(90), self::context(), 100, 105));
+            self::assertInstanceOf(LockWaitTimeoutException::class, $failure);
+            self::assertNull($failure->getQuery(), 'An INSERT failure would carry its SQL query.');
+            $reader->rollBack();
+
+            self::assertSame(0, (int) $reader->fetchOne($count));
+            self::assertInstanceOf(LogicException::class, $this->fails(static fn () => $store->cleanup(100, 1)));
+        } finally {
+            $writer?->close();
+            $reader?->close();
+            $this->removeTemporaryDirectory($directory, 'fight-subscription-commit-');
+        }
+    }
 
     #[DataProvider('selections')]
     public function test_that_each_selection_owns_registration_capacity_renewal_closure_and_expiry(string $backend, array $selection): void

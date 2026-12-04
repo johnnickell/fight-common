@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00249](tasks/00249-TASK.md) | Certify the dependency versions selected by composer update | ready-for-agent | — |
+| Active Work | [TASK-00252](tasks/00252-TASK.md) | Release SQLite locks after a failed subscription commit | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority

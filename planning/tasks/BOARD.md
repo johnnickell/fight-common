@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00249](00249-TASK.md) | Certify the dependency versions selected by composer update | ready-for-agent | — |
+| Active Work | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
