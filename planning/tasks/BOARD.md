@@ -41,6 +41,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | — (standalone bug) | ready-for-agent | — | — |
+| 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
