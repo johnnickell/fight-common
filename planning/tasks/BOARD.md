@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | in-progress | — |
+| Ready Frontier | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -88,6 +88,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 1 | [TASK-00243](00243-TASK.md) | Restore the Common 1.3 default build | — (standalone bug) | done | — | [PR #353](https://github.com/johnnickell/fight-common/pull/353) |
 | 1 | [TASK-00244](00244-TASK.md) | Build the Common 1.3 release archive from clean source | — (standalone bug) | done | — | [PR #354](https://github.com/johnnickell/fight-common/pull/354) |
 | 2 | [TASK-00234](00234-TASK.md) | Align signed request body integrity checks in Common | — (standalone bug) | done | — | [PR #343](https://github.com/johnnickell/fight-common/pull/343) |
+| 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | done | — | — |
 | 3 | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | — (standalone chore) | done | — | [PR #346](https://github.com/johnnickell/fight-common/pull/346) |
 | 4 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | — (standalone bug) | done | — | [PR #348](https://github.com/johnnickell/fight-common/pull/348) |
 | 5 | [TASK-00238](00238-TASK.md) | Prepare Common v1.2.1 | — (standalone bug) | done | — | [PR #350](https://github.com/johnnickell/fight-common/pull/350) |
