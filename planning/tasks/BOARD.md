@@ -21,9 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| None | — | — | — | — |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -42,7 +40,20 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 1 | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | — (standalone bug) | ready-for-agent | — | — |
+| 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | ready-for-agent | — | — |
+| 3 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | — (standalone bug) | ready-for-agent | — | — |
+| 4 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | — (standalone bug) | ready-for-agent | — | — |
+| 5 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | — (standalone bug) | ready-for-agent | — | — |
+| 6 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | — (standalone bug) | ready-for-agent | — | — |
+| 7 | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | — (standalone bug) | ready-for-agent | — | — |
+| 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | ready-for-agent | — | — |
+| 9 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | — (standalone bug) | ready-for-agent | — | — |
+| 10 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | — (standalone bug) | ready-for-agent | — | — |
+| 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | ready-for-agent | — | — |
+| 12 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | — (standalone bug) | ready-for-agent | — | — |
+| 13 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | — (standalone bug) | ready-for-agent | — | — |
+| 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 

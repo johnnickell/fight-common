@@ -25,4 +25,18 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00250](00250-TASK.md) | Make Common 1.5 release certification fail closed | done | — |
 | [TASK-00251](00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | done | — |
 | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | done | — |
+| [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | ready-for-agent | — |
+| [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | ready-for-agent | — |
+| [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | ready-for-agent | — |
+| [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | ready-for-agent | — |
+| [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | ready-for-agent | — |
+| [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | ready-for-agent | — |
+| [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | ready-for-agent | — |
+| [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | ready-for-agent | — |
+| [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | ready-for-agent | — |
+| [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | ready-for-agent | — |
+| [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | ready-for-agent | — |
+| [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | ready-for-agent | — |
+| [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | ready-for-agent | — |
+| [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | ready-for-agent | — |
 <!-- /planning:records -->
