@@ -206,7 +206,7 @@ final readonly class DbalEventStore implements EventStore
     /**
      * Reads committed events strictly after one global position
      *
-     * @throws LogicException If the connection cannot be used for a committed read.
+     * @throws LogicException If DBAL state or checked session settings fail the feed's polling requirements.
      */
     public function readAllAfter(int $globalPosition, int $limit): iterable
     {
@@ -228,7 +228,7 @@ final readonly class DbalEventStore implements EventStore
     }
 
     /**
-     * Rejects feed connections whose session settings do not guarantee committed reads
+     * Rejects incompatible live session settings before reading the feed
      */
     private function assertCommittedFeedIsolation(): void
     {

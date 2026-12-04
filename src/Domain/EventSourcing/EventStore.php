@@ -12,9 +12,9 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
  *
  * Append-only storage boundary for mapped event messages
  *
- * Every event returned by this store is committed with prefix-stable global
- * visibility: after global position N becomes visible, no event at a position
- * lower than N may become visible later.
+ * The global feed has prefix-stable visibility under its polling requirements:
+ * after global position N becomes visible, no event at a position lower than N
+ * may become visible later.
  */
 interface EventStore
 {
@@ -57,9 +57,13 @@ interface EventStore
     /**
      * Reads at most the requested limit strictly after a global position
      *
-     * Results contain only committed events and are returned in ascending
-     * global-position order under the store's prefix-stable visibility
-     * guarantee.
+     * When polled as specified below, results contain only committed events
+     * in ascending global-position order with prefix-stable visibility.
+     *
+     * For a Doctrine DBAL store, poll in auto-commit mode outside a transaction
+     * at an isolation level that prevents dirty reads. Manage transactions
+     * only through DBAL's APIs. The guarantee does not cover raw SQL that
+     * changes transaction state or overrides isolation for the next transaction.
      *
      * @return iterable<StoredEvent>
      */
