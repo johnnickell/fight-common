@@ -30,4 +30,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | ready-for-agent | — |
 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | ready-for-agent | — |
 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | ready-for-agent | — |
+| [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | ready-for-agent | — |
 <!-- /planning:records -->
