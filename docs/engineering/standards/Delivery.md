@@ -103,7 +103,9 @@ Require John's explicit signoff on the exact version before release mutations. F
 
 The release workflow owns release branch integration, the human signing handoff, publication verification, merge-back into develop, and completed release-branch cleanup. Provide a concrete copyable script using the project's actual tooling that prompts interactively for signing or sudo. Never collect a passphrase/password in chat. Prepare everything possible before asking for the final human operation. Resume from verified state after the human runs it; instructions alone are not evidence that a tag was published.
 
-For libraries ignoring the lockfile, ordinary dependency preparation uses `composer update`. A release resolver's already selected lowest/latest lane must remain intact during certification; follow its documented preserving mode rather than running a broad update over it. Product gates and release certification are separate evidence.
+For libraries ignoring the lockfile, ordinary dependency preparation uses `composer update`. For Fight Common's
+current certification procedure and what its certificate covers, see the [release guide](../../../release/README.md).
+A passing product gate is not release certification.
 
 Library support ([canonical line data and UTC boundaries](../../../SUPPORTED_VERSIONS.md)):
 
