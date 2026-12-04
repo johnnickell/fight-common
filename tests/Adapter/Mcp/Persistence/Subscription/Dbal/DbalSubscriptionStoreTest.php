@@ -98,6 +98,33 @@ final class DbalSubscriptionStoreTest extends UnitTestCase
         }
     }
 
+    public function test_that_sqlite_cleanup_failure_preserves_the_commit_failure_and_keeps_the_store_terminal(): void
+    {
+        $commitFailure = new RuntimeException('Commit failed');
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('isTransactionActive')->twice()->andReturnFalse();
+        $connection->shouldReceive('beginTransaction')->once();
+        $connection->shouldReceive('executeStatement')
+            ->with('UPDATE "fight_mcp_subscription_state" SET version = version WHERE singleton = 1')->once();
+        $connection->shouldReceive('fetchOne')
+            ->with('SELECT version FROM "fight_mcp_subscription_state" WHERE singleton = 1')->once()->andReturn(1);
+        $connection->shouldReceive('fetchFirstColumn')->once()->andReturn([]);
+        $connection->shouldReceive('commit')->once()->andThrow($commitFailure);
+        $connection->shouldReceive('executeStatement')->with('ROLLBACK')->once()->andThrow(new RuntimeException('Rollback failed'));
+        $store = new DbalSubscriptionStore($connection);
+
+        try {
+            $store->cleanup(100, 1);
+            self::fail('Expected the original commit failure.');
+        } catch (RuntimeException $failure) {
+            self::assertSame($commitFailure, $failure);
+        }
+
+        $this->expectException(LogicException::class);
+        $store->cleanup(100, 1);
+    }
+
     public function test_that_schema_installation_is_idle_versioned_complete_and_public_api_mysql_compatible(): void
     {
         $db = $this->database(); $schema = new DbalSubscriptionSchema(); $schema->install($db);
