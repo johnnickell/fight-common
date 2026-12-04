@@ -326,19 +326,7 @@ final class McpSubscriptionExecution
             if (!$this->cancelled) {
                 $this->finish($id, $owner);
                 $opened = false;
-                // Expiry may complete an acknowledged stream, but callbacks can still cancel that final write.
-                if ($this->cancelled) {
-                    return;
-                }
-
-                $emit($this->frame([
-                    'jsonrpc' => '2.0',
-                    'id'      => $this->requestId,
-                    'result'  => [
-                        'resultType' => 'complete',
-                        '_meta'      => [self::META => $this->requestId]
-                    ]
-                ]));
+                $this->emitCompletion($emit);
             }
         } catch (Throwable $throwable) {
             $this->diagnose($diagnostics, $throwable);
@@ -448,6 +436,28 @@ final class McpSubscriptionExecution
         if (time() >= $this->expiresAt) {
             throw new RuntimeException('Subscription tracking freshness lost.');
         }
+    }
+
+    /**
+     * Sends completion only if tracking callbacks did not cancel the final write
+     *
+     * @phpstan-param callable(string): void $emit
+     */
+    private function emitCompletion(callable $emit): void
+    {
+        // Expiry may complete an acknowledged stream; cancellation must still suppress that final write.
+        if ($this->cancelled) {
+            return;
+        }
+
+        $emit($this->frame([
+            'jsonrpc' => '2.0',
+            'id'      => $this->requestId,
+            'result'  => [
+                'resultType' => 'complete',
+                '_meta'      => [self::META => $this->requestId]
+            ]
+        ]));
     }
 
     /**

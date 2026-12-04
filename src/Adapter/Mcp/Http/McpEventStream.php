@@ -192,7 +192,7 @@ final class McpEventStream implements StreamInterface
         }
 
         // Consumer callbacks may close this body while start/resume is still on the read stack.
-        if ($this->closed) {
+        if (!$this->isReadable()) {
             $this->pending = '';
 
             return '';
@@ -231,7 +231,7 @@ final class McpEventStream implements StreamInterface
             return;
         }
 
-        if (!$this->closed) {
+        if ($this->isReadable()) {
             $emit($this->read(8192));
         }
     }

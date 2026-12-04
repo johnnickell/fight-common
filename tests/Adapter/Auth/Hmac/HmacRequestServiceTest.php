@@ -51,6 +51,7 @@ class HmacRequestServiceTest extends UnitTestCase
         $request->shouldReceive('getUri')->andReturn($uri);
         $request->shouldReceive('getBody')->andReturn($body);
         $request->shouldReceive('withUri')->with($uri)->andReturnSelf();
+        $request->shouldReceive('withoutHeader')->with('X-Content-SHA256')->andReturnSelf();
         $request->shouldReceive('withHeader')->with('Authorization', 'HMAC-SHA256')->once()->andReturnSelf();
         $request->shouldReceive('withHeader')->with('Credential', self::PUBLIC_KEY)->once()->andReturnSelf();
         $request->shouldReceive('withHeader')->with('Signature', Mockery::type('string'))->once()->andReturnSelf();
@@ -100,9 +101,10 @@ class HmacRequestServiceTest extends UnitTestCase
     #[DataProvider('bodyCases')]
     public function test_that_sign_request_emits_valid_headers_through_a_real_psr_7_request(
         string $body,
-        array $expectedDigestHeader
+        array $expectedDigestHeader,
+        array $initialHeaders = []
     ): void {
-        $request = new ServerRequest('POST', 'https://example.test/api/resource?b=2&a=1', [], $body);
+        $request = new ServerRequest('POST', 'https://example.test/api/resource?b=2&a=1', $initialHeaders, $body);
         $hmacRequestService = new HmacRequestService(self::PUBLIC_KEY, $this->privateKeyHex);
 
         $result = $hmacRequestService->signRequest($request);
@@ -123,6 +125,7 @@ class HmacRequestServiceTest extends UnitTestCase
     public static function bodyCases(): iterable
     {
         yield 'zero bytes' => ['', []];
+        yield 'zero bytes with a stale digest' => ['', [], ['x-content-sha256' => hash('sha256', 'previous body')]];
         yield 'single zero digit' => ['0', [hash('sha256', '0')]];
         yield 'text' => ['request-body', [hash('sha256', 'request-body')]];
         yield 'binary bytes' => ["\x00\xff", [hash('sha256', "\x00\xff")]];
