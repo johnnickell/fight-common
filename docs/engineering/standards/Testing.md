@@ -66,13 +66,7 @@ The builder must save a durable local gate receipt beside its complete build log
 
 **Local verification and sufficient acceptance evidence support independent acceptance regardless of repository visibility.** An absent PR or hosted run does not make a review criterion Unverified or require draft publication before acceptance. Workflow files, previous CI usage and hosting configuration do not create pre-land acceptance prerequisites. Do not query repository visibility solely to decide whether local review may accept.
 
-After publication, `land` reports available hosted results separately from local acceptance and handles any
-explicitly required hosted checks recorded in the project profile, accepted TASK or actual host rules. Missing
-or infrastructure-failed **required** evidence keeps that delivery requirement incomplete; optional hosted
-failures are disclosed to the human without blocking land's ready-for-review handoff by themselves. A demonstrated
-product defect still requires repair and independent review; optional CI is not permission to ignore such a
-defect. Never label missing, skipped or failed checks passed. Host-enforced merge checks remain binding and may
-not be bypassed. This separation does not authorize agent merge, release or deployment.
+Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge. A demonstrated product defect returns to Work.
 
 Common's [publication closeout](../../../planning/CONVENTIONS.md#publication-closeout) removes the tracked delivery
 mechanism and recurring post-merge planning chore, not verification: full/focused gate evidence, independent
