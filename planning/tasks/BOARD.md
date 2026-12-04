@@ -88,6 +88,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00248](00248-TASK.md) | Recover from interrupted build and Docker configuration writes | — (standalone chore) | done | — | [PR #378](https://github.com/johnnickell/fight-common/pull/378) |
 | — | [TASK-00250](00250-TASK.md) | Make Common 1.5 release certification fail closed | — (standalone bug) | done | — | [PR #375](https://github.com/johnnickell/fight-common/pull/375) |
 | — | [TASK-00251](00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | — (standalone bug) | done | — | [PR #374](https://github.com/johnnickell/fight-common/pull/374) |
+| — | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | — (standalone bug) | done | — | [PR #379](https://github.com/johnnickell/fight-common/pull/379) |
 <!-- /planning:board -->
 
 ## Wayfinder

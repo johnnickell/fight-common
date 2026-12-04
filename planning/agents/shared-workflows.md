@@ -119,8 +119,7 @@ human decision/prerequisite. Never output placeholder IDs as runnable commands. 
 
 [Delivery](../../docs/engineering/standards/Delivery.md) owns `done`, acceptance-candidate reconciliation and
 administrative closeout. Historical `done` records retain their earlier meaning; never infer current review/QA
-from a terminal status alone. Explicit hosted-evidence exceptions follow the accepted target requirement and
-publication plan rather than creating a circular review-before-publication prerequisite.
+from a terminal status alone. Report hosted checks on the published PR. Branch protection enforces the merge requirements.
 
 ## Delivery pre-submit and final handoff
 

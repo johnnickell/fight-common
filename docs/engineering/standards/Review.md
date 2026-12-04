@@ -107,8 +107,7 @@ request it or run the canonical gate when necessary to establish acceptance. Foc
 Report counts, warnings, skips, incomplete runs and limitations. Never treat a partial log as a pass. Apply the
 [local-acceptance boundary](Testing.md#local-acceptance-and-hosted-delivery) in public and private repositories
 alike: missing hosted CI or a PR does not make a criterion Unverified when local proof and acceptance evidence
-suffice. Accepted review routes to applicable independent QA, then authorized `land`; explicitly required hosted delivery
-checks remain post-publication obligations. Do not silently replace required local proof with hosted success.
+suffice. Accepted review routes to applicable independent QA, then authorized `land`; hosted checks remain merge obligations. Do not silently replace required local proof with hosted success.
 
 ## QA handoff
 

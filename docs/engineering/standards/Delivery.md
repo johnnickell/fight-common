@@ -37,7 +37,7 @@ The normal sequence is `work` → local verification → independent `review` �
 
 Find an existing PR at landing intake and immediately before PR creation. Establish unique ownership using repo, branch, TASK and recorded SUBTASK relationship, base, and remote head. A similar title alone is insufficient. Reuse the matching PR, including review repairs. If ownership is ambiguous, stop publication with the candidates and missing fact. A closed/merged PR is not silently reopened; distinguish follow-up work.
 
-PR descriptions explain the final behavior/problem, verification and material limitations, and include the Before/After evidence section required by [Testing](Testing.md). Verify the published evidence, not just local captures. Preserve a history of first failures and later successful gates in evidence. Do not expose private reference identities, local credentials, or private research. Honor hosted branch protection when landing. Follow [Testing](Testing.md#local-acceptance-and-hosted-delivery): work and review use local proof in public and private repositories alike. After publication, land obtains explicitly required hosted delivery evidence from the project profile. If it is pending or unavailable, report delivery incomplete and retain required resources; do not rescind local acceptance solely for missing CI, fabricate a pass or send the builder through an empty repair cycle.
+PR descriptions explain the final behavior/problem, verification and material limitations, and include the Before/After evidence section required by [Testing](Testing.md). Verify the published evidence, not just local captures. Preserve a history of first failures and later successful gates in evidence. Do not expose private reference identities, local credentials, or private research. Honor hosted branch protection when landing. Follow [Testing](Testing.md#local-acceptance-and-hosted-delivery): work and review use local proof in public and private repositories alike. Land reports hosted checks for the published head and proceeds to guarded cleanup.
 
 Before ordinary landing or any PR merge, require current-content independent acceptance under [Review](Review.md), with every applicable Spec and Standards criterion passing and no blockers, plus satisfied [QA](QA.md). Land checks canonical QA identity, independence, scenario coverage, artifact digests and any provenance bridge; a newer FAIL cannot be replaced by an older PASS. Missing applicability/evidence routes to QA or its prerequisite owner, confirmed defects to Work then renewed Review and affected QA. Human delivery decisions remain separately recorded authority, never a score override or reviewer acceptance. Local verification must satisfy [Testing](Testing.md#gate-boundaries), including its documented evidence-reuse rule. Technical acceptance and successful hosted delivery are separate checkpoints. Satisfy any declared delivery and host-enforced merge checks before the effect they guard; missing delivery evidence is not a technical-review failure. Release preparation does not waive verification or review. If head/base moved, reconcile evidence as below.
 
@@ -95,18 +95,7 @@ and generated planning views; verify the administrative-only difference and run 
 [Testing](Testing.md). Close eligible parents in the same operation. Instructions, requirements, code or other
 behavioral changes are not administrative closeout and need fresh applicable acceptance evidence.
 
-Any explicitly required final-head delivery checks cover B, including closeout. Record results in ignored evidence
-and the PR, not another recursive status commit. Advisory hosted failures remain disclosed, not mandatory passes.
-Pending required delivery proof retains resources without toggling `done`. Administrative closeout alone does not
-require another independent review or rewrite of the canonical verdict. A demonstrated defect or unproven
-integration requires repair, renewed technical acceptance and affected QA before delivery.
-
-If a future accepted requirement needs hosted evidence for initial acceptance, identify its exact scope and
-publication authority first. Only a canonical review showing that this is the sole missing acceptance proof can
-route to authorized draft publication; retain incomplete TASK status and resources, then obtain independent
-acceptance and required QA before closeout. A literal-final-head acceptance requirement that conflicts with a
-completion commit needs the requirement owner's explicit amendment, not a silent waiver or endless status commits.
-This exception creates no default hosted gate and grants no publication by itself.
+Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge.
 
 ## Signed library releases
 
