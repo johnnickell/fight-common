@@ -206,13 +206,15 @@ final readonly class DbalEventStore implements EventStore
     /**
      * Reads committed events strictly after one global position
      *
-     * @throws LogicException If the connection is in a transaction or uses auto-commit off.
+     * @throws LogicException If the connection cannot be used for a committed read.
      */
     public function readAllAfter(int $globalPosition, int $limit): iterable
     {
         if ($this->connection->isTransactionActive() || !$this->connection->isAutoCommit()) {
             throw new LogicException('The global event feed requires auto-commit and no active transaction.');
         }
+
+        $this->assertCommittedFeedIsolation();
 
         $records = $this->connection->fetchAllAssociative(
             'SELECT * FROM '.$this->eventTable.' WHERE global_position > ? ORDER BY global_position ASC LIMIT ?',
@@ -222,6 +224,36 @@ final readonly class DbalEventStore implements EventStore
 
         foreach ($records as $record) {
             yield $this->hydrate($record);
+        }
+    }
+
+    /**
+     * Rejects feed connections whose session settings do not guarantee committed reads
+     */
+    private function assertCommittedFeedIsolation(): void
+    {
+        $platform = $this->connection->getDatabasePlatform();
+
+        // DBAL caches its requested isolation level, which need not match the live session.
+        if ($platform instanceof AbstractMySQLPlatform) {
+            $session = $this->connection->fetchAllKeyValue(
+                "SHOW SESSION VARIABLES WHERE Variable_name IN ('autocommit','transaction_isolation','tx_isolation')"
+            );
+            if (($session['autocommit'] ?? null) !== 'ON') {
+                throw new LogicException('The global event feed requires auto-commit and no active transaction.');
+            }
+            $isolation = $session['transaction_isolation'] ?? $session['tx_isolation'] ?? null;
+            if (!in_array($isolation, ['READ-COMMITTED', 'REPEATABLE-READ', 'SERIALIZABLE'], true)) {
+                throw new LogicException('The global event feed requires committed-read isolation.');
+            }
+        }
+
+        // PostgreSQL does not allow dirty reads even at READ UNCOMMITTED.
+        if (
+            $platform instanceof SQLitePlatform
+            && (string) $this->connection->fetchOne('PRAGMA read_uncommitted') !== '0'
+        ) {
+            throw new LogicException('The global event feed requires committed-read isolation.');
         }
     }
 
