@@ -328,6 +328,7 @@ class HmacAuthenticatorTest extends UnitTestCase
 
     #[DataProvider('invalidBodyIntegrity')]
     public function test_that_validate_reports_body_integrity_failure_before_signature_validation(
+        string $body,
         array $bodyHeaders,
         int $expectedCode,
         string $expectedMessage
@@ -340,8 +341,10 @@ class HmacAuthenticatorTest extends UnitTestCase
             'Signature' => 'invalid-signature',
             'X-Timestamp' => (string) $timestamp,
             'X-Nonce' => 'fixture-nonce',
-        ], '0', serverParams: ['REQUEST_TIME' => $timestamp]);
-        $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300);
+        ], $body, serverParams: ['REQUEST_TIME' => $timestamp]);
+        $nonceRepository = $this->mock(NonceRepository::class);
+        $nonceRepository->shouldNotReceive('consume');
+        $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300, $nonceRepository);
 
         $this->expectException(AuthException::class);
         $this->expectExceptionCode($expectedCode);
@@ -352,11 +355,19 @@ class HmacAuthenticatorTest extends UnitTestCase
     public static function invalidBodyIntegrity(): iterable
     {
         yield 'missing digest' => [
+            '0',
             [],
             HttpStatus::UNPROCESSABLE_ENTITY,
             'X-Content-SHA256 header is required with content',
         ];
         yield 'mismatched digest' => [
+            '0',
+            ['X-Content-SHA256' => hash('sha256', 'different fixture body')],
+            HttpStatus::BAD_REQUEST,
+            'Invalid content hash',
+        ];
+        yield 'mismatched digest with zero bytes' => [
+            '',
             ['X-Content-SHA256' => hash('sha256', 'different fixture body')],
             HttpStatus::BAD_REQUEST,
             'Invalid content hash',

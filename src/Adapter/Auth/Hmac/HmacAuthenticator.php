@@ -85,20 +85,17 @@ final class HmacAuthenticator implements Authenticator
             throw new AuthException('Invalid credential', HttpStatus::UNAUTHORIZED);
         }
 
-        // Only a zero-byte body requires no digest, as in the request signer.
         $content = (string) $request->getBody();
-        if ($content !== '') {
-            if (!$request->hasHeader('X-Content-SHA256')) {
-                throw new AuthException(
-                    'X-Content-SHA256 header is required with content',
-                    HttpStatus::UNPROCESSABLE_ENTITY
-                );
-            }
+        $hasContentHash = $request->hasHeader('X-Content-SHA256');
+        if (!$hasContentHash && $content !== '') {
+            throw new AuthException(
+                'X-Content-SHA256 header is required with content',
+                HttpStatus::UNPROCESSABLE_ENTITY
+            );
+        }
 
-            $contentHash = hash('sha256', $content);
-            if (!hash_equals($contentHash, $request->getHeaderLine('X-Content-SHA256'))) {
-                throw new AuthException('Invalid content hash', HttpStatus::BAD_REQUEST);
-            }
+        if ($hasContentHash && !hash_equals(hash('sha256', $content), $request->getHeaderLine('X-Content-SHA256'))) {
+            throw new AuthException('Invalid content hash', HttpStatus::BAD_REQUEST);
         }
 
         // validate HMAC request signature
@@ -112,7 +109,7 @@ final class HmacAuthenticator implements Authenticator
         $headers = [];
         $headers['X-Timestamp'] = (int) $request->getHeaderLine('X-Timestamp');
         $headers['X-Nonce'] = $request->getHeaderLine('X-Nonce');
-        if ($request->hasHeader('X-Content-SHA256')) {
+        if ($hasContentHash) {
             $headers['X-Content-SHA256'] = $request->getHeaderLine(
                 'X-Content-SHA256'
             );

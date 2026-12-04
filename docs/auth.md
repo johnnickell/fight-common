@@ -307,8 +307,9 @@ explicit null remains valid and provides no replay protection. The historical au
 3. **Credential** — checks `Credential` header matches `$this->public`. Throws
    `AuthException` (401) on mismatch.
 4. **Body content** — a body with at least one byte must include `X-Content-SHA256`.
-   A missing header throws `AuthException` (422); a digest that does not match the exact body bytes
-   throws `AuthException` (400). A zero-byte body does not require a digest.
+   A missing header throws `AuthException` (422) for a nonempty body. A zero-byte body does not require a digest,
+   but any supplied digest must match the exact body bytes, even when empty. A mismatch throws `AuthException`
+   (400) before signature verification or nonce consumption.
 5. **Signature** — builds the canonical request string via `HmacMethods` and compares it with
    `hash_equals()`. Throws `AuthException` (401) on mismatch.
 6. **Replay consumption** — when a `NonceRepository` is supplied, consumes the signed nonce with
@@ -349,7 +350,8 @@ final class HmacRequestService implements RequestService
 
 1. Normalizes the URI (sorts query parameters alphabetically)
 2. Adds headers: `X-Timestamp` (current time), `X-Nonce` (8 random bytes hex), and
-   `X-Content-SHA256` (the SHA-256 digest of the exact body bytes if the body has at least one byte)
+   `X-Content-SHA256` (the SHA-256 digest of the exact body bytes if the body has at least one byte).
+   For a zero-byte body, removes any existing `X-Content-SHA256` header instead.
 3. Builds canonical request string via `HmacMethods`
 4. Creates signature via `HmacMethods` derived-key scheme
 5. Adds `Authorization: HMAC-SHA256`, `Credential: {public}`, `Signature: {signature}`
