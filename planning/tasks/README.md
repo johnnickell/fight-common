@@ -32,4 +32,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | ready-for-agent | — |
 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | ready-for-agent | — |
 | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | ready-for-agent | — |
+| [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | ready-for-agent | — |
 <!-- /planning:records -->
