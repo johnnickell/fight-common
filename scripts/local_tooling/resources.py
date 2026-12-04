@@ -1,8 +1,10 @@
 """Small native-command helpers; Compose owns resource identity, not a second ledger."""
+from contextlib import contextmanager, suppress
 import json
 import os
 from pathlib import Path
 import subprocess
+from tempfile import NamedTemporaryFile
 
 
 class Hold(Exception):
@@ -33,14 +35,28 @@ def query(argv, cwd, env=None):
 
 
 def write_private(path, content):
+    with stage_private(path, content):
+        pass
+
+
+@contextmanager
+def stage_private(path, content):
+    """Yield the completed sibling file, then replace the destination on normal exit."""
     require(not path.is_symlink(), 'Refusing aliased runtime configuration: ' + str(path))
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    temporary = path.with_suffix(path.suffix + '.tmp')
-    # Exclusive creation refuses an unexpected concurrent writer/alias.
-    with temporary.open('x') as stream:
-        os.chmod(temporary, 0o600)
-        stream.write(content)
-    temporary.replace(path)
+    stream = NamedTemporaryFile(mode='w', dir=path.parent, prefix=f'.{path.name}.', delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            os.fchmod(stream.fileno(), 0o600)
+            stream.write(content)
+        yield temporary
+        temporary.replace(path)
+    except BaseException:
+        # A cleanup failure must not hide the original write or rename error.
+        with suppress(OSError):
+            temporary.unlink()
+        raise
 
 
 def registrations(root):

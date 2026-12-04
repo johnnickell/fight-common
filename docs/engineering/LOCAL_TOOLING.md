@@ -53,18 +53,22 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
-to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
-source, installed dependencies/lockfile, governing instructions, environment, actual image/container/runtime
+A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` identifies
+a full-gate receipt and log under ignored `.runs/build/`. A pointer to a pending receipt cannot qualify for reuse:
+only replacing that receipt with its complete, digest-matching success record makes the pointer valid. Reuse
+requires identical source, installed dependencies/lockfile, governing instructions, environment, actual image/container/runtime
 identities and generated artifacts, plus unchanged original evidence. Ordinary planning record Markdown is
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
 evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
 
-A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
-pointer before fresh execution; failures never publish a success. Runtime recreation invalidates reuse even
-when image layers are cached. Report fresh planning separately from the named original application receipt;
-a cache hit does not provide independent Review/QA acceptance or permit publication/merge by itself.
+After planning, a normal build checks for reuse before preparation. A hit may query Docker and probe
+running services, but does not build images, start services, run Composer update, or rerun the gate.
+Stopped or unavailable services cannot qualify. A miss reports its reason, then runs the usual preparation
+and full gate. `--force` skips reuse and invalidates the pointer before fresh execution; failures never
+publish a success. Runtime recreation invalidates reuse even when image layers are cached. Report fresh
+planning separately from the named original application receipt. A cache hit is not independent Review or QA
+acceptance and does not authorize publication or merge.
 
 Ignored `var/worktrees/<project>/` in canonical main contains generated Compose configuration and a locator,
 not a second resource inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.

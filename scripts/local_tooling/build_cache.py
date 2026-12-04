@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from .resources import Hold, query, require, run, text, write_private
+from .resources import Hold, query, require, run, stage_private, text, write_private
 from .runtime import compose, configuration, container_inventory, guard
 
 
@@ -124,26 +124,21 @@ def main(root):
         planning = tree(root / 'planning')
         run([root / 'bin/planning-check'], root)
         require(planning == tree(root / 'planning'), 'Planning changed during validation')
-        prepare = config.get('build_prepare', [])
-        if prepare:
-            run(prepare, root)
-        source_fingerprint = runtime_fingerprint = runtime_configuration_fingerprint = None
-        try:
-            source_fingerprint = source(root, config)
-            runtime_fingerprint = runtime(root, config)
-            runtime_configuration_fingerprint = runtime(root, config, include_data=False)
-        except (Hold, OSError, ValueError, KeyError) as error:
-            print('Build cache unavailable: ' + str(error) + '; executing full gate', flush=True)
         reason = 'Explicit --force' if force else 'No qualifying successful receipt'
-        if cache.is_file() and not force and runtime_fingerprint is not None and runtime_configuration_fingerprint is not None:
+        if not force and cache.is_file():
             try:
                 pointer = json.loads(cache.read_text())
+                require(isinstance(pointer, dict) and isinstance(pointer.get('receipt'), str), 'Invalid cache pointer')
                 receipt = root / pointer['receipt']
                 require(receipt.resolve().is_relative_to(root / '.runs/build'), 'Invalid receipt path')
                 evidence = json.loads(receipt.read_text())
-                require(pointer['schema'] == 1 and evidence['exit'] == 0 and evidence.get('verification_exit', 0) == 0,
-                        'Invalid original receipt')
+                require(isinstance(evidence, dict) and pointer['schema'] == 1 and evidence['exit'] == 0
+                        and evidence.get('verification_exit', 0) == 0, 'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
+                # Check ownership and the running services before reading mutable source trees.
+                runtime_fingerprint = runtime(root, config)
+                runtime(root, config, include_data=False)
+                source_fingerprint = source(root, config)
                 require(evidence['source'] == source_fingerprint, 'Source/dependencies/instructions changed')
                 require(evidence['runtime'] == runtime_fingerprint, 'Runtime/environment/database changed')
                 require(evidence['outputs'] == artifacts(root, config), 'Generated artifacts changed or missing')
@@ -153,10 +148,23 @@ def main(root):
                 require(planning == tree(root / 'planning'), 'Planning changed during reuse checks')
                 print('Planning validated freshly. Application gate reused: ' + str(receipt), flush=True)
                 return 0
+            except subprocess.TimeoutExpired:
+                reason = 'Cache qualification timed out'
             except (Hold, OSError, ValueError, KeyError) as error:
                 reason = str(error)
         cache.unlink(missing_ok=True)
         print('Build cache miss: ' + reason, flush=True)
+        prepare = config.get('build_prepare', [])
+        if prepare:
+            run(prepare, root)
+        # Preparation can change both installed inputs and the runtime. Snapshot them only now.
+        source_fingerprint = runtime_configuration_fingerprint = None
+        try:
+            source_fingerprint = source(root, config)
+            runtime(root, config)  # Require working data probes before the gate as well as after it.
+            runtime_configuration_fingerprint = runtime(root, config, include_data=False)
+        except (Hold, OSError, ValueError, KeyError) as error:
+            print('Build cache unavailable: ' + str(error) + '; executing full gate', flush=True)
         run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
         run_dir.mkdir(parents=True, exist_ok=False)
         started = time.time()
@@ -188,11 +196,13 @@ def main(root):
                 cacheable = False
         receipt['verification_exit'] = status
         receipt['cacheable'] = cacheable
-        write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
-        if cacheable:
-            write_private(cache, json.dumps({'schema': 1, 'receipt': str((run_dir / 'receipt.json').relative_to(root)),
-                                            'receipt_sha256': tree(run_dir / 'receipt.json')}) + '\n')
-        print('Build receipt: ' + str(run_dir / 'receipt.json'), flush=True)
+        receipt_path = run_dir / 'receipt.json'
+        with stage_private(receipt_path, json.dumps(receipt, indent=2) + '\n') as staged_receipt:
+            if cacheable:
+                # The pointer cannot qualify until the final rename replaces the pending receipt.
+                write_private(cache, json.dumps({'schema': 1, 'receipt': str(receipt_path.relative_to(root)),
+                                                 'receipt_sha256': tree(staged_receipt)}) + '\n')
+        print('Build receipt: ' + str(receipt_path), flush=True)
         return status
 
 
