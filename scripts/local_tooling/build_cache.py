@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from .resources import Hold, query, require, run, text, write_private
+from .resources import Hold, query, require, run, stage_private, text, write_private
 from .runtime import compose, configuration, container_inventory, guard
 
 
@@ -196,11 +196,13 @@ def main(root):
                 cacheable = False
         receipt['verification_exit'] = status
         receipt['cacheable'] = cacheable
-        write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
-        if cacheable:
-            write_private(cache, json.dumps({'schema': 1, 'receipt': str((run_dir / 'receipt.json').relative_to(root)),
-                                            'receipt_sha256': tree(run_dir / 'receipt.json')}) + '\n')
-        print('Build receipt: ' + str(run_dir / 'receipt.json'), flush=True)
+        receipt_path = run_dir / 'receipt.json'
+        with stage_private(receipt_path, json.dumps(receipt, indent=2) + '\n') as staged_receipt:
+            if cacheable:
+                # The pointer cannot qualify until the final rename replaces the pending receipt.
+                write_private(cache, json.dumps({'schema': 1, 'receipt': str(receipt_path.relative_to(root)),
+                                                 'receipt_sha256': tree(staged_receipt)}) + '\n')
+        print('Build receipt: ' + str(receipt_path), flush=True)
         return status
 
 

@@ -53,9 +53,10 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
-to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
-source, installed dependencies/lockfile, governing instructions, environment, actual image/container/runtime
+A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` identifies
+a full-gate receipt and log under ignored `.runs/build/`. A pointer to a pending receipt cannot qualify for reuse:
+only replacing that receipt with its complete, digest-matching success record makes the pointer valid. Reuse
+requires identical source, installed dependencies/lockfile, governing instructions, environment, actual image/container/runtime
 identities and generated artifacts, plus unchanged original evidence. Ordinary planning record Markdown is
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
