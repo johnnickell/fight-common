@@ -26,6 +26,7 @@ use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversClass(DbalEventStore::class)]
 final class DbalEventStoreUnitTest extends UnitTestCase
@@ -227,6 +228,8 @@ final class DbalEventStoreUnitTest extends UnitTestCase
             'message_timestamp' => '2026-08-02T10:15:00.000018+00:00',
             'message_meta' => json_encode(['trace' => 'test'], JSON_THROW_ON_ERROR),
         ];
+        $connection->shouldReceive('isTransactionActive')->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->andReturnTrue();
         $connection->shouldReceive('fetchAllAssociative')->once()->andReturn([$record]);
         $connection->shouldReceive('fetchAllAssociative')->once()->with(
             'SELECT * FROM "event_store_events" WHERE global_position > ? ORDER BY global_position ASC LIMIT ?',
@@ -240,6 +243,26 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         self::assertSame(4, $events[0]->globalPosition());
         self::assertSame(['order_id' => 'order-42'], $events[0]->message()->payload()->toArray());
         self::assertSame(4, [...$eventStore->readAllAfter(0, 10)][0]->globalPosition());
+    }
+
+    #[TestWith([true, true], 'active transaction')]
+    #[TestWith([false, false], 'auto-commit disabled before connecting')]
+    public function test_that_the_global_feed_rejects_transactional_connections_before_querying(
+        bool $activeTransaction,
+        bool $autoCommit,
+    ): void {
+        $connection = $this->sqliteConnection();
+        $connection->shouldReceive('isTransactionActive')->andReturn($activeTransaction);
+        $connection->shouldReceive('isAutoCommit')->andReturn($autoCommit);
+        $connection->shouldNotReceive('fetchAllAssociative');
+        $connection->shouldNotReceive('commit');
+        $connection->shouldNotReceive('rollBack');
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The global event feed requires auto-commit and no active transaction.');
+
+        [...$eventStore->readAllAfter(0, 10)];
     }
 
     #[DataProvider('configuredRaceOutcomes')]

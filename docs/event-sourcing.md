@@ -163,6 +163,11 @@ operations before resuming. Do not treat a configuration change as resolution of
 All append identity/version checks, rollback/error boundaries and prefix-stable committed ordering remain
 unchanged. Consumers retain database privileges, deployment sequencing and application permissions.
 
+Poll the global feed (`readAllAfter()`) on an auto-commit connection with no active transaction. A DBAL feed
+throws `LogicException` when iterated otherwise, before querying events. This leaves the caller's transaction
+untouched and prevents publication or projection from processing events or advancing past them. Use a separate
+reader or poll after commit. Appends inside a caller's transaction and stream reads are unchanged.
+
 ### Reusable Adapter seam
 
 `Adapter\Persistence\Doctrine\DbalTableName` validates an ordinary name at construction. `name()` returns the

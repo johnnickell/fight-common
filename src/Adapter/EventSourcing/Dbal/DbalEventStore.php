@@ -21,6 +21,7 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * Class DbalEventStore
@@ -204,9 +205,15 @@ final readonly class DbalEventStore implements EventStore
 
     /**
      * Reads committed events strictly after one global position
+     *
+     * @throws LogicException If the connection is in a transaction or uses auto-commit off.
      */
     public function readAllAfter(int $globalPosition, int $limit): iterable
     {
+        if ($this->connection->isTransactionActive() || !$this->connection->isAutoCommit()) {
+            throw new LogicException('The global event feed requires auto-commit and no active transaction.');
+        }
+
         $records = $this->connection->fetchAllAssociative(
             'SELECT * FROM '.$this->eventTable.' WHERE global_position > ? ORDER BY global_position ASC LIMIT ?',
             [$globalPosition, $limit],
