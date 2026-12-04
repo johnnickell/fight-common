@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | in-progress | — |
+| Ready Frontier | [TASK-00249](00249-TASK.md) | Certify the dependency versions selected by composer update | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -88,6 +88,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00248](00248-TASK.md) | Recover from interrupted build and Docker configuration writes | — (standalone chore) | done | — | [PR #378](https://github.com/johnnickell/fight-common/pull/378) |
 | — | [TASK-00250](00250-TASK.md) | Make Common 1.5 release certification fail closed | — (standalone bug) | done | — | [PR #375](https://github.com/johnnickell/fight-common/pull/375) |
 | — | [TASK-00251](00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | — (standalone bug) | done | — | [PR #374](https://github.com/johnnickell/fight-common/pull/374) |
+| — | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | — (standalone bug) | done | — | — |
 <!-- /planning:board -->
 
 ## Wayfinder

@@ -24,5 +24,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00249](00249-TASK.md) | Certify the dependency versions selected by composer update | ready-for-agent | — |
 | [TASK-00250](00250-TASK.md) | Make Common 1.5 release certification fail closed | done | — |
 | [TASK-00251](00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | done | — |
-| [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | in-progress | — |
+| [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | done | — |
 <!-- /planning:records -->
