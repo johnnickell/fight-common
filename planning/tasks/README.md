@@ -35,4 +35,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | ready-for-agent | — |
 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | ready-for-agent | — |
 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | ready-for-agent | — |
+| [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | ready-for-agent | — |
 <!-- /planning:records -->
