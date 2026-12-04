@@ -11,18 +11,21 @@ verification-only command for a clean checkout and binds its result to the exact
 preparation, packaging state machines, effect ledgers, fake Git/GitHub/Packagist/signing boundaries, crash controls,
 and fixture-driven simulated outcomes are retired.
 
-Certification runs three independently exported product gates: baseline-resolved, latest-compatible, and
-lowest-compatible. The baseline lane resolves its own lockfile from the library's `composer.json`; Fight Common
-does not commit a root `composer.lock`.
+[TASK-00249](../tasks/00249-TASK.md) replaces the original baseline, latest-compatible, and lowest-compatible
+product gates with one full build in a clean export of the candidate commit. The build's ordinary
+`composer update` resolves and installs dependencies once from the candidate's constraints and PHP platform.
+Fight Common does not commit a root `composer.lock`. The certificate covers the recorded resolution only;
+it supplies no minimum-version test result and does not change the supported constraints.
 It then creates a Composer archive, resolves and installs that archive in a clean `--no-dev` consumer, executes one
 representative public behavior probe, proves `Fight\Release\` is absent from consumer autoloading, and compares the
 installed package surface with `compatibility/manifest.json`. It cites the five immutable TASK-00075 starter receipt
 identities without rerunning unchanged starter journeys.
 
-One compact JSON record and the certified archive are written beneath
-`.runs/handoffs/release-<version>-<full-commit>/`. The record includes command results and output digests, resolved
-dependency versions, commit and archive identities, package-surface and consumer results, and cited receipt
-coordinates. Certification performs no merge, tag, push, GitHub, Packagist, or deployment effect.
+A compact JSON record, the certified archive, the root lockfile and the full build log are written beneath
+`.runs/handoffs/release-<version>-<full-commit>/`. The record includes command results and output digests, the
+lockfile digest and exact dependency versions (including development packages), commit and archive identities,
+package-surface and consumer results, and cited receipt coordinates. Previously issued three-lane records
+remain readable under their original schema. Certification performs no merge, tag, push, GitHub, Packagist, or deployment effect.
 
 Everyday PHPUnit and exact statement coverage include only consumer-runtime code under `src/`. The remaining
 maintainer-only release PHP stays in syntax, PHPCS, PHPStan, Rector, and Deptrac checks. Release-process PHPUnit tests
@@ -45,5 +48,5 @@ simulation framework.
 
 Keeping the 418-method release suite was rejected because it mainly certified simulated infrastructure and made
 ordinary product coverage pay for release orchestration. Removing all release tooling was rejected because an exact
-archive, dependency-lane, installed-consumer, and manifest check remains valuable immediately before publication.
+archive, dependency resolution, installed-consumer, and manifest check remains valuable immediately before publication.
 Combining publication with certification was rejected because local verification cannot authorize external effects.

@@ -13,29 +13,31 @@ The only release command is:
 ./bin/release certify <version>
 ```
 
-Certification requires a clean checkout and binds all evidence to the exact `HEAD` commit. It resolves a baseline
-lockfile in an exported candidate, then resolves separate latest-compatible and lowest-compatible lockfiles in
-their own exported candidates, and runs the mode-free complete product gate once for each lane. The root library
-checkout does not need or retain a `composer.lock`. After each exported candidate's explicit dependency
-resolution, certification invokes the full build with `FIGHT_COMMON_DEPENDENCY_PROFILE=resolved`. That profile
-uses `composer update --lock` to retain the resolved versions while validating lock metadata; it requires an
-existing candidate lockfile. Without this boundary, the ordinary build's `composer update` would upgrade the
-lowest-compatible lane back to latest-compatible versions. No product checks are skipped. Ordinary library
-builds use the default profile and resolve dependency versions afresh.
+Certification requires a clean checkout and binds its evidence to the exact `HEAD` commit. In a clean export,
+it runs the complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
+resolves and installs the root dependencies, including development packages, for the candidate's constraints
+and PHP platform. The library checkout does not need a root lockfile. The certificate covers only the recorded
+resolution: it supplies no minimum-version test result or proof for consumers pinned to other versions.
 
-After the lane gates, certification exports the same exact candidate commit into a separate pristine archive
-staging directory. Only that staging directory's Composer manifest receives the requested version annotation;
-no dependencies are installed and no build runs there. The certifier uses the baseline lane's development
+After the product gate, certification exports the same commit into a separate pristine archive staging
+directory. Only that staging directory's Composer manifest receives the requested version annotation; no
+dependencies are installed and no build runs there. The certifier uses the product build's development
 autoloader to run its manifest helper without adding `vendor/` to the archive staging directory. Composer archives
-this pristine content, excluding installed dependencies, generated lane lockfiles and build output. It then
+this pristine content without installed dependencies, the generated lockfile or build output. It then
 resolves and installs that archive with `--no-dev` into an isolated consumer with its own dependencies, exercises
 one installed-consumer behavior probe, and compares the installed package surface with
 `compatibility/manifest.json`.
 
-On success it writes the archive and `certification.json` beneath
-`.runs/handoffs/release-<version>-<full-commit>/`. The record includes command outcomes and output digests, exact
-resolved package versions for all three lanes, the archive digest, installed-consumer and package-surface results,
-and the immutable starter-receipt references accepted by T-00075.
+On success it writes the archive, `certification.json`, `composer.lock`, and `product-gate.log` beneath
+`.runs/handoffs/release-<version>-<full-commit>/`. The record includes the candidate commit, command outcomes
+and output digests, the lockfile digest and exact resolved package versions (including development packages),
+the archive digest, installed-consumer and package-surface results, and the immutable starter-receipt references
+accepted by T-00075.
+
+The `fight-common.release-certification/v3` record stores one resolution under `dependency_versions`, with
+`lock_sha256` and `packages`. Earlier three-lane records remain readable as issued: `dependency_versions`
+contains maps named `default` (or `locked` in older records), `latest`, and `lowest`, each with its own digest
+and versions. No migration is needed.
 
 The command performs no merge, tag, push, GitHub, Packagist, or deployment action.
 

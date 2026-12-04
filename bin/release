@@ -8,7 +8,7 @@ GIT_BIN="${GIT_BIN:-git}"
 PHP_IMAGE="${FIGHT_COMMON_PHP_IMAGE:-}"
 WORKSPACE=''
 COMMAND_OUTCOMES_PATH=''
-LANE_CHECKOUTS=()
+BUILD_ROOT=''
 
 usage() {
     echo 'Usage: ./bin/release certify <version>' >&2
@@ -38,15 +38,12 @@ cleanup() {
 
     trap - EXIT
     set +e
-    local cleanup_status=0 lane_root
-    # Exported lanes are independent temporary repositories, never registered worktrees.
-    # Their unique native projects must be absent before deleting their source binds.
-    for lane_root in ${LANE_CHECKOUTS[@]+"${LANE_CHECKOUTS[@]}"}; do
-        if ! (cd "${lane_root}" && ./bin/down --worktree "${lane_root}"); then
+    local cleanup_status=0
+    # Prove the export's native project is absent before deleting its source bind.
+    if [[ -n "${BUILD_ROOT}" ]]; then
+        if ! (cd "${BUILD_ROOT}" && ./bin/down --worktree "${BUILD_ROOT}"); then
             cleanup_status=1
-            continue
-        fi
-        if ! python3 -B - "${lane_root}" <<'PY'
+        elif ! python3 -B - "${BUILD_ROOT}" <<'PY'
 import hashlib
 from pathlib import Path
 import sys
@@ -56,7 +53,7 @@ from local_tooling import runtime
 from local_tooling.resources import native_ids, require, run
 project = runtime.selected(root, str(root))[2]
 require(project == 'fight-common-release-' + hashlib.sha256(str(root).encode()).hexdigest()[:16],
-        'Release lane identity changed; retain source')
+        'Release build project identity changed; retain source')
 runtime.guard(root, root, project)
 for volume in native_ids(root, 'volumes', project):
     runtime.guard(root, root, project)
@@ -70,7 +67,7 @@ PY
         then
             cleanup_status=1
         fi
-    done
+    fi
     if (( cleanup_status == 0 )); then
         if [[ -n "${WORKSPACE}" && -d "${WORKSPACE}" ]]; then
             find "${WORKSPACE}" -depth -delete || cleanup_status=1
@@ -128,42 +125,6 @@ run_step() {
     return "${status}"
 }
 
-resolve_lowest_dependencies() {
-    local lane_root="$1"
-
-    "${DOCKER_BIN}" container run --rm \
-        -v "${lane_root}:/app:delegated" \
-        -w /app \
-        --user "$(id -u):$(id -g)" \
-        --env COMPOSER_HOME=/tmp/fight-common-release-composer \
-        "${PHP_IMAGE}" \
-        bash -c '
-composer update --no-interaction --no-progress --prefer-dist
-LOWEST_PACKAGES="$(php -r '\''
-$composer = json_decode(file_get_contents("composer.json"), true, flags: JSON_THROW_ON_ERROR);
-$requirements = $composer["require"];
-$packages = array_filter(
-    array_keys($requirements),
-    static fn (string $package): bool => str_contains($package, "/"),
-);
-echo implode(" ", $packages);
-'\'')"
-composer update ${LOWEST_PACKAGES} --no-interaction --no-progress --prefer-dist --prefer-lowest --prefer-stable --with-all-dependencies
-'
-}
-
-resolve_default_dependencies() {
-    local lane_root="$1"
-
-    "${DOCKER_BIN}" container run --rm \
-        -v "${lane_root}:/app:delegated" \
-        -w /app \
-        --user "$(id -u):$(id -g)" \
-        --env COMPOSER_HOME=/tmp/fight-common-release-composer \
-        "${PHP_IMAGE}" \
-        composer update --no-interaction --no-progress --prefer-dist
-}
-
 if (( $# != 2 )) || [[ "$1" != 'certify' ]]; then
     usage
 fi
@@ -198,20 +159,14 @@ trap cleanup EXIT
 COMMAND_OUTCOMES_PATH="${WORKSPACE}/command-outcomes.tsv"
 touch "${COMMAND_OUTCOMES_PATH}"
 
-DEFAULT_ROOT="${WORKSPACE}/default"
-LATEST_ROOT="${WORKSPACE}/latest"
-LOWEST_ROOT="${WORKSPACE}/lowest"
+PRODUCT_ROOT="${WORKSPACE}/product"
 ARCHIVE_ROOT="${WORKSPACE}/archive-source"
 ARTIFACT_ROOT="${WORKSPACE}/artifacts"
 CONSUMER_ROOT="${WORKSPACE}/consumer"
 mkdir -p "${ARTIFACT_ROOT}" "${CONSUMER_ROOT}"
-export_candidate "${DEFAULT_ROOT}"
-export_candidate "${LATEST_ROOT}"
-export_candidate "${LOWEST_ROOT}"
-# Only native runtime identity varies from the exact archived candidate. Each lane
-# is its own canonical repository, so qualify a unique project before any Docker use.
-for lane_root in "${DEFAULT_ROOT}" "${LATEST_ROOT}" "${LOWEST_ROOT}"; do
-    python3 - "${lane_root}" <<'PY'
+export_candidate "${PRODUCT_ROOT}"
+# Only the native project name varies from the exact archived candidate.
+python3 - "${PRODUCT_ROOT}" > "${WORKSPACE}/build-project.tsv" <<'PY'
 import hashlib
 import json
 from pathlib import Path
@@ -223,54 +178,16 @@ config['project'] = 'fight-common-release-' + hashlib.sha256(str(root).encode())
 path.write_text(json.dumps(config, indent=2) + '\n')
 print(str(root) + '\t' + config['project'])
 PY
-    LANE_CHECKOUTS+=("${lane_root}")
-done > "${WORKSPACE}/lane-projects.tsv"
-run_step 'prepare-certifier-image' './bin/up --worktree selected --build-only' \
-    "${ROOT_DIR}" "${WORKSPACE}/prepare-image.log" ./bin/up --worktree "${ROOT_DIR}" --build-only
-PHP_IMAGE="${PHP_IMAGE:-$(./bin/runtime image-name php)}"
-run_step \
-    'default-dependency-resolution' \
-    'composer update' \
-    "${DEFAULT_ROOT}" \
-    "${WORKSPACE}/default.log" \
-    resolve_default_dependencies "${DEFAULT_ROOT}"
-run_step 'default-product-gate' 'FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build' "${DEFAULT_ROOT}" "${WORKSPACE}/default-product-gate.log" env FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build
-run_step \
-    'latest-dependency-resolution' \
-    'composer update' \
-    "${LATEST_ROOT}" \
-    "${WORKSPACE}/latest.log" \
-    "${DOCKER_BIN}" container run --rm \
-        -v "${LATEST_ROOT}:/app:delegated" \
-        -w /app \
-        --user "$(id -u):$(id -g)" \
-        --env COMPOSER_HOME=/tmp/fight-common-release-composer \
-        "${PHP_IMAGE}" \
-        composer update --no-interaction --no-progress --prefer-dist
-run_step \
-    'latest-product-gate' \
-    'FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build' \
-    "${LATEST_ROOT}" \
-    "${WORKSPACE}/latest-product-gate.log" \
-    env FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build
-run_step \
-    'lowest-dependency-resolution' \
-    'composer update --prefer-lowest --prefer-stable' \
-    "${LOWEST_ROOT}" \
-    "${WORKSPACE}/lowest.log" \
-    resolve_lowest_dependencies "${LOWEST_ROOT}"
-run_step \
-    'lowest-product-gate' \
-    'FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build' \
-    "${LOWEST_ROOT}" \
-    "${WORKSPACE}/lowest-product-gate.log" \
-    env FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build
+BUILD_ROOT="${PRODUCT_ROOT}"
+run_step 'product-gate' './bin/build --force' \
+    "${BUILD_ROOT}" "${WORKSPACE}/product-gate.log" ./bin/build --force
+PHP_IMAGE="${PHP_IMAGE:-$(cd "${BUILD_ROOT}" && ./bin/runtime image-name php)}"
 
 # Keep installed dependencies and build output out of the consumer archive.
 export_candidate "${ARCHIVE_ROOT}"
 ARCHIVE="${ARTIFACT_ROOT}/fight-common-${VERSION}.tar"
 "${DOCKER_BIN}" container run --rm \
-    -v "${DEFAULT_ROOT}:/source:ro" \
+    -v "${BUILD_ROOT}:/source:ro" \
     -v "${ARCHIVE_ROOT}:/archive:delegated" \
     -w /source \
     --user "$(id -u):$(id -g)" \
@@ -296,7 +213,7 @@ run_step \
 }
 
 "${DOCKER_BIN}" container run --rm \
-    -v "${DEFAULT_ROOT}:/source:ro" \
+    -v "${BUILD_ROOT}:/source:ro" \
     -v "${CONSUMER_ROOT}:/consumer:delegated" \
     -v "${ARTIFACT_ROOT}:/artifacts:ro" \
     -w /source \
@@ -336,7 +253,7 @@ run_step \
     "${ROOT_DIR}" \
     "${WORKSPACE}/consumer.json" \
     "${DOCKER_BIN}" container run --rm \
-        -v "${DEFAULT_ROOT}:/source:ro" \
+        -v "${BUILD_ROOT}:/source:ro" \
         -v "${CONSUMER_ROOT}:/consumer:ro" \
         -w /source \
         "${PHP_IMAGE}" \
@@ -347,7 +264,7 @@ run_step \
     "${ROOT_DIR}" \
     "${WORKSPACE}/surface.json" \
     "${DOCKER_BIN}" container run --rm \
-        -v "${DEFAULT_ROOT}:/source:ro" \
+        -v "${BUILD_ROOT}:/source:ro" \
         -v "${CONSUMER_ROOT}:/consumer:ro" \
         -w /source \
         "${PHP_IMAGE}" \
@@ -358,10 +275,9 @@ run_step \
 
 STAGED_HANDOFF="${WORKSPACE}/handoff"
 mkdir -p "${STAGED_HANDOFF}"
-cp "${WORKSPACE}/lane-projects.tsv" "${STAGED_HANDOFF}/"
-cp "${ARCHIVE}" "${STAGED_HANDOFF}/"
+cp "${WORKSPACE}/build-project.tsv" "${WORKSPACE}/product-gate.log" "${BUILD_ROOT}/composer.lock" "${ARCHIVE}" "${STAGED_HANDOFF}/"
 "${DOCKER_BIN}" container run --rm \
-    -v "${DEFAULT_ROOT}:/source:ro" \
+    -v "${BUILD_ROOT}:/source:ro" \
     -v "${WORKSPACE}:/evidence:ro" \
     -v "${STAGED_HANDOFF}:/handoff:delegated" \
     -w /source \
@@ -372,9 +288,7 @@ cp "${ARCHIVE}" "${STAGED_HANDOFF}/"
         "${COMMIT}" \
         "/evidence/artifacts/$(basename "${ARCHIVE}")" \
         /evidence/command-outcomes.tsv \
-        /source/composer.lock \
-        /evidence/latest/composer.lock \
-        /evidence/lowest/composer.lock \
+        /evidence/handoff/composer.lock \
         /evidence/surface.json \
         /evidence/consumer.json \
         /source/release/starter-receipts.json \

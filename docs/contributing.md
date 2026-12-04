@@ -246,16 +246,15 @@ that have been explicitly authorized.
 ## Certify a release candidate
 
 A successful `./bin/build` proves the checkout's submit gate; it does not certify or publish a release.
-Certification requires a clean, committed candidate and resolves its own baseline, latest-compatible, and
-lowest-compatible dependency lanes in exported workspaces:
+Certification requires a clean, committed candidate:
 
 ```bash
 ./bin/release certify <version>
 ```
 
-It binds evidence to the exact `HEAD`, runs the complete product gate for those three lanes, builds the Composer
-archive, probes an installed consumer, and writes the result under `.runs/handoffs/`. A pre-existing root lockfile
-is not a certification prerequisite. See the
+It binds evidence to the exact `HEAD`, runs the complete product gate once with the ordinary `composer update`
+resolution, builds a pristine archive, and probes a separate production installation. The result under
+`.runs/handoffs/` covers the recorded versions, not minimum versions. A pre-existing root lockfile is not required. See the
 [release module guide](https://github.com/johnnickell/fight-common/blob/develop/release/README.md) for the full contract.
 
 Certification does not merge, tag, push, create a GitHub release, publish to Packagist, or deploy documentation.
