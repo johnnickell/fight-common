@@ -11,6 +11,7 @@
         <testsuite name="Unit">
             <directory>tests</directory>
             <exclude>tests/Functional</exclude>
+            <exclude>tests/Application/FileStorage/StorageServiceIntegrationTest.php</exclude>
             <exclude>tests/Documentation/QuickStart/OrderProcessingComponentsTest.php</exclude>
             <exclude>tests/Adapter/Doctrine/DoctrineDataTypeConsumerContractTest.php</exclude>
             <exclude>tests/Adapter/Repository/Doctrine/DoctrineMappedStorageIntegrationTest.php</exclude>
@@ -79,6 +80,7 @@
             <exclude>tests/Standards/Phpcs/MemberLayoutTest.php</exclude>
         </testsuite>
         <testsuite name="Integration">
+            <file>tests/Application/FileStorage/StorageServiceIntegrationTest.php</file>
             <file>tests/Documentation/QuickStart/OrderProcessingComponentsTest.php</file>
             <file>tests/Adapter/Doctrine/DoctrineDataTypeConsumerContractTest.php</file>
             <file>tests/Adapter/Repository/Doctrine/DoctrineMappedStorageIntegrationTest.php</file>
