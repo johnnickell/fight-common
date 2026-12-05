@@ -82,12 +82,26 @@ final class DbalSubscriptionStoreTest extends UnitTestCase
         self::assertSame(3841, (int) $db->fetchOne('SELECT COUNT(*) FROM fight_mcp_subscriptions'));
     }
 
+    public function test_that_writes_reject_auto_commit_off_before_beginning_a_transaction(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('isTransactionActive')->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->andReturnFalse();
+        $connection->shouldNotReceive('beginTransaction');
+        $subscriptionStore = new DbalSubscriptionStore($connection);
+
+        $this->expectException(LogicException::class);
+        $subscriptionStore->cleanup(100, 1);
+    }
+
     public function test_that_store_faults_are_terminal_and_noop_mysql_updates_verify_real_ownership(): void
     {
         foreach (['begin', 'commit', 'rollback', 'noop'] as $failure) {
             $db = $this->mock(Connection::class);
             $db->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
             $db->shouldReceive('isTransactionActive')->andReturn(false, $failure !== 'begin');
+            $db->shouldReceive('isAutoCommit')->andReturnTrue();
             $db->shouldReceive('beginTransaction')->andReturnUsing(static function () use ($failure): void { if ($failure === 'begin') { throw new RuntimeException('begin'); } });
             $db->shouldReceive('executeStatement')->andReturn(0);
             $db->shouldReceive('fetchOne')->andReturn(1, $failure === 'noop' ? self::ID : false);
@@ -104,6 +118,7 @@ final class DbalSubscriptionStoreTest extends UnitTestCase
         $connection = $this->mock(Connection::class);
         $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
         $connection->shouldReceive('isTransactionActive')->twice()->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->once()->andReturnTrue();
         $connection->shouldReceive('beginTransaction')->once();
         $connection->shouldReceive('executeStatement')
             ->with('UPDATE "fight_mcp_subscription_state" SET version = version WHERE singleton = 1')->once();

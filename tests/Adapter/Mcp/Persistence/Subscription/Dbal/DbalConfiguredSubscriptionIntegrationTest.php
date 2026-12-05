@@ -35,6 +35,29 @@ final class DbalConfiguredSubscriptionIntegrationTest extends UnitTestCase
     private array $databases = [];
     private array $sqlitePaths = [];
 
+    public function test_that_open_rejects_a_fresh_writer_with_auto_commit_disabled(): void
+    {
+        $reader = $this->database('sqlite');
+        (new DbalSubscriptionSchema())->install($reader);
+        $writer = $this->connect($reader->getParams());
+        $writer->setAutoCommit(false);
+        $store = new DbalSubscriptionStore($writer);
+        self::assertFalse($writer->isConnected());
+
+        $failure = null;
+        try {
+            $store->open(self::id(1), self::id(90), self::context(), 100, 105);
+        } catch (LogicException $exception) {
+            $failure = $exception;
+        }
+
+        self::assertSame(0, (int) $reader->fetchOne('SELECT COUNT(*) FROM fight_mcp_subscriptions'));
+        self::assertInstanceOf(LogicException::class, $failure, 'Opening must reject rather than return without a commit.');
+        self::assertFalse($writer->isTransactionActive());
+        self::assertFalse($writer->isConnected());
+        self::assertFalse($writer->isAutoCommit());
+    }
+
     public function test_that_a_failed_sqlite_commit_releases_the_writer_without_leaving_a_registration(): void
     {
         $directory = sys_get_temp_dir().'/fight-subscription-commit-'.bin2hex(random_bytes(8));
