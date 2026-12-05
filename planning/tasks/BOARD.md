@@ -94,7 +94,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 6 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | — (standalone bug) | done | — | [PR #387](https://github.com/johnnickell/fight-common/pull/387) |
 | 7 | [TASK-00240](00240-TASK.md) | Prepare Common v1.4.3 | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-common/pull/359) |
 | 8 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | — (standalone bug) | done | — | [PR #363](https://github.com/johnnickell/fight-common/pull/363) |
-| 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | done | — | — |
+| 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | done | — | [PR #390](https://github.com/johnnickell/fight-common/pull/390) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
