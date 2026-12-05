@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | ready-for-agent | — |
+| Active Work | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,14 +34,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 7 | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | — (standalone bug) | ready-for-agent | — | — |
-| 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | — (standalone bug) | ready-for-agent | — | — |
 | 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | ready-for-agent | — | — |

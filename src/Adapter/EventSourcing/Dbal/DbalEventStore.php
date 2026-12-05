@@ -147,12 +147,18 @@ final readonly class DbalEventStore implements EventStore
                         'global_position'      => $globalPosition,
                         'event_name'           => $mappedEvent->eventName(),
                         'schema_version'       => $mappedEvent->schemaVersion(),
-                        'payload'              => json_encode($mappedEvent->data(), JSON_THROW_ON_ERROR),
+                        'payload'              => json_encode(
+                            $mappedEvent->data(),
+                            JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION
+                        ),
                         'message_id'           => (string) $message->id(),
                         'message_timestamp'    => $message->timestamp()
                             ->setTimezone(new DateTimeZone('UTC'))
                             ->format('Y-m-d\TH:i:s.uP'),
-                        'message_meta'         => json_encode($message->meta()->toArray(), JSON_THROW_ON_ERROR)
+                        'message_meta'         => json_encode(
+                            $message->meta()->toArray(),
+                            JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION
+                        )
                     ]);
                 }
 
