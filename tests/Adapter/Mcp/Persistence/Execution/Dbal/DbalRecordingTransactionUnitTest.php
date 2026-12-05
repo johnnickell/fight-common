@@ -192,7 +192,7 @@ final class DbalRecordingTransactionUnitTest extends UnitTestCase
     public function test_that_begin_commit_and_rollback_uncertainty_close_the_store(string $stage, bool $activeAfterCommit): void
     {
         $connection = $this->mock(Connection::class);
-        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new PostgreSQLPlatform());
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new PostgreSQLPlatform());
         // The initial ownership check is idle; subsequent checks model lost acknowledgment.
         $connection->shouldReceive('isTransactionActive')->andReturn(false, $activeAfterCommit);
         $connection->shouldReceive('isAutoCommit')->once()->andReturnTrue();

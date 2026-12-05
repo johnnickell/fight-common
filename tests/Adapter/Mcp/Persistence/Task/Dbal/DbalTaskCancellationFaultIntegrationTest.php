@@ -6,6 +6,7 @@ namespace Fight\Test\Common\Adapter\Mcp\Persistence\Task\Dbal;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\Common\Adapter\Mcp\Persistence\Task\Dbal\DbalTaskSchema;
 use Fight\Common\Adapter\Mcp\Persistence\Task\Dbal\DbalTaskTables;
@@ -135,6 +136,51 @@ final class DbalTaskCancellationFaultIntegrationTest extends UnitTestCase
             if ($path !== null) {
                 unlink($path);
             }
+        }
+    }
+
+    public function test_that_a_reader_blocking_sqlite_commit_does_not_leave_the_task_writer_locked(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'task-cancel-lock-');
+        self::assertIsString($path);
+        $params = ['driver' => 'pdo_sqlite', 'path' => $path];
+        $writer = DriverManager::getConnection($params);
+        $reader = DriverManager::getConnection($params);
+        $freshWriter = DriverManager::getConnection($params);
+        $tables = new DbalTaskTables();
+        $taskTable = $tables->taskTable()->quoted($writer->getDatabasePlatform());
+        try {
+            self::assertSame('delete', $writer->fetchOne('PRAGMA journal_mode = DELETE'));
+            $writer->executeStatement('PRAGMA busy_timeout = 0');
+            (new DbalTaskSchema($tables))->install($writer);
+            $writer->executeStatement('CREATE TABLE follow_up_write (id INTEGER)');
+            $fixture = new TaskFixture($writer, $tables);
+            $fixture->create();
+            $fixture->issue(confirmation: true);
+            $command = CommandMessage::create(new RequestTaskCancellation('scope', TaskFixture::id(), 'caller'));
+
+            $reader->beginTransaction();
+            $originalPayload = $reader->fetchOne("SELECT payload FROM $taskTable");
+            try {
+                $fixture->requestTaskCancellationHandler->handle($command);
+                self::fail('The reader should block the SQLite commit.');
+            } catch (TaskStorageFailed $failure) {
+                self::assertTrue($failure->outcomeUncertain());
+                self::assertInstanceOf(LockWaitTimeoutException::class, $failure->getPrevious());
+            }
+            self::assertTrue($fixture->transactionalUnitOfWork->isClosed());
+            self::assertFalse($writer->isTransactionActive());
+            $reader->commit();
+
+            self::assertTrue($writer->isConnected());
+            $freshWriter->executeStatement('PRAGMA busy_timeout = 0');
+            self::assertSame(1, $freshWriter->insert('follow_up_write', ['id' => 1]));
+            self::assertSame($originalPayload, $freshWriter->fetchOne("SELECT payload FROM $taskTable"));
+        } finally {
+            $freshWriter->close();
+            $reader->close();
+            $writer->close();
+            unlink($path);
         }
     }
 

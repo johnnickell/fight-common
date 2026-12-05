@@ -8,6 +8,8 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Error;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTransactionalUnitOfWork;
 use Fight\Common\Adapter\Persistence\Doctrine\Exception\DbalTransactionOutcomeUncertain;
@@ -156,7 +158,8 @@ final class DbalTransactionalUnitOfWorkTest extends TransactionalUnitOfWorkConfo
     public function test_that_uncertain_database_outcomes_close_the_boundary_and_keep_the_original_cause(
         string $stage,
         bool $activeAfterCommit,
-        bool $rollbackFails
+        bool $rollbackFails,
+        bool $sqlite = false
     ): void {
         $connection = $this->mock(Connection::class);
         $connection->shouldReceive('isTransactionActive')->andReturn(false, $activeAfterCommit);
@@ -168,6 +171,15 @@ final class DbalTransactionalUnitOfWorkTest extends TransactionalUnitOfWorkConfo
             $connection->shouldReceive('beginTransaction')->once();
             if ($stage === 'commit') {
                 $connection->shouldReceive('commit')->once()->andThrow($failure);
+                if (!$activeAfterCommit) {
+                    $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(
+                        $sqlite ? new SQLitePlatform() : new MySQLPlatform()
+                    );
+                    if ($sqlite) {
+                        $connection->shouldReceive('executeStatement')->with('ROLLBACK')->once()
+                            ->andThrow(new RuntimeException('SQLite cleanup failed'));
+                    }
+                }
             }
             if ($stage === 'rollback' || $activeAfterCommit) {
                 $rollback = $connection->shouldReceive('rollBack')->once();
@@ -196,7 +208,8 @@ final class DbalTransactionalUnitOfWorkTest extends TransactionalUnitOfWorkConfo
     public static function uncertainFailures(): iterable
     {
         yield 'begin' => ['begin', false, false];
-        yield 'commit without active transaction' => ['commit', false, false];
+        yield 'non-SQLite commit without active transaction' => ['commit', false, false];
+        yield 'SQLite commit with failed native cleanup' => ['commit', false, false, true];
         yield 'commit with cleanup' => ['commit', true, false];
         yield 'commit with failed cleanup' => ['commit', true, true];
         yield 'failed rollback' => ['rollback', false, true];
