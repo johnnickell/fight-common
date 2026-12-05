@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
@@ -24,8 +25,10 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversClass(DbalEventStore::class)]
 final class DbalEventStoreUnitTest extends UnitTestCase
@@ -214,7 +217,8 @@ final class DbalEventStoreUnitTest extends UnitTestCase
 
     public function test_that_stream_and_global_reads_hydrate_records_in_storage_order(): void
     {
-        $connection = $this->sqliteConnection();
+        $connection = $this->sqliteConnection(2);
+        $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(0);
         $record = [
             'aggregate_name' => 'order',
             'aggregate_identifier' => 'order-42',
@@ -227,6 +231,8 @@ final class DbalEventStoreUnitTest extends UnitTestCase
             'message_timestamp' => '2026-08-02T10:15:00.000018+00:00',
             'message_meta' => json_encode(['trace' => 'test'], JSON_THROW_ON_ERROR),
         ];
+        $connection->shouldReceive('isTransactionActive')->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->andReturnTrue();
         $connection->shouldReceive('fetchAllAssociative')->once()->andReturn([$record]);
         $connection->shouldReceive('fetchAllAssociative')->once()->with(
             'SELECT * FROM "event_store_events" WHERE global_position > ? ORDER BY global_position ASC LIMIT ?',
@@ -240,6 +246,79 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         self::assertSame(4, $events[0]->globalPosition());
         self::assertSame(['order_id' => 'order-42'], $events[0]->message()->payload()->toArray());
         self::assertSame(4, [...$eventStore->readAllAfter(0, 10)][0]->globalPosition());
+    }
+
+    #[TestWith([true, true], 'active transaction')]
+    #[TestWith([false, false], 'auto-commit disabled before connecting')]
+    public function test_that_the_global_feed_rejects_transactional_connections_before_querying(
+        bool $activeTransaction,
+        bool $autoCommit,
+    ): void {
+        $connection = $this->sqliteConnection();
+        $connection->shouldReceive('isTransactionActive')->andReturn($activeTransaction);
+        $connection->shouldReceive('isAutoCommit')->andReturn($autoCommit);
+        $connection->shouldNotReceive('fetchAllAssociative');
+        $connection->shouldNotReceive('fetchOne');
+        $connection->shouldNotReceive('commit');
+        $connection->shouldNotReceive('rollBack');
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The global event feed requires auto-commit and no active transaction.');
+
+        [...$eventStore->readAllAfter(0, 10)];
+    }
+
+    public function test_that_the_global_feed_rejects_sqlite_dirty_reads_before_querying_events(): void
+    {
+        $connection = $this->sqliteConnection(2);
+        $connection->shouldReceive('isTransactionActive')->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->andReturnTrue();
+        $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(1);
+        $connection->shouldNotReceive('fetchAllAssociative');
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The global event feed requires committed-read isolation.');
+
+        [...$eventStore->readAllAfter(0, 10)];
+    }
+
+    #[TestWith([['autocommit' => 'ON', 'transaction_isolation' => 'READ-UNCOMMITTED'], 'committed-read isolation'])]
+    #[TestWith([['autocommit' => 'ON'], 'committed-read isolation'], 'unknown isolation')]
+    #[TestWith([['autocommit' => 'OFF', 'transaction_isolation' => 'READ-COMMITTED'], 'auto-commit'])]
+    public function test_that_the_global_feed_rejects_unsafe_mysql_session_settings(
+        array $session,
+        string $reason,
+    ): void {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->twice()->andReturn(new MySQLPlatform());
+        $connection->shouldReceive('isTransactionActive')->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->andReturnTrue();
+        $connection->shouldReceive('fetchAllKeyValue')->once()->andReturn($session);
+        $connection->shouldNotReceive('fetchAllAssociative');
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($reason);
+
+        [...$eventStore->readAllAfter(0, 10)];
+    }
+
+    public function test_that_the_global_feed_accepts_committed_isolation_from_the_legacy_mysql_session_variable(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->twice()->andReturn(new MySQLPlatform());
+        $connection->shouldReceive('isTransactionActive')->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->andReturnTrue();
+        $connection->shouldReceive('fetchAllKeyValue')->once()->andReturn([
+            'autocommit' => 'ON',
+            'tx_isolation' => 'REPEATABLE-READ',
+        ]);
+        $connection->shouldReceive('fetchAllAssociative')->once()->andReturn([]);
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        self::assertSame([], [...$eventStore->readAllAfter(0, 10)]);
     }
 
     #[DataProvider('configuredRaceOutcomes')]

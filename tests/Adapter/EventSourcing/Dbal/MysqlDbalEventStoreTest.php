@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Tools\DsnParser;
+use Doctrine\DBAL\TransactionIsolationLevel;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStoreSchema;
 use Fight\Common\Domain\EventSourcing\EventMapper;
@@ -21,8 +22,10 @@ use Fight\Test\Common\TestCase\EventSourcing\ConformanceEventMappingProvider;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceHistoricalEventRecord;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceOrderPlaced;
 use Fight\Test\Common\TestCase\EventSourcing\EventStoreConformanceTestCase;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversNothing]
 #[Group('server-database')]
@@ -98,6 +101,56 @@ final class MysqlDbalEventStoreTest extends EventStoreConformanceTestCase
                 [...$eventStore->readAllAfter(0, 10)],
             ),
         );
+    }
+
+    #[TestWith([true], 'DBAL configuration')]
+    #[TestWith([false], 'session configuration not tracked by DBAL')]
+    public function test_that_the_feed_rejects_a_reader_that_allows_dirty_reads(bool $configureThroughDbal): void
+    {
+        $writerConnection = $this->resetDatabase();
+        $readerConnection = $this->createConnection();
+        $eventMapper = new EventMapper([new ConformanceEventMappingProvider()]);
+        $writerEventStore = new DbalEventStore($writerConnection, $eventMapper);
+        $readerEventStore = new DbalEventStore($readerConnection, $eventMapper);
+        $streamId = new StreamId('order', 'order-42');
+        $writerEventStore->append($streamId, 0, [$this->message('6ba7b842-9dad-11d1-80b4-00c04fd430c8', 'order-42')]);
+
+        $writerConnection->beginTransaction();
+        try {
+            $writerEventStore->append($streamId, 1, [$this->message('6ba7b843-9dad-11d1-80b4-00c04fd430c8', 'order-42')]);
+            self::assertSame([1], array_map(static fn ($event): int => $event->globalPosition(), [
+                ...$readerEventStore->readAllAfter(0, 10),
+            ]));
+
+            if ($configureThroughDbal) {
+                $readerConnection->setTransactionIsolation(TransactionIsolationLevel::READ_UNCOMMITTED);
+            } else {
+                $readerConnection->executeStatement('SET SESSION TRANSACTION ISOLATION LEVEL READ UNCOMMITTED');
+            }
+
+            try {
+                $positions = array_map(static fn ($event): int => $event->globalPosition(), [
+                    ...$readerEventStore->readAllAfter(0, 10),
+                ]);
+                self::fail('Expected the reader to reject polling, but it returned positions '.implode(', ', $positions));
+            } catch (LogicException $exception) {
+                self::assertSame('The global event feed requires committed-read isolation.', $exception->getMessage());
+            }
+            self::assertSame(1, $writerConnection->getTransactionNestingLevel());
+            self::assertFalse($readerConnection->isTransactionActive());
+        } finally {
+            $writerConnection->rollBack();
+        }
+
+        $readerConnection->setTransactionIsolation(TransactionIsolationLevel::READ_COMMITTED);
+        self::assertSame([], [...$readerEventStore->readAllAfter(1, 10)]);
+
+        $committedMessage = $this->message('6ba7b844-9dad-11d1-80b4-00c04fd430c8', 'order-42');
+        $writerEventStore->append($streamId, 1, [$committedMessage]);
+        $events = [...$readerEventStore->readAllAfter(0, 10)];
+
+        self::assertSame([1, 2], array_map(static fn ($event): int => $event->globalPosition(), $events));
+        self::assertEquals($committedMessage->id(), $events[1]->message()->id());
     }
 
     protected function createEventStore(EventMapper $eventMapper): EventStore

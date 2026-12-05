@@ -13,16 +13,25 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStoreSchema;
+use Fight\Common\Adapter\EventSourcing\InMemory\InMemoryProjectionCheckpointStore;
+use Fight\Common\Adapter\EventSourcing\InMemory\InMemoryPublicationCursorStore;
+use Fight\Common\Adapter\EventSourcing\InMemory\InMemoryPublicationFailureRecorder;
+use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
+use Fight\Common\Application\EventSourcing\EventPublicationRunner;
+use Fight\Common\Application\EventSourcing\ProjectionRunner;
+use Fight\Common\Application\EventSourcing\Projector;
 use Fight\Common\Domain\EventSourcing\EventMapper;
 use Fight\Common\Domain\EventSourcing\EventStore;
 use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
+use Fight\Common\Domain\Utility\ClassName;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceEventMappingProvider;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceHistoricalEventRecord;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceOrderPlaced;
 use Fight\Test\Common\TestCase\EventSourcing\EventStoreConformanceTestCase;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 #[CoversNothing]
@@ -257,6 +266,122 @@ final class DbalEventStoreTest extends EventStoreConformanceTestCase
             'event_store_events',
             'event_store_global_position',
         ]));
+    }
+
+    public function test_that_the_global_feed_rejects_a_read_before_the_callers_commit(): void
+    {
+        $connection = $this->createConnection();
+        (new DbalEventStoreSchema())->install($connection);
+        $eventStore = new DbalEventStore($connection, new EventMapper([new ConformanceEventMappingProvider()]));
+        $streamId = new StreamId('order', 'order-42');
+        $message = EventMessage::create(new ConformanceOrderPlaced('order-42'));
+
+        $connection->beginTransaction();
+        try {
+            $eventStore->append($streamId, 0, [$message]);
+
+            try {
+                $events = [...$eventStore->readAllAfter(0, 10)];
+                self::fail(sprintf('The active transaction read %d event(s) from the committed feed.', count($events)));
+            } catch (LogicException $exception) {
+                self::assertStringContainsString('active transaction', $exception->getMessage());
+            }
+
+            self::assertSame(1, $connection->getTransactionNestingLevel());
+            self::assertEquals($message->id(), [...$eventStore->readStream($streamId)][0]->message()->id());
+            $connection->commit();
+
+            self::assertEquals($message->id(), [...$eventStore->readAllAfter(0, 10)][0]->message()->id());
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+
+            $connection->close();
+        }
+    }
+
+    public function test_that_runners_leave_handlers_and_progress_untouched_when_the_feed_rejects_a_transaction(): void
+    {
+        $connection = $this->createConnection();
+        (new DbalEventStoreSchema())->install($connection);
+        $eventStore = new DbalEventStore($connection, new EventMapper([new ConformanceEventMappingProvider()]));
+        $publicationCursorStore = new InMemoryPublicationCursorStore();
+        $projectionCheckpointStore = new InMemoryProjectionCheckpointStore();
+        $eventDispatcher = new SimpleEventDispatcher();
+        $eventDispatcher->addHandler(ClassName::underscore(ConformanceOrderPlaced::class), static function (): void {
+            self::fail('A subscriber must not receive an uncommitted event.');
+        });
+        $projector = $this->mock(Projector::class);
+        $projector->shouldReceive('name')->andReturn('orders.summary');
+        $projector->shouldReceive('eventClasses')->andReturn([ConformanceOrderPlaced::class]);
+        $projector->shouldNotReceive('project');
+        $publicationRunner = new EventPublicationRunner(
+            'orders.subscribers',
+            $eventStore,
+            $eventDispatcher,
+            $publicationCursorStore,
+            new InMemoryPublicationFailureRecorder(),
+        );
+        $projectionRunner = new ProjectionRunner($eventStore, $projectionCheckpointStore);
+
+        $connection->beginTransaction();
+        try {
+            $eventStore->append(new StreamId('order', 'order-42'), 0, [
+                EventMessage::create(new ConformanceOrderPlaced('order-42')),
+            ]);
+
+            foreach ([fn () => $publicationRunner->run(10), fn () => $projectionRunner->run($projector, 10)] as $run) {
+                try {
+                    $run();
+                    self::fail('A runner must propagate the feed rejection.');
+                } catch (LogicException $exception) {
+                    self::assertStringContainsString('active transaction', $exception->getMessage());
+                }
+            }
+
+            self::assertSame(0, $publicationCursorStore->load('orders.subscribers'));
+            self::assertSame(0, $projectionCheckpointStore->load('orders.summary'));
+        } finally {
+            $connection->close();
+        }
+    }
+
+    public function test_that_a_separate_reader_never_sees_a_rolled_back_append(): void
+    {
+        $databasePath = sys_get_temp_dir().'/fight-common-event-store-'.bin2hex(random_bytes(8)).'.sqlite';
+        $writer = $this->createFileConnection($databasePath);
+        $reader = $this->createFileConnection($databasePath);
+        $eventMapper = new EventMapper([new ConformanceEventMappingProvider()]);
+
+        try {
+            (new DbalEventStoreSchema())->install($writer);
+            $writeStore = new DbalEventStore($writer, $eventMapper);
+            $readStore = new DbalEventStore($reader, $eventMapper);
+            $streamId = new StreamId('order', 'order-42');
+            $first = EventMessage::create(new ConformanceOrderPlaced('first'));
+            $discarded = EventMessage::create(new ConformanceOrderPlaced('discarded'));
+            $last = EventMessage::create(new ConformanceOrderPlaced('last'));
+            $writeStore->append($streamId, 0, [$first]);
+
+            $writer->beginTransaction();
+            $writeStore->append($streamId, 1, [$discarded]);
+            self::assertSame([], [...$readStore->readAllAfter(1, 10)]);
+            $writer->rollBack();
+            self::assertSame([], [...$readStore->readAllAfter(1, 10)]);
+
+            $writeStore->append($streamId, 1, [$last]);
+            $events = [...$readStore->readAllAfter(0, 10)];
+            self::assertSame([1, 2], array_map(static fn ($event) => $event->globalPosition(), $events));
+            self::assertEquals([$first->id(), $last->id()], array_map(static fn ($event) => $event->message()->id(), $events));
+        } finally {
+            $writer->close();
+            $reader->close();
+
+            if (file_exists($databasePath)) {
+                unlink($databasePath);
+            }
+        }
     }
 
     public function test_that_sqlite_lock_and_database_failures_roll_back_before_contiguous_retry(): void

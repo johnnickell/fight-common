@@ -163,6 +163,21 @@ operations before resuming. Do not treat a configuration change as resolution of
 All append identity/version checks, rollback/error boundaries and prefix-stable committed ordering remain
 unchanged. Consumers retain database privileges, deployment sequencing and application permissions.
 
+For committed-only polling of the global feed (`readAllAfter()`), use an auto-commit connection outside a
+transaction and manage transactions through DBAL's APIs. Use a separate reader or poll after commit.
+MySQL-compatible readers need session isolation of `READ COMMITTED` or stronger. SQLite readers must keep
+`PRAGMA read_uncommitted` off. PostgreSQL does not allow dirty reads at any isolation level.
+
+On iteration, the feed checks DBAL's transaction state and auto-commit mode, plus live MySQL-compatible
+session defaults or SQLite's read pragma. If a check fails, it throws `LogicException` before querying events.
+Publication and projection then run no handlers and do not advance their progress. The feed does not change
+connection settings or finish a caller's transaction.
+
+Raw SQL that changes transaction state or overrides isolation for the next transaction is outside the
+committed-read guarantee. These changes can go undetected. For example, a MySQL one-transaction override
+can allow a dirty read without changing the session default the feed checks. Appends inside a caller's
+transaction and stream reads are unchanged.
+
 ### Reusable Adapter seam
 
 `Adapter\Persistence\Doctrine\DbalTableName` validates an ordinary name at construction. `name()` returns the
