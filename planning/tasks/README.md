@@ -25,7 +25,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00250](00250-TASK.md) | Make Common 1.5 release certification fail closed | done | — |
 | [TASK-00251](00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | done | — |
 | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | done | — |
-| [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | ready-for-agent | — |
+| [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | done | — |
 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | done | — |
 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | in-progress | — |
 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | ready-for-agent | — |

@@ -94,14 +94,14 @@ interface FileStorage
 `Fight\Common\Application\FileStorage\StorageService`
 
 A `final readonly` registry of named `FileStorage` instances, backed by a
-`HashTable<string, FileStorage>`. Enables cross-storage file operations.
+`HashTable<string, FileStorage>`. Copies and moves files between distinct storage locations.
 
 | Method | Returns | Description |
 |---|---|---|
 | `addStorage(string $key, FileStorage $storage)` | `void` | Register a storage under a name |
 | `getStorage(string $key)` | `FileStorage` | Retrieve a named storage |
-| `copyStorageToStorage(string $sourceKey, string $sourcePath, string $destinationKey, string $destinationPath)` | `void` | Copy a file from one storage to another |
-| `moveStorageToStorage(string $sourceKey, string $sourcePath, string $destinationKey, string $destinationPath)` | `void` | Move a file from one storage to another (copy + remove source) |
+| `copyStorageToStorage(string $sourceKey, string $sourcePath, string $destinationKey, string $destinationPath)` | `void` | Copy a file to a different storage location |
+| `moveStorageToStorage(string $sourceKey, string $sourcePath, string $destinationKey, string $destinationPath)` | `void` | Move a file to a different storage location (copy, then remove the source) |
 
 ```php-inline
 final readonly class StorageService
@@ -118,7 +118,9 @@ final readonly class StorageService
 `addStorage()` throws `DuplicateStorageException` if the key already exists.
 `getStorage()` throws `StorageNotFoundException` if the key is not registered.
 `copyStorageToStorage()` and `moveStorageToStorage()` throw `FileStorageException`
-on transport failure.
+on transport failure or when both keys resolve to the same storage instance and the paths are identical.
+In the latter case, the service rejects the request before opening the source stream or changing the file.
+It does not detect aliases across separately configured storage instances or different path strings.
 
 ```php-inline
 $storageService = new StorageService();
