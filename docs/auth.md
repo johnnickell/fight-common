@@ -280,6 +280,7 @@ final class HmacAuthenticator implements Authenticator
         private int $timeTolerance,
         ?NonceRepository $nonceRepository = null,
         ?NonceRepository $nonces = null,
+        ?Closure $clock = null,
     ) {}
 }
 ```
@@ -288,9 +289,10 @@ final class HmacAuthenticator implements Authenticator
 |---|---|
 | `$public` | Public credential value (sent in the `Credential` header) |
 | `$private` | Hex-encoded shared secret (converted to binary internally) |
-| `$timeTolerance` | Allowed clock skew in seconds for `X-Timestamp` |
+| `$timeTolerance` | Maximum accepted age in whole seconds for `X-Timestamp` |
 | `$nonceRepository` | Optional replay storage; retains fourth positional and later released named construction |
 | `$nonces` | Historical canonical `1.1.0` named spelling for the same optional repository |
+| `$clock` | Optional trusted server clock returning Unix seconds; defaults to PHP's `time()` |
 
 Both spellings remain supported. Null means no supplied repository; one non-null repository selects that exact
 instance. Supplying the identical object through both spellings agrees and consumes once. Distinct non-null
@@ -302,8 +304,10 @@ explicit null remains valid and provides no replay protection. The historical au
 
 1. **Required headers** — checks `Authorization`, `Credential`, `Signature`, `X-Timestamp`,
    `X-Nonce` are all present. Throws `AuthException` (422) if any are missing.
-2. **Timestamp** — validates `X-Timestamp` is within `$timeTolerance` of `REQUEST_TIME`.
-   Throws `AuthException` (400) if out of bounds.
+2. **Timestamp** — at authentication, the timestamp must not be in the future or older than `$timeTolerance`,
+   measured in whole seconds. When present, server `REQUEST_TIME` must also be within that window: it can reject a
+   timestamp that was not valid at ingress, but it cannot extend eligibility. Out-of-bounds timestamps raise
+   `AuthException` (400).
 3. **Credential** — checks `Credential` header matches `$this->public`. Throws
    `AuthException` (401) on mismatch.
 4. **Body content** — a body with at least one byte must include `X-Content-SHA256`.
@@ -313,9 +317,11 @@ explicit null remains valid and provides no replay protection. The historical au
 5. **Signature** — builds the canonical request string via `HmacMethods` and compares it with
    `hash_equals()`. Throws `AuthException` (401) on mismatch.
 6. **Replay consumption** — when a `NonceRepository` is supplied, consumes the signed nonce with
-   an expiry derived from the request timestamp and tolerance. Duplicate or storage failures are
-   wrapped as `AuthException`. Without a repository, timestamp validation alone does not prevent a
-   request from being replayed within the tolerance window.
+   an expiry at the end of the last acceptable second. The in-memory repository keeps the record
+   through that second, including its fractional part. Duplicate or storage failures are wrapped as
+   `AuthException`. Without a repository, timestamp validation alone does not prevent replay during the window.
+7. **Completion** — checks the current second again before returning success, so verification or nonce storage
+   that runs past the cutoff cannot yield a successful authentication.
 
 ```php-inline
 $authenticator = new HmacAuthenticator($publicCredential, $sharedSecretHex, 300, $nonceRepository);
