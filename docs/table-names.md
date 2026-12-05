@@ -138,9 +138,19 @@ promise to customize every raw-SQL nonce column.
 
 `DoctrineNonceRepository::consume()` inserts immediately with bound nonce/expiry values; it does not flush or
 implicitly reject/delete expired values. A duplicate retains `NonceAlreadyConsumedException`; other storage
-failures propagate normally. `purgeExpired()` deletes only entries with `expires_at < now` in the selected table.
-Consumers own shared replay storage, timestamp policy and purge scheduling. A new table does not inherit old
-replay protection.
+failures propagate normally. The repository writes `expires_at` as UTC to second precision, without a timezone
+suffix. `purgeExpired()` compares it to a UTC cutoff and deletes only entries with `expires_at < now` in the
+selected table. Neither operation depends on PHP's default timezone. The unchanged ORM `datetime_immutable`
+mapping reads the stored clock time using PHP's default timezone. Use a UTC PHP default in processes that
+hydrate nonce entities through Doctrine so the returned `DateTimeImmutable` represents the stored instant.
+
+Before upgrading, if older writers may have stored local-time values that still protect signed requests, pause
+all nonce cleanup jobs. Keep the existing rows and switch all writers and cleanup workers to the UTC version
+before resuming cleanup. Wait until any signed request protected by a possibly affected row can no longer be
+accepted, using your application's actual acceptance window. If you cannot establish that point, leave cleanup
+paused until you have verified the affected rows and their original timezone. The stored values alone cannot
+identify that timezone. Common does not convert historical rows or install a migration. Consumers own shared
+replay storage and purge scheduling. A new table does not inherit old replay protection.
 
 `DoctrineAuditRepository::add()` schedules `persist()`; the consumer flushes/commits through its existing ORM
 composition. Reads keep actor/action selection, pagination/orderings, typed `ResultSet<AuditEntry>` and inclusive
