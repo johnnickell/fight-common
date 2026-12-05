@@ -122,7 +122,9 @@ During deserialization, the serializer reads `@`, resolves the class via `ClassN
 
 `Fight\Common\Application\Serialization\JsonSerializer`
 
-Converts to and from JSON strings. Uses `JSON_UNESCAPED_SLASHES` as the default encoding.
+Converts to and from JSON strings. Encoding leaves slashes unescaped and preserves whole-valued floats:
+`1.0` stays distinct from the integer `1`. Decoding is unchanged, so a value already stored as `1`
+still reads as an integer. This also applies to Symfony Messenger envelopes that use this serializer.
 
 ```php-inline
 use Fight\Common\Application\Serialization\JsonSerializer;

@@ -31,6 +31,30 @@ abstract class EventStoreConformanceTestCase extends UnitTestCase
         array $historicalRecords,
     ): EventStore;
 
+    public function test_that_numeric_types_survive_event_payload_and_metadata_round_trips(): void
+    {
+        $eventStore = $this->createEventStore(new EventMapper([new ConformanceEventMappingProvider()]));
+        $streamId = new StreamId('order', 'order-42');
+        $measurements = [1.0, 1, 1.25];
+        $message = new EventMessage(
+            MessageId::generate(),
+            new DateTimeImmutable(),
+            new ConformanceOrderMeasured($measurements),
+            Meta::create(['measurements' => $measurements]),
+        );
+
+        $eventStore->append($streamId, 0, [$message]);
+        $storedMessage = [...$eventStore->readStream($streamId)][0]->message();
+
+        self::assertSame(
+            ['payload' => $measurements, 'metadata' => $measurements],
+            [
+                'payload' => $storedMessage->payload()->toArray()['measurements'],
+                'metadata' => $storedMessage->meta()->toArray()['measurements'],
+            ],
+        );
+    }
+
     public function test_that_historical_reads_upcast_in_order_while_preserving_stored_provenance(): void
     {
         $eventMapper = new EventMapper([new ConformanceHistoricalEventMappingProvider()]);
@@ -46,7 +70,7 @@ abstract class EventStoreConformanceTestCase extends UnitTestCase
                 ['legacy_order_id' => 'order-42-first'],
                 MessageId::fromString('6ba7b830-9dad-11d1-80b4-00c04fd430c8'),
                 new DateTimeImmutable('2026-08-02T04:15:30.123456-05:00'),
-                ['trace' => ['id' => 'historical-1']],
+                ['trace' => ['id' => 'historical-1'], 'attempt' => 1],
             ),
             new ConformanceHistoricalEventRecord(
                 $secondStream,
@@ -98,7 +122,7 @@ abstract class EventStoreConformanceTestCase extends UnitTestCase
             $streamEvents[0]->message()->timestamp()->format('Y-m-d\TH:i:s.uP'),
         );
         self::assertSame(
-            ['trace' => ['id' => 'historical-1']],
+            ['trace' => ['id' => 'historical-1'], 'attempt' => 1],
             $rereadFirstEvent->message()->meta()->toArray(),
         );
     }
@@ -610,6 +634,7 @@ final readonly class ConformanceEventMappingProvider implements EventMappingProv
     public function mappings(): iterable
     {
         yield new EventMapping('order-placed', ConformanceOrderPlaced::class, 1);
+        yield new EventMapping('order-measured', ConformanceOrderMeasured::class, 1);
     }
 }
 
@@ -683,6 +708,24 @@ final readonly class ConformanceOrderPlaced implements Event
     public function toArray(): array
     {
         return ['order_id' => $this->orderId];
+    }
+}
+
+final readonly class ConformanceOrderMeasured implements Event
+{
+    /** @param list<int|float> $measurements */
+    public function __construct(private array $measurements)
+    {
+    }
+
+    public static function fromArray(array $data): static
+    {
+        return new self($data['measurements']);
+    }
+
+    public function toArray(): array
+    {
+        return ['measurements' => $this->measurements];
     }
 }
 
