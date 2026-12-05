@@ -31,7 +31,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | done | — |
 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | done | — |
 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | done | — |
-| [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | ready-for-agent | — |
+| [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | done | — |
 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | ready-for-agent | — |
 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | ready-for-agent | — |
 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | ready-for-agent | — |
