@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\Repository\Doctrine;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\DBAL\Configuration as DbalConfiguration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -65,8 +66,9 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         $connection = $this->database();
         $defaultManager = $this->entityManager($connection);
         $this->install($defaultManager, Nonce::class);
-        $future = new DateTimeImmutable('+1 day');
-        $past = new DateTimeImmutable('-1 day');
+        $utc = new DateTimeZone('UTC');
+        $future = new DateTimeImmutable('+1 day', $utc);
+        $past = new DateTimeImmutable('-1 day', $utc);
         $defaultRows = [];
         if ($nonceTable !== null) {
             $defaultRepository = new DoctrineNonceRepository($defaultManager);
@@ -104,6 +106,57 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         if ($nonceTable !== null) {
             $this->assertNoDefaultSql('nonces');
             self::assertSame($defaultRows, $connection->fetchAllAssociative('SELECT * FROM nonces ORDER BY nonce'));
+        }
+    }
+
+    public function test_that_nonce_purge_uses_utc_with_a_non_utc_php_default(): void
+    {
+        $connection = $this->database();
+        $entityManager = $this->entityManager($connection);
+        $this->install($entityManager, Nonce::class);
+        $nonceRepository = new DoctrineNonceRepository($entityManager);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $nonceRepository->consume(new Nonce('current', $now->modify('+30 minutes')));
+        $nonceRepository->consume(new Nonce('expired', $now->modify('-30 minutes')));
+        $previousTimezone = date_default_timezone_get();
+
+        date_default_timezone_set('Asia/Tokyo');
+        try {
+            $nonceRepository->purgeExpired();
+            self::assertSame(['current'], $connection->fetchFirstColumn('SELECT nonce FROM nonces'));
+        } finally {
+            date_default_timezone_set($previousTimezone);
+        }
+    }
+
+    public function test_that_equivalent_nonce_expiries_are_stored_as_utc(): void
+    {
+        $connection = $this->database();
+        $entityManager = $this->entityManager($connection);
+        $this->install($entityManager, Nonce::class);
+        $nonceRepository = new DoctrineNonceRepository($entityManager);
+        $expiry = new DateTimeImmutable('2026-01-01 15:15:00Z');
+        $nonceRepository->consume(new Nonce('utc', $expiry));
+        $nonceRepository->consume(new Nonce('tokyo', $expiry->setTimezone(new DateTimeZone('Asia/Tokyo'))));
+
+        self::assertSame(
+            ['2026-01-01 15:15:00', '2026-01-01 15:15:00'],
+            $connection->fetchFirstColumn('SELECT expires_at FROM nonces ORDER BY nonce')
+        );
+        $previousTimezone = date_default_timezone_get();
+        date_default_timezone_set('Asia/Tokyo');
+        try {
+            $stored = $entityManager->find(Nonce::class, 'tokyo');
+            self::assertInstanceOf(Nonce::class, $stored);
+            self::assertSame('2026-01-01 15:15:00+09:00', $stored->expiresAt()->format('Y-m-d H:i:sP'));
+
+            date_default_timezone_set('UTC');
+            $entityManager->clear();
+            $stored = $entityManager->find(Nonce::class, 'tokyo');
+            self::assertInstanceOf(Nonce::class, $stored);
+            self::assertSame($expiry->getTimestamp(), $stored->expiresAt()->getTimestamp());
+        } finally {
+            date_default_timezone_set($previousTimezone);
         }
     }
 

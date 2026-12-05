@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | ready-for-agent | — |
+| Active Work | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,14 +34,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 5 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 4 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | — (standalone bug) | ready-for-agent | — | — |
-| 5 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | ready-for-agent | — | — |

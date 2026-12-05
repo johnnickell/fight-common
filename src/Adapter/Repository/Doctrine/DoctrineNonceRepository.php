@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\Repository\Doctrine;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Fight\Common\Adapter\Repository\DoctrineRepository;
@@ -16,7 +17,7 @@ use Fight\Common\Domain\Auth\NonceRepository;
  * Class DoctrineNonceRepository
  *
  * Persists consumed nonces using the table configured in the ORM XML mapping.
- * Schema: nonce VARCHAR(64) PRIMARY KEY, expires_at DATETIME NOT NULL
+ * Schema: nonce VARCHAR(64) PRIMARY KEY, expires_at DATETIME NOT NULL (UTC)
  */
 class DoctrineNonceRepository extends DoctrineRepository implements NonceRepository
 {
@@ -42,7 +43,7 @@ class DoctrineNonceRepository extends DoctrineRepository implements NonceReposit
         try {
             $this->entityManager->getConnection()->insert($this->table, [
                 'nonce'      => $nonce->value(),
-                'expires_at' => $nonce->expiresAt()->format('Y-m-d H:i:s')
+                'expires_at' => $nonce->expiresAt()->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s')
             ]);
         } catch (UniqueConstraintViolationException) {
             throw new NonceAlreadyConsumedException('Nonce already consumed');
@@ -56,7 +57,7 @@ class DoctrineNonceRepository extends DoctrineRepository implements NonceReposit
     {
         $this->entityManager->getConnection()->executeStatement(
             sprintf('DELETE FROM %s WHERE expires_at < :now', $this->table),
-            ['now' => new DateTimeImmutable()->format('Y-m-d H:i:s')]
+            ['now' => new DateTimeImmutable('now', new DateTimeZone('UTC'))->format('Y-m-d H:i:s')]
         );
     }
 }
