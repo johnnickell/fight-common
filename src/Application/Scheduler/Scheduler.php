@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Common\Application\Scheduler;
 
+use Closure;
 use Cron\CronExpression;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -117,7 +118,7 @@ final class Scheduler
         $this->jobs[] = $this->normalizeJob(
             $name,
             $schedule,
-            $job,
+            Closure::fromCallable($job),
             $enabled,
             $output,
             $maxRuntime,
