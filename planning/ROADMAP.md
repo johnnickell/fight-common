@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00257](tasks/00257-TASK.md) | Use UTC for Doctrine replay-record expiry | in-progress | — |
+| Ready Frontier | [TASK-00256](tasks/00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
