@@ -193,6 +193,9 @@ final class DbalSubscriptionStore implements McpSubscriptionStore
         if ($this->failed || $this->connection->isTransactionActive()) {
             throw new LogicException('Subscription tracking requires its own idle connection.');
         }
+        if (!$this->connection->isAutoCommit()) {
+            throw new LogicException('Subscription tracking requires auto-commit to be enabled.');
+        }
 
         $committing = false;
         try {

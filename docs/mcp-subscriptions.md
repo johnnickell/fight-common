@@ -24,8 +24,9 @@ Separate opt-in
    permit the **entire** signal, including topic, Resource, identities and all source notice metadata. The null-notice
    opening check must also conceal denied/unknown Resource identities and catalog availability. Catalog activity
    needs its own grant: permission to list one visible Tool is not permission to learn that a hidden catalog changed.
-4. Supply an idle dedicated connection to `DbalSubscriptionStore`; never share an active caller transaction or hold
-   any transaction across a stream or network wait. Consumers own connection pools, SQL timeouts and cleanup scheduling.
+4. Supply an idle dedicated connection with auto-commit enabled to `DbalSubscriptionStore`. Writes reject active
+   caller transactions and disabled auto-commit without changing the caller's connection settings. Do not hold any
+   transaction across a stream or network wait. Consumers own connection pools, SQL timeouts and cleanup scheduling.
 5. Pass `McpSubscriptions` as the optional **third registry constructor argument**. For example, with existing
    `$queryBus`, `$subscriptionAdmission`, `$selection`, `$capabilities` and `$serverInfo`:
 
