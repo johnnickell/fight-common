@@ -138,11 +138,13 @@ class HmacAuthenticatorTest extends UnitTestCase
     #[DataProvider('repositoryConstruction')]
     public function test_that_released_repository_construction_consumes_exactly_one_nonce(string $construction): void
     {
+        $retainedUntil = null;
         $nonceRepository = $this->mock(NonceRepository::class);
-        $nonceRepository->shouldReceive('consume')->once()->withArgs(
-            fn(Nonce $nonce): bool => $nonce->value() === 'named-construction'
-                && $nonce->expiresAt()->getTimestamp() === 1700000300
-        );
+        $nonceRepository->shouldReceive('consume')->once()
+            ->withArgs(fn(Nonce $nonce): bool => $nonce->value() === 'named-construction')
+            ->andReturnUsing(static function (Nonce $nonce) use (&$retainedUntil): void {
+                $retainedUntil = $nonce->expiresAt()->format('U.u');
+            });
         $arguments = match ($construction) {
             'canonical-1.1.0' => ['nonces' => $nonceRepository],
             'later-name' => ['nonceRepository' => $nonceRepository],
@@ -151,9 +153,15 @@ class HmacAuthenticatorTest extends UnitTestCase
             'null-later-name' => ['nonceRepository' => null, 'nonces' => $nonceRepository],
             'null-historical-name' => ['nonceRepository' => $nonceRepository, 'nonces' => null],
         };
-        $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300, ...$arguments);
+        $authenticator = new HmacAuthenticator(
+            self::PUBLIC_KEY,
+            $this->privateKeyHex,
+            300,
+            ...$arguments + ['clock' => static fn(): int => 1700000300]
+        );
 
         self::assertTrue($authenticator->validate($this->signedRequest()));
+        self::assertSame('1700000300.999999', $retainedUntil);
     }
 
     public static function repositoryConstruction(): iterable
@@ -167,7 +175,12 @@ class HmacAuthenticatorTest extends UnitTestCase
     public function test_that_omitted_and_explicit_null_repositories_remain_optional(): void
     {
         foreach ([[], [null], ['nonces' => null], ['nonceRepository' => null], ['nonceRepository' => null, 'nonces' => null]] as $arguments) {
-            $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300, ...$arguments);
+            $authenticator = new HmacAuthenticator(
+                self::PUBLIC_KEY,
+                $this->privateKeyHex,
+                300,
+                ...$arguments + ['clock' => static fn(): int => 1700000000]
+            );
             self::assertTrue($authenticator->validate($this->signedRequest()));
         }
     }
@@ -344,7 +357,13 @@ class HmacAuthenticatorTest extends UnitTestCase
         ], $body, serverParams: ['REQUEST_TIME' => $timestamp]);
         $nonceRepository = $this->mock(NonceRepository::class);
         $nonceRepository->shouldNotReceive('consume');
-        $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 300, $nonceRepository);
+        $authenticator = new HmacAuthenticator(
+            self::PUBLIC_KEY,
+            $this->privateKeyHex,
+            300,
+            $nonceRepository,
+            clock: static fn(): int => $timestamp
+        );
 
         $this->expectException(AuthException::class);
         $this->expectExceptionCode($expectedCode);
@@ -427,6 +446,66 @@ class HmacAuthenticatorTest extends UnitTestCase
 
         $this->expectException(AuthException::class);
         $authenticator->validate($request);
+    }
+
+    #[DataProvider('timestampAtAuthentication')]
+    public function test_that_validate_checks_ingress_and_current_time_before_signature_validation(
+        int $requestTime,
+        int $authenticationTime,
+        int $expectedCode,
+        string $expectedMessage
+    ): void {
+        $request = new ServerRequest('GET', 'https://example.test/api', [
+            'Authorization' => 'HMAC-SHA256',
+            'Credential' => 'wrong-credential',
+            'Signature' => 'invalid-signature',
+            'X-Timestamp' => '1700000000',
+            'X-Nonce' => 'timestamp-fixture',
+        ], serverParams: ['REQUEST_TIME' => $requestTime]);
+        $nonceRepository = $this->mock(NonceRepository::class);
+        $nonceRepository->shouldNotReceive('consume');
+        $authenticator = new HmacAuthenticator(
+            self::PUBLIC_KEY,
+            $this->privateKeyHex,
+            300,
+            $nonceRepository,
+            clock: static fn(): int => $authenticationTime
+        );
+
+        $this->expectException(AuthException::class);
+        $this->expectExceptionCode($expectedCode);
+        $this->expectExceptionMessage($expectedMessage);
+        $authenticator->validate($request);
+    }
+
+    public static function timestampAtAuthentication(): iterable
+    {
+        yield 'expired after ingress' => [1700000000, 1700000301, HttpStatus::BAD_REQUEST, 'Timestamp out of bounds'];
+        yield 'future at ingress' => [1699999999, 1700000300, HttpStatus::BAD_REQUEST, 'Timestamp out of bounds'];
+        yield 'still within the window' => [1700000000, 1700000300, HttpStatus::UNAUTHORIZED, 'Invalid credential'];
+    }
+
+    public function test_that_validate_does_not_return_success_after_the_cutoff(): void
+    {
+        $now = 1700000300;
+        $nonceRepository = $this->mock(NonceRepository::class);
+        $nonceRepository->shouldReceive('consume')->once()->andReturnUsing(static function () use (&$now): void {
+            $now = 1700000301;
+        });
+        $authenticator = new HmacAuthenticator(
+            self::PUBLIC_KEY,
+            $this->privateKeyHex,
+            300,
+            $nonceRepository,
+            clock: static function () use (&$now): int {
+                return $now;
+            }
+        );
+
+        $this->expectException(AuthException::class);
+        $this->expectExceptionCode(HttpStatus::BAD_REQUEST);
+        $this->expectExceptionMessage('Timestamp out of bounds');
+        $authenticator->validate($this->signedRequest());
     }
 
     public function test_that_validate_consumes_nonce_when_repository_is_provided(): void

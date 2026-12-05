@@ -47,24 +47,29 @@ class InMemoryNonceRepositoryTest extends UnitTestCase
 
     public function test_that_purge_expired_removes_expired_nonces(): void
     {
-        $expired = new Nonce('old-nonce', new DateTimeImmutable('-1 second'));
-        $this->nonceRepository->consume($expired);
+        $now = new DateTimeImmutable('@1700000300.999999');
+        $nonceRepository = new InMemoryNonceRepository(static function () use (&$now): DateTimeImmutable {
+            return $now;
+        });
+        $nonceRepository->consume(new Nonce('old-nonce', $now));
 
-        $this->nonceRepository->purgeExpired();
+        $now = new DateTimeImmutable('@1700000301');
+        $nonceRepository->purgeExpired();
 
-        // After purging, the same nonce value can be consumed again
-        $this->nonceRepository->consume(new Nonce('old-nonce', new DateTimeImmutable('+5 minutes')));
+        $nonceRepository->consume(new Nonce('old-nonce', $now));
         $this->addToAssertionCount(1);
     }
 
     public function test_that_purge_expired_does_not_remove_valid_nonces(): void
     {
-        $valid = new Nonce('current-nonce', new DateTimeImmutable('+5 minutes'));
-        $this->nonceRepository->consume($valid);
+        $now = new DateTimeImmutable('@1700000300.999999');
+        $nonceRepository = new InMemoryNonceRepository(static fn(): DateTimeImmutable => $now);
+        $nonce = new Nonce('current-nonce', $now);
+        $nonceRepository->consume($nonce);
 
-        $this->nonceRepository->purgeExpired();
+        $nonceRepository->purgeExpired();
 
         $this->expectException(NonceAlreadyConsumedException::class);
-        $this->nonceRepository->consume(new Nonce('current-nonce', new DateTimeImmutable('+5 minutes')));
+        $nonceRepository->consume($nonce);
     }
 }
