@@ -21,6 +21,11 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Psr\Log\LoggerInterface;
 
+function printNamedSchedulerJobOutput(): void
+{
+    echo 'Named PHP job ran';
+}
+
 #[CoversClass(Scheduler::class)]
 class SchedulerTest extends UnitTestCase
 {
@@ -99,6 +104,18 @@ class SchedulerTest extends UnitTestCase
         $scheduler->run();
 
         self::assertTrue($ran);
+    }
+
+    public function test_that_named_php_function_runs_without_a_process_runner(): void
+    {
+        $runner = $this->mock(ProcessRunner::class);
+        $runner->shouldNotReceive('attach');
+        $runner->shouldNotReceive('run');
+        $scheduler = $this->createScheduler($this->timezone, $this->tempDir, processRunner: $runner);
+        $scheduler->addJob('named-function', fn() => true, __NAMESPACE__.'\\printNamedSchedulerJobOutput', output: true);
+
+        $this->expectOutputString("Named PHP job ran\n");
+        $scheduler->run();
     }
 
     // -------------------------------------------------------------------------
