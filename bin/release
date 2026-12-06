@@ -81,12 +81,29 @@ PY
     exit "${intended_status}"
 }
 
+without_ambient_git_settings() {
+    env -i PATH="${PATH}" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 "$@"
+}
+
+prepare_candidate_archive() {
+    local archive_repository="${WORKSPACE}/export.git"
+    local candidate_objects
+
+    candidate_objects="$(without_ambient_git_settings "${GIT_BIN}" -C "${ROOT_DIR}" \
+        rev-parse --path-format=absolute --git-path objects)"
+    # Read the candidate's objects without opening the source repository's refs or attributes.
+    without_ambient_git_settings "${GIT_BIN}" init --quiet --bare --template= "${archive_repository}"
+    without_ambient_git_settings GIT_OBJECT_DIRECTORY="${candidate_objects}" "${GIT_BIN}" \
+        --git-dir="${archive_repository}" -c core.attributesFile=/dev/null \
+        archive --format=tar "${COMMIT}" > "${WORKSPACE}/candidate.tar"
+}
+
 export_candidate() {
     local candidate_root="$1"
 
     mkdir -p "${candidate_root}"
-    "${GIT_BIN}" -C "${ROOT_DIR}" archive "${COMMIT}" | tar -x -C "${candidate_root}"
-    "${GIT_BIN}" -C "${candidate_root}" init --quiet
+    tar -x -f "${WORKSPACE}/candidate.tar" -C "${candidate_root}"
+    without_ambient_git_settings "${GIT_BIN}" -C "${candidate_root}" init --quiet --template=
 }
 
 run_step() {
@@ -164,7 +181,9 @@ ARCHIVE_ROOT="${WORKSPACE}/archive-source"
 ARTIFACT_ROOT="${WORKSPACE}/artifacts"
 CONSUMER_ROOT="${WORKSPACE}/consumer"
 mkdir -p "${ARTIFACT_ROOT}" "${CONSUMER_ROOT}"
+prepare_candidate_archive
 export_candidate "${PRODUCT_ROOT}"
+export_candidate "${ARCHIVE_ROOT}"
 # Only the native project name varies from the exact archived candidate.
 python3 - "${PRODUCT_ROOT}" > "${WORKSPACE}/build-project.tsv" <<'PY'
 import hashlib
@@ -184,7 +203,6 @@ run_step 'product-gate' './bin/build --force' \
 PHP_IMAGE="${PHP_IMAGE:-$(cd "${BUILD_ROOT}" && ./bin/runtime image-name php)}"
 
 # Keep installed dependencies and build output out of the consumer archive.
-export_candidate "${ARCHIVE_ROOT}"
 ARCHIVE="${ARTIFACT_ROOT}/fight-common-${VERSION}.tar"
 "${DOCKER_BIN}" container run --rm \
     -v "${BUILD_ROOT}:/source:ro" \
