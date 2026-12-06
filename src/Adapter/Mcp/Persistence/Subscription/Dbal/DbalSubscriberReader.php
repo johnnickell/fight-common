@@ -145,6 +145,7 @@ final readonly class DbalSubscriberReader implements SubscriberReader
         $afterTime = null;
         $afterId = '';
         $examined = 0;
+        $platform = $this->connection->getDatabasePlatform();
         $operator = $direction === 'ASC' ? '>' : '<';
         do {
             $sql = <<<SQL
@@ -153,13 +154,19 @@ final readonly class DbalSubscriberReader implements SubscriberReader
                 SQL;
             $parameters = [];
             if ($afterTime !== null) {
-                $sql .= ' WHERE (opened_at '.$operator.' ? OR (opened_at = ? AND registration_id '.$operator.' ?))';
-                $parameters = [$afterTime, $afterTime, $afterId];
+                // MySQL needs the expanded comparison to seek on both index columns.
+                if ($platform instanceof AbstractMySQLPlatform) {
+                    $sql .= ' WHERE opened_at = ? AND registration_id '.$operator.' ? OR opened_at '.$operator.' ?';
+                    $parameters = [$afterTime, $afterId, $afterTime];
+                } else {
+                    $sql .= ' WHERE (opened_at, registration_id) '.$operator.' (?, ?)';
+                    $parameters = [$afterTime, $afterId];
+                }
             }
 
             $sql .= ' ORDER BY opened_at '.$direction.', registration_id '.$direction;
             $rows = $this->connection->fetchAllAssociative(
-                $this->connection->getDatabasePlatform()->modifyLimitQuery($sql, 32),
+                $platform->modifyLimitQuery($sql, 32),
                 $parameters
             );
             foreach ($rows as $row) {

@@ -91,12 +91,31 @@ materializing the registration corpus. It applies grants/predicates before retai
 **8,192 examined rows per call**, including concealed rows, bounds concurrent churn; exhaustion is failure, never a
 truncated successful summary/page. Ordinary lifecycle storage caps retained registrations at 4,096. Summary memory
 holds at most 8,192 bounded distinct identity keys, not complete rows, filters or reference joins. Scans are linear
-in retained tracking size; consumers own database/worker timeouts and request admission. There is no new read index.
+in retained tracking size; consumers own database/worker timeouts and request admission. The schema indexes
+`(opened_at, registration_id)` so each batch after the first can seek past the last examined row in either direction.
 
 Encoded page projections are at most **262,144 bytes**, including scope/total/page metadata and all complete selected
 rows with actual JSON escaping. An oversized page fails rather than dropping rows or shortening filters. Consumers
 own any outer HTTP/MCP envelope budget; these Queries introduce neither transport. Summaries have three fixed state
 buckets and bounded scalar fields, not an unbounded identity/topic/Resource dimension catalog.
+
+### Add the inspection index to existing tables
+
+New subscription tables include the index. The schema installer validates existing version-one tables without
+modifying them; rerunning it does not add the index. An existing table remains readable without the index but
+may scan and sort registrations for each batch. Check the selected registration table for an index with exactly
+these columns in this order before applying the change. On SQLite, MySQL and PostgreSQL, the default table uses:
+
+```sql
+CREATE INDEX fight_mcp_subscription_opened ON fight_mcp_subscriptions (opened_at, registration_id);
+```
+
+For custom storage, replace `fight_mcp_subscriptions` with the registration table selected by
+`DbalSubscriptionTables::subscriptionTable()`, not its state table. Quote the exact table name with double
+quotes on SQLite/PostgreSQL or backticks on MySQL. Choose an unused index name for each table in the database
+(schema on PostgreSQL) so multiple configured stores can coexist. Repeat only for registration tables used for
+inspection. Index creation changes no registrations or schema version, but may lock or slow the table; run it
+through your normal database maintenance process. Verify the indexed table and column order afterward.
 
 ## Results, count units and freshness
 
@@ -186,7 +205,7 @@ Against tagged **v1.4.0**, the manifest classifies **fourteen additive public in
 `SubscriberSummary`, `SubscriberPage`; `SubscriberAccess`, `SubscriberReadAdmission`, `SubscriberReader`;
 `SubscriberReadFailed`; both Query handlers; and `DbalSubscriberReader`. All classes are final, callable and
 constructible through their public constructor or named factories, not extensible/implementable. Both interfaces
-are callable/consumer-implementable, not constructible or class-inheritance promises. No existing released API,
-schema, index, dependency floor, lifecycle behavior, default MCP composition or protocol flag changes. The current
-unreleased technical schema is read directly, with no development migration, alias, duplicate store or projection.
+are callable/consumer-implementable, not constructible or class-inheritance promises. No existing released API, dependency floor, lifecycle behavior, default MCP composition or protocol flag changes.
+The reader uses the existing technical tables directly, with no alias, duplicate store or projection. The additive
+inspection index is included in new schema installations; existing installations can add it as shown above.
 No release certification, publication or deployment follows from product qualification.
