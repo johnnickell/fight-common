@@ -44,7 +44,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | ready-for-agent | — |
 | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | done | — |
 | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | ready-for-agent | — |
-| [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | ready-for-agent | — |
+| [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | in-progress | — |
 | [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | ready-for-agent | — |
 | [TASK-00274](00274-TASK.md) | Reject invalid one-off scheduler dates and times | ready-for-agent | — |
 | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | ready-for-agent | — |

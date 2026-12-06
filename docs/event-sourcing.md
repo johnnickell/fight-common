@@ -167,7 +167,12 @@ operations before resuming. Do not treat a configuration change as resolution of
 All append identity/version checks, rollback/error boundaries and prefix-stable committed ordering remain
 unchanged. Consumers retain database privileges, deployment sequencing and application permissions.
 
-For committed-only polling of the global feed (`readAllAfter()`), use an auto-commit connection outside a
+The global feed (`readAllAfter()`) requires a non-negative batch size. Both built-in stores throw
+`InvalidArgumentException` on iteration for a negative size, before reading events. Projection and publication
+then run no handlers and leave their checkpoint or cursor unchanged. A zero size returns an empty batch under
+the usual polling requirements; a positive size bounds the batch.
+
+For committed-only DBAL polling, use an auto-commit connection outside a
 transaction and manage transactions through DBAL's APIs. Use a separate reader or poll after commit.
 MySQL-compatible readers need session isolation of `READ COMMITTED` or stronger. SQLite readers must keep
 `PRAGMA read_uncommitted` off. PostgreSQL does not allow dirty reads at any isolation level.
