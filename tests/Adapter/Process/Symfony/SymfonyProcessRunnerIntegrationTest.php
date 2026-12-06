@@ -78,6 +78,42 @@ SH,
         self::assertSame($shellNames[0], $shellNames[1]);
     }
 
+    public function test_that_timed_containment_preserves_the_ordinary_shell_argument_budget(): void
+    {
+        $getPageSize = new SymfonyProcess(['getconf', 'PAGESIZE']);
+        $getPageSize->mustRun();
+        // Linux allows 32 pages per argument, including the terminating null byte.
+        $argumentBytes = 32 * (int) trim($getPageSize->getOutput()) - 1;
+        $placeholderValue = str_repeat("'", 1024);
+        $placeholder = '"${:FIGHT_TEST_VALUE}"';
+        $expandedBytes = 2 + 4 * strlen($placeholderValue);
+        $commands = [
+            [str_pad('printf ok; #', $argumentBytes, "'"), 'ok'],
+            [
+                str_pad('printf %s '.$placeholder.'; #', $argumentBytes - $expandedBytes + strlen($placeholder), 'x'),
+                $placeholderValue,
+            ],
+        ];
+
+        foreach ($commands as [$command, $expectedOutput]) {
+            foreach ([false, true] as $requiresContainment) {
+                $output = '';
+                $runner = new SymfonyProcessRunner();
+                $runner->attach(new Process(
+                    command: $command,
+                    environment: ['FIGHT_TEST_VALUE' => $placeholderValue],
+                    stdout: static function (string $data) use (&$output): void {
+                        $output .= $data;
+                    },
+                    requiresContainment: $requiresContainment
+                ));
+                $runner->run();
+
+                self::assertSame($expectedOutput, $output);
+            }
+        }
+    }
+
     public function test_that_contained_startup_failure_keeps_the_original_cause(): void
     {
         $runner = new SymfonyProcessRunner();

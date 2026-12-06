@@ -8,6 +8,7 @@ use Fight\Common\Adapter\Process\Symfony\LinuxShellProcess;
 use Fight\Common\Application\Process\Process;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Symfony\Component\Process\Exception\InvalidArgumentException;
 use Symfony\Component\Process\Exception\ProcessStartFailedException;
 
 require_once __DIR__.'/ProcessFunctionOverrides.php';
@@ -107,6 +108,43 @@ final class LinuxShellProcessTest extends UnitTestCase
         self::assertSame(0, $process->stop(0));
         self::assertSame([[200, 9]], $this->host->launcherSignals);
         self::assertSame([], $this->host->signalerCalls);
+    }
+
+    public function test_that_launcher_expands_explicit_and_inherited_placeholders_as_shell_arguments(): void
+    {
+        $previousEnvironment = $_ENV;
+        $_ENV['FIGHT_VALUE'] = 'inherited';
+        $_ENV['FIGHT_EMPTY'] = '';
+        $_ENV['SYMFONY_DOTENV_VARS'] = 'FIGHT_VALUE,FIGHT_EMPTY';
+        try {
+            $command = <<<'SH'
+printf '%s' "${:FIGHT_VALUE}" "${:FIGHT_EMPTY}" "${:SYMFONY_DOTENV_VARS}"
+SH;
+            LinuxShellProcess::forDescriptor(new Process($command, environment: ['FIGHT_VALUE' => "it's set"]))
+                ->start();
+        } finally {
+            $_ENV = $previousEnvironment;
+        }
+
+        self::assertSame(<<<'SH'
+printf '%s' 'it'\''s set' "" 'FIGHT_EMPTY'
+SH, $this->host->shellScript);
+    }
+
+    public function test_that_launcher_does_not_expose_request_variables_through_placeholders(): void
+    {
+        $this->host->sapiName = 'fpm-fcgi';
+        $previousEnvironment = $_ENV;
+        $_ENV['HTTP_FIGHT_TEST'] = 'request header';
+        try {
+            LinuxShellProcess::forDescriptor(new Process('printf %s "${:HTTP_FIGHT_TEST}"'))->start();
+            self::fail('Expected an inherited request variable to be unavailable');
+        } catch (InvalidArgumentException $exception) {
+            self::assertStringContainsString('missing a value for parameter "HTTP_FIGHT_TEST"', $exception->getMessage());
+            self::assertFalse($this->host->shellStarted);
+        } finally {
+            $_ENV = $previousEnvironment;
+        }
     }
 
     public function test_that_start_propagates_the_original_start_failure(): void

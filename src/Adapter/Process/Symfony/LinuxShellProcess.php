@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\Process\Symfony;
 
 use Fight\Common\Application\Process\Process;
+use Symfony\Component\Process\Exception\InvalidArgumentException;
 use Symfony\Component\Process\Process as SymfonyProcess;
 use Throwable;
 
@@ -34,23 +35,10 @@ PERL;
      */
     public static function forDescriptor(Process $process): self
     {
-        $token = 'fight_'.bin2hex(random_bytes(16));
         $command = $process->command();
-        $setsid = self::SETSID;
-        // A quoted here-document preserves Symfony's placeholder substitution and the job's stdin.
-        $launcher = <<<SH
-set -- ''
-while IFS= read -r $token; do
-    set -- "\$1\$$token
-"
-done <<'$token'
-$command
-$token
-# Forward the original shell name so the job sees the same \$0 as on the ordinary path.
-exec $setsid /bin/sh -c "\${1%?}" "\$0"
-SH;
-        $contained = self::fromShellCommandline(
-            $launcher,
+        // Pass the script as its own argument so neither the launcher nor quoting consumes its Linux argument budget.
+        $contained = new self(
+            [self::SETSID, '/bin/sh', '-c', self::expandPlaceholders($command, $process->environment() ?? []), 'sh'],
             $process->directory(),
             $process->environment(),
             $process->input(),
@@ -136,6 +124,77 @@ SH;
         } finally {
             $this->stopping = false;
         }
+    }
+
+    /**
+     * Resolves Symfony shell placeholders before passing the script as a single argument
+     *
+     * @phpstan-param array<string, string> $environment
+     */
+    private static function expandPlaceholders(string $command, array $environment): string
+    {
+        $resolvedEnvironment = null;
+
+        return (string) preg_replace_callback(
+            '/"\$\{:([_a-zA-Z]++[_a-zA-Z0-9]*+)\}"/',
+            static function (array $matches) use ($command, $environment, &$resolvedEnvironment): string {
+                $resolvedEnvironment ??= self::placeholderEnvironment($environment);
+                $name = $matches[1];
+                $value = $resolvedEnvironment[$name] ?? null;
+                if ($value === null || $value === false) {
+                    throw new InvalidArgumentException(
+                        sprintf('Command line is missing a value for parameter "%s": ', $name).$command
+                    );
+                }
+
+                $value = (string) $value;
+
+                return $value === '' ? '""' : "'".str_replace("'", "'\\''", $value)."'";
+            },
+            $command
+        );
+    }
+
+    /**
+     * Resolves placeholder inputs using Symfony's Linux environment precedence and request-variable filter
+     *
+     * Array argument mode bypasses Symfony Process's shell placeholder handling.
+     * Keep this in step with Process::getDefaultEnv() and Process::start().
+     *
+     * @phpstan-param array<string, string> $environment
+     *
+     * @return array<string, mixed>
+     */
+    private static function placeholderEnvironment(array $environment): array
+    {
+        $inheritedEnvironment = getenv();
+        $inheritedEnvironment = $_ENV + (array_intersect_key($inheritedEnvironment, $_SERVER) ?: $inheritedEnvironment);
+        if (!in_array(php_sapi_name(), ['cli', 'phpdbg', 'embed'], true)) {
+            foreach (array_keys($inheritedEnvironment) as $name) {
+                if (
+                    str_starts_with($name, 'HTTP_') || str_starts_with($name, 'ORIG_')
+                    || str_starts_with($name, 'REDIRECT_') || in_array($name, [
+                        'AUTH_TYPE', 'CONTENT_LENGTH', 'CONTENT_TYPE', 'DOCUMENT_ROOT', 'DOCUMENT_URI',
+                        'GATEWAY_INTERFACE', 'HTTPS', 'PATH_INFO', 'PATH_TRANSLATED', 'PHP_AUTH_DIGEST',
+                        'PHP_AUTH_PW', 'PHP_AUTH_USER', 'PHP_SELF', 'QUERY_STRING', 'REMOTE_ADDR', 'REMOTE_HOST',
+                        'REMOTE_IDENT', 'REMOTE_PORT', 'REMOTE_USER', 'REQUEST_METHOD', 'REQUEST_SCHEME',
+                        'REQUEST_TIME', 'REQUEST_TIME_FLOAT', 'REQUEST_URI', 'SCRIPT_FILENAME', 'SCRIPT_NAME',
+                        'SCRIPT_URI', 'SCRIPT_URL', 'SERVER_ADDR', 'SERVER_ADMIN', 'SERVER_NAME', 'SERVER_PORT',
+                        'SERVER_PROTOCOL', 'SERVER_SIGNATURE', 'SERVER_SOFTWARE'
+                    ], true)
+                ) {
+                    unset($inheritedEnvironment[$name]);
+                }
+            }
+        }
+
+        $defaults = array_diff_key($inheritedEnvironment, $environment);
+        if (isset($defaults['SYMFONY_DOTENV_VARS']) && $environment !== []) {
+            $dotenvNames = explode(',', (string) $defaults['SYMFONY_DOTENV_VARS']);
+            $defaults['SYMFONY_DOTENV_VARS'] = implode(',', array_diff($dotenvNames, array_keys($environment)));
+        }
+
+        return $environment + $defaults;
     }
 
     /**

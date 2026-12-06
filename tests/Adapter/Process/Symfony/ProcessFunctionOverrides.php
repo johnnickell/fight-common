@@ -23,6 +23,8 @@ namespace Fight\Test\Common\Adapter\Process\Symfony {
         public int $signalerExitCode = 0;
         public int $shellExitCode = 0;
         public bool $shellStarted = false;
+        public ?string $shellScript = null;
+        public string $sapiName = 'cli';
         public bool $failStart = false;
         public bool $running = false;
         public string $output = '';
@@ -56,6 +58,11 @@ namespace Fight\Common\Adapter\Process\Symfony {
         $write = ProcessFunctionOverrides::$errorLog;
 
         return $write === null ? \error_log($message) : $write($message);
+    }
+
+    function php_sapi_name(): string
+    {
+        return ProcessFunctionOverrides::$host?->sapiName ?? \php_sapi_name();
     }
 
     function getmypid(): int|false
@@ -168,6 +175,7 @@ namespace Symfony\Component\Process {
         }
 
         $host->shellStarted = true;
+        $host->shellScript = is_array($command) ? $command[3] : $command;
         $pipes = [];
         if ($host->output !== '' || $host->stopOutput !== '') {
             $host->stdout = $pipes[1] = $host->writePipe($host->output);
