@@ -233,11 +233,6 @@ Encoding is deterministic for the submitted ordered JSON representation: reorder
 content for this contract. Numeric values and types must also match, regardless of the current worker's precision setting.
 Do not serialize or reconstruct a retry through a lossy codec.
 
-Version-one storage remains readable without migration. Rows and digests previously encoded with PHP's default
-`serialize_precision=-1` keep the same representation. If an older writer used a different setting and emitted different
-numeric bytes, reads cannot recover values already rounded away. An old digest whose bytes differ from the lossless
-encoding cannot establish an exact retry; it conflicts rather than risking a match for changed content.
-
 Producer updates specify the observed positive expected version. Exactly matching **immediately previous** updates
 are no-ops using one retained SHA-256 digest of producer/expected-version/state/polling. The same expected version with
 changed content, an older retry after another accepted update, stale progress/input or a competing terminal outcome
@@ -245,6 +240,15 @@ conflicts. Recheck permission and original contract even on matching retries. Re
 digests, no hidden historical payload copies or update-ID ledger. These are state-store deduplication rules, not
 business idempotency or exactly-once consumer effects. Version exhaustion rejects new transitions but not a provable
 matching retry. Digests are protected comparison material and never projected publicly.
+
+**Upgrading to v2.0.** The exact matching rules above apply to creation and latest-transition digests
+written by the new encoder. Version-one storage remains readable without migration, but digits rounded away
+by an older writer cannot be recovered. Rows and digests written with PHP's default `serialize_precision=-1`
+keep the same representation. With other settings, a retry against an older digest can conflict even when
+its content is identical and the stored value is exact. For example, an older writer might encode `0.1` as
+`0.10000000000000001`. A rounded older digest can also make changed content look like a match: if the
+original `1.2341` was stored as `1.23`, a retry containing `1.23` can be accepted as a no-op. These limits
+apply to both creation and latest-transition retries.
 
 Creation, latest-update comparison and payload live in the same retained row. Physical removal ends those guarantees;
 no hidden tombstone or historical comparison archive remains. A producer update to an absent tuple always rejects;
