@@ -32,7 +32,10 @@ WorkflowLoader.add_implicit_resolver(
 
 EXPECTED_DEPLOY_CONDITION = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 EXPECTED_DEPLOY_URL = "${{ steps.deployment.outputs.page_url }}"
-EXPECTED_CONCURRENCY = {"group": "pages", "cancel-in-progress": False}
+EXPECTED_CONCURRENCY = {
+    "group": "${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}",
+    "cancel-in-progress": False,
+}
 
 
 def fail(message: str) -> None:
@@ -66,7 +69,7 @@ def validate_event_contract(workflow: dict[str, Any]) -> None:
 
 def validate_concurrency_contract(workflow: dict[str, Any]) -> None:
     if workflow.get("concurrency") != EXPECTED_CONCURRENCY:
-        fail("Documentation workflow must serialize Pages deployments with {group: pages, cancel-in-progress: false}")
+        fail("Documentation workflow must use pages for deployments and pages-pr-<number> for PRs, without cancellations")
 
 
 def validate_build_job(build: dict[str, Any]) -> None:
