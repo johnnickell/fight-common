@@ -178,9 +178,12 @@ enum ProcessErrorBehavior: int
 
 A queue-based, concurrent process runner built on `symfony/process`. Processes are
 started up to the concurrency limit; as they finish, the next queued process is launched.
-If a run fails with an exception, the adapter stops its active processes and discards the remaining
-queue before propagating the failure. Attach new processes for the next run; commands left over
-from the failed run will not start later.
+If a run fails with an exception, the adapter attempts to stop each tracked process and discards the
+remaining queue before propagating the original failure. A stop exception is reported separately to
+the configured logger (or PHP's error log if no logger is available or it throws). A process whose
+stop failed may still be running. Symfony's stop operation does not guarantee that a shell's child
+processes are stopped. Attach new processes for the next run; queued commands from the failed run
+will not start later.
 
 ```php
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;

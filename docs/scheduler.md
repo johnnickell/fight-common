@@ -137,9 +137,9 @@ a `DEBUG` entry is written to the logger. If the scheduler itself holds the lock
 via a recursive call), a `RuntimeException` is caught, logged as an error, and the job
 is skipped.
 
-With `SymfonyProcessRunner`, if a scheduled command times out, the runner finishes cleaning up the failed
-run before the scheduler reports the failure and releases that job’s lock. Later due jobs start under their
-own locks.
+On timeout, `SymfonyProcessRunner` attempts to stop tracked processes and discards queued commands before
+the scheduler reports the timeout and releases the job's lock. Later due jobs start under their own locks.
+A shell's worker may outlive the tracked shell, so this lock is not a guarantee of process-tree cleanup.
 
 ---
 

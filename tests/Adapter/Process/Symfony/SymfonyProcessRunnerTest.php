@@ -11,6 +11,7 @@ use Fight\Common\Application\Process\ProcessErrorBehavior;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
@@ -289,6 +290,95 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $otherProcess->shouldHaveReceived('stop')->once()->with(0);
         $runner->attach(new Process('next'));
         $runner->run();
+    }
+
+    #[DataProvider('stopReportingCases')]
+    public function test_that_run_reports_a_failed_stop_and_attempts_the_remaining_stops_without_masking_the_timeout(
+        bool $withLogger,
+        bool $loggerFails
+    ): void {
+        $timeout = new RuntimeException('timed out');
+        $stopFailure = new RuntimeException('stop failed');
+        $timedProcess = $this->mock(SymfonyProcess::class);
+        $timedProcess->shouldReceive('start')->once();
+        $timedProcess->shouldReceive('getPid')->andReturn(101);
+        $timedProcess->shouldReceive('checkTimeout')->once();
+        $timedProcess->shouldReceive('isRunning')->once()->andReturn(true);
+        $timedProcess->shouldReceive('checkTimeout')->once()->andThrow($timeout);
+        $timedProcess->shouldReceive('stop')->once()->with(0)->andThrow($stopFailure);
+        $timedProcess->shouldReceive('getCommandLine')->andReturn('times-out');
+        $timedProcess->shouldReceive('getWorkingDirectory')->andReturn('/tmp');
+
+        $otherProcess = $this->mock(SymfonyProcess::class);
+        $otherProcess->shouldReceive('start')->once();
+        $otherProcess->shouldReceive('getPid')->andReturn(102);
+        $otherProcess->shouldReceive('stop')->once()->with(0)->andReturn(null);
+        $otherProcess->shouldReceive('getCommandLine')->andReturn('running');
+        $otherProcess->shouldReceive('getWorkingDirectory')->andReturn('/tmp');
+
+        $message = '[Process]: Could not stop process 101; it may still be running';
+        $logger = null;
+        if ($withLogger) {
+            $logger = $this->mock(LoggerInterface::class);
+            $logger->shouldReceive('log')->twice();
+            $report = $logger->shouldReceive('error')->once()->with($message, ['exception' => $stopFailure]);
+            if ($loggerFails) {
+                $report->andThrow(new RuntimeException('logging failed'));
+            }
+        }
+
+        $runner = new SymfonyProcessRunner(
+            logger: $logger,
+            maxConcurrent: 2,
+            delay: 1,
+            processFactory: static fn(Process $process): SymfonyProcess => match ($process->command()) {
+                'times-out' => $timedProcess,
+                'running'   => $otherProcess,
+                default     => self::fail('A discarded command reached the process factory')
+            }
+        );
+        $runner->attach(new Process('times-out'));
+        $runner->attach(new Process('running'));
+        $runner->attach(new Process('queued'));
+
+        $errorLog = tmpfile();
+        self::assertIsResource($errorLog);
+        $previousErrorLog = ini_set('error_log', stream_get_meta_data($errorLog)['uri']);
+        self::assertIsString($previousErrorLog);
+        try {
+            try {
+                $runner->run();
+                self::fail('Expected ProcessException');
+            } catch (ProcessException $exception) {
+                self::assertSame($timeout, $exception->getPrevious());
+            }
+
+            $fallbackOutput = stream_get_contents($errorLog);
+            self::assertIsString($fallbackOutput);
+            if (!$withLogger || $loggerFails) {
+                self::assertStringContainsString($message, $fallbackOutput);
+            } else {
+                self::assertSame('', $fallbackOutput);
+            }
+        } finally {
+            ini_set('error_log', $previousErrorLog);
+            fclose($errorLog);
+        }
+
+        $otherProcess->shouldHaveReceived('stop')->once()->with(0);
+        $runner->run();
+    }
+
+    /**
+     * @return array<string, array{bool, bool}>
+     */
+    public static function stopReportingCases(): array
+    {
+        return [
+            'configured logger' => [true, false],
+            'no logger'         => [false, false],
+            'throwing logger'   => [true, true]
+        ];
     }
 
     public function test_that_run_stops_an_active_process_before_propagating_a_logging_failure(): void

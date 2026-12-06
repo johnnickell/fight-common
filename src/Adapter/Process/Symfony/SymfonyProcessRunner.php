@@ -289,7 +289,7 @@ final class SymfonyProcessRunner implements ProcessRunner
     }
 
     /**
-     * Ends all running processes
+     * Attempts to stop every tracked process and discards queued commands
      */
     private function stop(): void
     {
@@ -297,13 +297,42 @@ final class SymfonyProcessRunner implements ProcessRunner
         $this->stopping = true;
 
         try {
-            foreach ($this->processes as $processData) {
-                $processData['process']->stop(0);
+            foreach (array_keys($this->processes) as $pid) {
+                try {
+                    try {
+                        $this->processes[$pid]['process']->stop(0);
+                    } finally {
+                        // Releasing a factory-supplied process can call its stop method again.
+                        unset($this->processes[$pid]);
+                    }
+                } catch (Throwable $stopFailure) {
+                    $this->reportStopFailure($pid, $stopFailure);
+                }
             }
         } finally {
             $this->clear();
             $this->stopping = false;
         }
+    }
+
+    /**
+     * Reports a failed stop without interrupting cleanup or replacing the run failure
+     */
+    private function reportStopFailure(int $pid, Throwable $stopFailure): void
+    {
+        $message = sprintf('[Process]: Could not stop process %d; it may still be running', $pid);
+
+        try {
+            if ($this->logger instanceof LoggerInterface) {
+                $this->logger->error($message, ['exception' => $stopFailure]);
+
+                return;
+            }
+        } catch (Throwable) {
+            // Fall back to PHP's error log if the configured logger fails.
+        }
+
+        error_log($message);
     }
 
     /**
