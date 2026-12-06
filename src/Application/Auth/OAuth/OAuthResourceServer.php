@@ -62,10 +62,7 @@ final readonly class OAuthResourceServer
         }
 
         $header = $authorization[0];
-        if (
-            preg_match('/\A([A-Za-z][A-Za-z0-9_-]*)(?:[ \t]+[^,\r\n]+)?\z/', $header, $scheme) === 1
-            && strcasecmp($scheme[1], 'Bearer') !== 0
-        ) {
+        if ($this->hasUnsupportedScheme($header)) {
             return $this->reject(OAuthFailure::MISSING_CREDENTIALS);
         }
 
@@ -95,6 +92,24 @@ final readonly class OAuthResourceServer
         }
 
         return null;
+    }
+
+    /**
+     * Identifies a single unsupported authentication scheme
+     */
+    private function hasUnsupportedScheme(#[SensitiveParameter] string $header): bool
+    {
+        if (preg_match('/\A([A-Za-z][A-Za-z0-9_-]*)(?:[ \t]+[^,\r\n]+)?\z/', $header, $scheme) === 1) {
+            return strcasecmp($scheme[1], 'Bearer') !== 0;
+        }
+
+        // Commas can separate auth parameters or appear inside a quoted value, not just join credentials.
+        $token = '[!#$%&\'*+.^_`|~0-9A-Za-z-]++';
+        $quotedValue = '"(?:[\t !#-\[\]-~\x80-\xff]|\x5c[\t \x21-\x7e\x80-\xff])*+"';
+        $parameter = $token.'[ \t]*=[ \t]*(?:'.$token.'|'.$quotedValue.')';
+
+        return preg_match('@\A('.$token.') +'.$parameter.'(?:[ \t]*,[ \t]*'.$parameter.')*+\z@', $header, $scheme) === 1
+            && strcasecmp($scheme[1], 'Bearer') !== 0;
     }
 
     /**
