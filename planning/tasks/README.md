@@ -39,7 +39,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | done | — |
 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | done | — |
 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | done | — |
-| [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | ready-for-agent | — |
+| [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | wontfix | — |
 | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | in-progress | — |
 | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | ready-for-agent | — |
 | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | ready-for-agent | — |
