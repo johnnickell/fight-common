@@ -13,15 +13,17 @@ The only release command is:
 ./bin/release certify <version>
 ```
 
-Certification requires a clean checkout and binds its evidence to the exact `HEAD` commit. In a clean export,
-it runs the complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
+Certification requires a clean checkout and binds its evidence to the exact `HEAD` commit. It creates one Git
+archive using only attributes committed in that candidate, not local repository, user, or system attributes.
+If the isolated export fails, certification stops before the product gate or packaging. The certifier extracts
+the same archive into separate product and package staging directories. In the product export it runs the
+complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
 resolves and installs the root dependencies, including development packages, for the candidate's constraints
 and PHP platform. The library checkout does not need a root lockfile. The certificate covers only the recorded
 resolution: it supplies no minimum-version test result or proof for consumers pinned to other versions.
 
-After the product gate, certification exports the same commit into a separate pristine archive staging
-directory. Only that staging directory's Composer manifest receives the requested version annotation; no
-dependencies are installed and no build runs there. The certifier uses the product build's development
+After the product gate, only the pristine package staging directory's Composer manifest receives the requested
+version annotation; no dependencies are installed and no build runs there. The certifier uses the product build's development
 autoloader to run its manifest helper without adding `vendor/` to the archive staging directory. Composer archives
 this pristine content without installed dependencies, the generated lockfile or build output. It then
 resolves and installs that archive with `--no-dev` into an isolated consumer with its own dependencies, exercises
