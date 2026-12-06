@@ -30,7 +30,7 @@ final readonly class DbalProjectionCheckpointStoreSchema
     {
         $schema = new Schema();
         $checkpointTable = $schema->createTable($this->table->schemaName());
-        $checkpointTable->addColumn('projector_name', 'string', DbalEventIdentityColumn::options($platform));
+        DbalEventIdentityColumn::addTo($checkpointTable, 'projector_name', $platform);
         $checkpointTable->addColumn('global_position', 'bigint');
         $checkpointTable->setPrimaryKey(['projector_name']);
 
@@ -42,6 +42,7 @@ final readonly class DbalProjectionCheckpointStoreSchema
      */
     public function install(Connection $connection): void
     {
+        $platform = DbalEventIdentityColumn::installationPlatform($connection);
         $schemaManager = $connection->createSchemaManager();
 
         // PostgreSQL reports case-sensitive names with DBAL quoting markers.
@@ -51,7 +52,7 @@ final readonly class DbalProjectionCheckpointStoreSchema
         );
 
         if (!in_array($this->table->name(), $existingTables, true)) {
-            $schema = $this->schema($connection->getDatabasePlatform());
+            $schema = $this->schema($platform);
             $schemaManager->createTable($schema->getTable($this->table->name()));
         }
     }

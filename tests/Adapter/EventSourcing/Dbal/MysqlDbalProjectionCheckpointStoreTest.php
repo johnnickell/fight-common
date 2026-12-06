@@ -7,9 +7,13 @@ namespace Fight\Test\Common\Adapter\EventSourcing\Dbal;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
+use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStore;
+use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStoreSchema;
+use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
 use Fight\Test\Common\TestCase\EventSourcing\DbalProjectionCheckpointStoreConformanceTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversNothing]
 #[Group('server-database')]
@@ -25,9 +29,23 @@ final class MysqlDbalProjectionCheckpointStoreTest extends DbalProjectionCheckpo
         );
     }
 
-    public function test_that_mysql_projector_names_are_exact(): void
+    #[TestWith([false], 'installed schema')]
+    #[TestWith([true], 'generated DDL')]
+    public function test_that_mysql_projector_names_are_exact(bool $generateDdl): void
     {
-        $checkpointStore = $this->createProjectionCheckpointStore();
+        $connection = $this->createConnection();
+        $table = new DbalTableName('Order');
+        $platform = $connection->getDatabasePlatform();
+        $connection->executeStatement('DROP TABLE IF EXISTS '.$table->quoted($platform));
+        $schemaBuilder = new DbalProjectionCheckpointStoreSchema($table);
+        if ($generateDdl) {
+            foreach ($schemaBuilder->schema()->toSql($platform) as $statement) {
+                $connection->executeStatement($statement);
+            }
+        } else {
+            $schemaBuilder->install($connection);
+        }
+        $checkpointStore = new DbalProjectionCheckpointStore($connection, $table);
         $checkpointStore->save('orders', 11);
         $checkpointStore->save('Orders', 13);
         $checkpointStore->save('orders ', 17);

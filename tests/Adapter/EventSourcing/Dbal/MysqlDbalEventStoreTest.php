@@ -56,9 +56,19 @@ final class MysqlDbalEventStoreTest extends EventStoreConformanceTestCase
     #[TestWith(['order ', 'abc'], 'aggregate name trailing space')]
     #[TestWith(['order', 'ABC'], 'identifier case')]
     #[TestWith(['order', 'abc '], 'identifier trailing space')]
-    public function test_that_mysql_stream_identities_are_exact(string $aggregateName, string $identifier): void
-    {
-        $eventStore = $this->createEventStore(new EventMapper([new ConformanceEventMappingProvider()]));
+    #[TestWith(['Order', 'abc', true], 'generated DDL: aggregate name case')]
+    #[TestWith(['order ', 'abc', true], 'generated DDL: aggregate name trailing space')]
+    #[TestWith(['order', 'ABC', true], 'generated DDL: identifier case')]
+    #[TestWith(['order', 'abc ', true], 'generated DDL: identifier trailing space')]
+    public function test_that_mysql_stream_identities_are_exact(
+        string $aggregateName,
+        string $identifier,
+        bool $generateDdl = false,
+    ): void {
+        $eventStore = new DbalEventStore(
+            $this->resetDatabase($generateDdl),
+            new EventMapper([new ConformanceEventMappingProvider()]),
+        );
         $originalStream = new StreamId('order', 'abc');
         $distinctStream = new StreamId($aggregateName, $identifier);
         $originalMessage = $this->message('6ba7b840-9dad-11d1-80b4-00c04fd430c8', 'original');
@@ -214,12 +224,20 @@ final class MysqlDbalEventStoreTest extends EventStoreConformanceTestCase
         return new DbalEventStore($connection, $eventMapper);
     }
 
-    private function resetDatabase(): Connection
+    private function resetDatabase(bool $generateDdl = false): Connection
     {
         $connection = $this->createConnection();
         $connection->executeStatement('DROP TABLE IF EXISTS event_store_events');
         $connection->executeStatement('DROP TABLE IF EXISTS event_store_global_position');
-        (new DbalEventStoreSchema())->install($connection);
+        $schemaBuilder = new DbalEventStoreSchema();
+        if ($generateDdl) {
+            foreach ($schemaBuilder->schema()->toSql($connection->getDatabasePlatform()) as $statement) {
+                $connection->executeStatement($statement);
+            }
+            $connection->insert('event_store_global_position', ['singleton' => 1, 'position' => 0]);
+        } else {
+            $schemaBuilder->install($connection);
+        }
 
         return $connection;
     }

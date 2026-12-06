@@ -30,7 +30,7 @@ final readonly class DbalPublicationCursorStoreSchema
     {
         $schema = new Schema();
         $cursorTable = $schema->createTable($this->table->schemaName());
-        $cursorTable->addColumn('publication_name', 'string', DbalEventIdentityColumn::options($platform));
+        DbalEventIdentityColumn::addTo($cursorTable, 'publication_name', $platform);
         $cursorTable->addColumn('global_position', 'bigint');
         $cursorTable->setPrimaryKey(['publication_name']);
 
@@ -42,6 +42,7 @@ final readonly class DbalPublicationCursorStoreSchema
      */
     public function install(Connection $connection): void
     {
+        $platform = DbalEventIdentityColumn::installationPlatform($connection);
         $schemaManager = $connection->createSchemaManager();
 
         // PostgreSQL reports case-sensitive names with DBAL quoting markers.
@@ -51,7 +52,7 @@ final readonly class DbalPublicationCursorStoreSchema
         );
 
         if (!in_array($this->table->name(), $existingTables, true)) {
-            $schema = $this->schema($connection->getDatabasePlatform());
+            $schema = $this->schema($platform);
             $schemaManager->createTable($schema->getTable($this->table->name()));
         }
     }

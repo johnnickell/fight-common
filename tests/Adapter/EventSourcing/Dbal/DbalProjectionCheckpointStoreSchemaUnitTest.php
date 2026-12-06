@@ -43,6 +43,7 @@ final class DbalProjectionCheckpointStoreSchemaUnitTest extends UnitTestCase
         $schemaManager->shouldReceive('listTableNames')->once()->andReturn(['`Order`']);
         $schemaManager->shouldNotReceive('createTable');
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         $connection->shouldReceive('createSchemaManager')->once()->andReturn($schemaManager);
 
         (new DbalProjectionCheckpointStoreSchema(new DbalTableName('Order')))->install($connection);

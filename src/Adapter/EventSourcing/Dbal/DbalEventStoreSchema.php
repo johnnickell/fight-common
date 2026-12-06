@@ -31,9 +31,8 @@ final readonly class DbalEventStoreSchema
         $eventTable = $schema->createTable($this->tables->eventTable()->schemaName());
         $eventTable->addColumn('global_position', 'bigint');
 
-        $identityOptions = DbalEventIdentityColumn::options($platform);
-        $eventTable->addColumn('aggregate_name', 'string', $identityOptions);
-        $eventTable->addColumn('aggregate_identifier', 'string', $identityOptions);
+        DbalEventIdentityColumn::addTo($eventTable, 'aggregate_name', $platform);
+        DbalEventIdentityColumn::addTo($eventTable, 'aggregate_identifier', $platform);
         $eventTable->addColumn('stream_version', 'integer');
         $eventTable->addColumn('event_name', 'string', ['length' => 255]);
         $eventTable->addColumn('schema_version', 'integer');
@@ -64,9 +63,9 @@ final readonly class DbalEventStoreSchema
      */
     public function install(Connection $connection): void
     {
-        $schemaManager = $connection->createSchemaManager();
-        $platform = $connection->getDatabasePlatform();
+        $platform = DbalEventIdentityColumn::installationPlatform($connection);
         $schema = $this->schema($platform);
+        $schemaManager = $connection->createSchemaManager();
         // PostgreSQL reports case-sensitive names with DBAL quoting markers.
         // Ordinary names cannot contain these delimiters, so compare exact logical names.
         $existingTables = array_map(

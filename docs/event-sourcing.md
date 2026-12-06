@@ -194,15 +194,34 @@ publication-failure pair adds the same case-insensitive collision rule as the Ev
 
 ## Upgrade MySQL stream and worker identity columns
 
-On MySQL 8.0.17 and later, the DBAL installers give stream identity columns, publication cursor names,
-and projector names the `utf8mb4_0900_bin` collation. This compares UTF-8 keys exactly, including case,
-accents, and trailing spaces, without changing the 255-character column limit. The older `utf8mb4_bin`
-collation ignores trailing spaces and is not a substitute. If you generate DDL rather than calling `install()`,
-pass the target platform to each of these three builders: `schema($platform)->toSql($platform)`. Without the
-platform, `schema()` still returns the portable definition. The installers do not alter existing tables.
+The DBAL event store, publication cursor, and projection checkpoint schemas require **Oracle MySQL 8.4 or later**
+on Oracle MySQL. MariaDB and other backends keep their existing database comparisons. The four MySQL identity
+columns remain `VARCHAR(255)` and use `utf8mb4_0900_bin` to distinguish case, accents, and trailing spaces.
+The older `utf8mb4_bin` collation ignores trailing spaces and is not a substitute.
 
-For existing MySQL tables, stop event writers and publication/projection workers before checking or changing
-storage. Confirm that the server supports `utf8mb4_0900_bin` with `SHOW COLLATION LIKE 'utf8mb4_0900_bin'`:
+- **Install:** Call `install($connection)`. It rejects older Oracle MySQL servers before issuing DDL and creates
+  only missing tables. It does not upgrade existing columns. Use an accurate DBAL server version if you set one.
+- **Generate SQL with Doctrine's shared type registry:** Keep using `schema()->toSql($platform)`. No setup is
+  needed, even if you register your own types in the shared registry. Use the target connection's platform or
+  `MySQL84Platform` for offline SQL generation targeting Oracle MySQL 8.4 or later. Older Oracle MySQL platforms
+  are rejected before SQL is returned.
+- **Use a separate registry, or compare or compose DBAL schemas:** Use `schema($platform)` for each builder.
+  It uses native DBAL column metadata and needs no type registration. To keep using `schema()->toSql($platform)`
+  with a separate registry instead, register the type below in the registry supplied to your DBAL platform.
+  Without registration, that call fails rather than generating SQL with the wrong comparison rules.
+
+```php
+use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventIdentityType;
+
+$registry->register(DbalEventIdentityType::NAME, new DbalEventIdentityType());
+```
+
+Register the type for SQL generation only. Do not map database `VARCHAR` to this type. The no-argument schema
+resolves its text declaration at SQL generation time; use the platform-specific schema for migration diffs.
+
+For existing Oracle MySQL tables, stop event writers and publication/projection workers before checking or changing
+storage. Confirm `SELECT VERSION()` reports Oracle MySQL 8.4 or later before applying these changes, then run
+`SHOW COLLATION LIKE 'utf8mb4_0900_bin'`:
 expect character set `utf8mb4` and `NO PAD`. Check the actual columns, not the database default. Substitute your
 configured physical names for the defaults in these statements:
 
