@@ -41,7 +41,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | done | — |
 | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | wontfix | — |
 | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | done | — |
-| [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | in-progress | — |
+| [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | done | — |
 | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | done | — |
 | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | ready-for-agent | — |
 | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | done | — |
