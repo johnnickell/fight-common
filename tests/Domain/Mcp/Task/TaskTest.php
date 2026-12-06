@@ -17,6 +17,7 @@ use Fight\Common\Domain\Mcp\Task\TaskState;
 use Fight\Common\Domain\Value\Basic\StrictJson;
 use Fight\Test\Common\TestCase\Mcp\Task\TaskFixture;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use JsonException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -69,6 +70,79 @@ final class TaskTest extends UnitTestCase
         $input = $task->requestInput(\Fight\Common\Application\Mcp\Task\Service\TaskInputForms::batch(\Fight\Common\Application\Mcp\Tool\Interaction\McpInputRequired::fromRequests(['form' => TaskFixture::form()]), 'caller', 1000), 1, 200);
         $resumed = $input->retireInput(TaskFixture::KEY_1, 2, 201);
         self::assertSame('working', $resumed->state()->status());
+    }
+
+    #[DataProvider('numericRetries')]
+    public function test_that_creation_retry_uses_exact_numbers(string $retryPrecision, float $retryNumber, bool $matches): void
+    {
+        $create = static fn (float $number): Task => Task::create(
+            TaskFixture::definition(operation: StrictJson::fromObject(['number' => $number])),
+            TaskState::create('working'),
+            null,
+            null,
+            10
+        );
+        $precision = ini_get('serialize_precision');
+        try {
+            ini_set('serialize_precision', '3');
+            $original = $create(1.2341);
+            self::assertSame('3', ini_get('serialize_precision'));
+            ini_set('serialize_precision', $retryPrecision);
+            $retry = $create($retryNumber);
+            self::assertSame($retryPrecision, ini_get('serialize_precision'));
+            self::assertSame($matches, $original->repeatsCreation($retry));
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+    }
+
+    #[DataProvider('numericRetries')]
+    public function test_that_transition_retry_uses_exact_numbers(string $retryPrecision, float $retryNumber, bool $matches): void
+    {
+        $task = Task::create(TaskFixture::definition(), TaskState::create('working'), null, null, 10);
+        $state = static fn (float $number): TaskState => TaskState::create(
+            'completed',
+            result: StrictJson::fromObject(['number' => $number])
+        );
+        $precision = ini_get('serialize_precision');
+        try {
+            ini_set('serialize_precision', '3');
+            $completed = $task->transition('producer', 1, $state(1.2341), null, 11);
+            self::assertSame('3', ini_get('serialize_precision'));
+            ini_set('serialize_precision', $retryPrecision);
+            if (!$matches) {
+                $this->expectException(DomainException::class);
+                $this->expectExceptionMessage('Task transition conflicts.');
+            }
+            $retry = $completed->transition('producer', 1, $state($retryNumber), null, 12);
+            self::assertNull($retry);
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+    }
+
+    public function test_that_failed_retry_encoding_restores_caller_precision(): void
+    {
+        $state = TaskState::create('working');
+        $task = Task::create(TaskFixture::definition(), $state, null, null, 10);
+        $precision = ini_get('serialize_precision');
+        try {
+            ini_set('serialize_precision', '3');
+            $this->expectException(JsonException::class);
+            try {
+                $task->transition("\xff", 1, $state, null, 11);
+            } finally {
+                self::assertSame('3', ini_get('serialize_precision'));
+            }
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+    }
+
+    public static function numericRetries(): iterable
+    {
+        yield 'same number under different settings' => ['17', 1.2341, true];
+        yield 'different numbers that round alike' => ['3', 1.2342, false];
     }
 
     public function test_that_outstanding_input_state_preserves_the_admitted_message_until_all_requests_expire(): void

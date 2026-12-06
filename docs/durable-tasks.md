@@ -40,8 +40,9 @@ serializer: definitions and batches contain protected context. Definition/state/
 round-trip float precision regardless of ambient `serialize_precision`, restoring that setting before returning.
 The same lossless encoding governs construction/reconstruction byte checks: operation 8,192 bytes, state 32,768
 bytes and batch 24,576 bytes. Ambient rounding cannot admit an oversized stable value, and expanded float spelling
-cannot reject an in-bound one. This stabilizes equality, hashes and reconstruction without changing explicit
-wire/storage/retry encoders or outer `json_encode()` options/precision. Shared low-level StrictJson remains unchanged.
+cannot reject an in-bound one. Protected DBAL snapshots and retry digests also use shortest round-trip float
+precision, preserve whole-valued floats as floats, and restore the caller's setting even if encoding fails.
+Public JSON output, shared low-level StrictJson and the caller's own `json_encode()` behavior are unchanged.
 
 ## Explicit composition
 
@@ -229,7 +230,13 @@ one producer and original operation context. Use `TaskId::generate()` (128 rando
 Creation retains a SHA-256 digest of its original encoded definition/state/TTL/polling tuple. Same-content creation
 retries are admitted no-ops even after progress, while conflicting retained creation reuse raises `TaskConflict`.
 Encoding is deterministic for the submitted ordered JSON representation: reordered object properties are different
-content for this contract. Do not serialize/hydrate a retry through a lossy codec.
+content for this contract. Numeric values and types must also match, regardless of the current worker's precision setting.
+Do not serialize or reconstruct a retry through a lossy codec.
+
+Version-one storage remains readable without migration. Rows and digests previously encoded with PHP's default
+`serialize_precision=-1` keep the same representation. If an older writer used a different setting and emitted different
+numeric bytes, reads cannot recover values already rounded away. An old digest whose bytes differ from the lossless
+encoding cannot establish an exact retry; it conflicts rather than risking a match for changed content.
 
 Producer updates specify the observed positive expected version. Exactly matching **immediately previous** updates
 are no-ops using one retained SHA-256 digest of producer/expected-version/state/polling. The same expected version with
