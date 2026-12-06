@@ -113,7 +113,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | — (standalone bug) | done | — | [PR #401](https://github.com/johnnickell/fight-common/pull/401) |
 | — | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | — (standalone bug) | done | — | [PR #400](https://github.com/johnnickell/fight-common/pull/400) |
 | — | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | — (standalone bug) | done | — | [PR #402](https://github.com/johnnickell/fight-common/pull/402) |
-| — | [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | — (standalone bug) | done | — | — |
+| — | [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | — (standalone bug) | done | — | [PR #403](https://github.com/johnnickell/fight-common/pull/403) |
 <!-- /planning:board -->
 
 ## Wayfinder
