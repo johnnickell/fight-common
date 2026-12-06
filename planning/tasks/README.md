@@ -40,4 +40,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | ready-for-agent | — |
 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | ready-for-agent | — |
 | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | ready-for-agent | — |
+| [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | ready-for-agent | — |
 <!-- /planning:records -->
