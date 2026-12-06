@@ -9,9 +9,11 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationCursorStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationCursorStoreSchema;
+use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
 use Fight\Test\Common\TestCase\EventSourcing\DbalPublicationCursorStoreConformanceTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Class MysqlDbalPublicationCursorStoreTest
@@ -33,6 +35,35 @@ final class MysqlDbalPublicationCursorStoreTest extends DbalPublicationCursorSto
             getenv('FIGHT_COMMON_MYSQL_DSN'),
             'FIGHT_COMMON_MYSQL_DSN is required for the complete server-database suite.',
         );
+    }
+
+    #[TestWith([false], 'installed schema')]
+    #[TestWith([true], 'generated DDL')]
+    public function test_that_mysql_publication_names_are_exact(bool $generateDdl): void
+    {
+        $connection = $this->createConnection();
+        $table = new DbalTableName('Order');
+        $platform = $connection->getDatabasePlatform();
+        $connection->executeStatement('DROP TABLE IF EXISTS '.$table->quoted($platform));
+        $schemaBuilder = new DbalPublicationCursorStoreSchema($table);
+        if ($generateDdl) {
+            foreach ($schemaBuilder->schema()->toSql($platform) as $statement) {
+                $connection->executeStatement($statement);
+            }
+        } else {
+            $schemaBuilder->install($connection);
+        }
+        $cursorStore = new DbalPublicationCursorStore($connection, $table);
+        $cursorStore->save('orders', 11);
+        $cursorStore->save('Orders', 13);
+        $cursorStore->save('orders ', 17);
+        $cursorStore->save('orders', 19);
+
+        self::assertSame(19, $cursorStore->load('orders'));
+        self::assertSame(13, $cursorStore->load('Orders'));
+        self::assertSame(17, $cursorStore->load('orders '));
+        self::assertSame(0, $cursorStore->load('ORDERS'));
+        self::assertSame(0, $cursorStore->load('orders  '));
     }
 
     /**
