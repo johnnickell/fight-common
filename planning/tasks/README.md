@@ -37,6 +37,6 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | done | — |
 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | done | — |
 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | done | — |
-| [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | in-progress | — |
+| [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | done | — |
 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | done | — |
 <!-- /planning:records -->
