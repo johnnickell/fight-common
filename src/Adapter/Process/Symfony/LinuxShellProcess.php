@@ -46,7 +46,8 @@ while IFS= read -r $token; do
 done <<'$token'
 $command
 $token
-exec $setsid /bin/sh -c "\${1%?}"
+# Forward the original shell name so the job sees the same \$0 as on the ordinary path.
+exec $setsid /bin/sh -c "\${1%?}" "\$0"
 SH;
         $contained = self::fromShellCommandline(
             $launcher,

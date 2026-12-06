@@ -57,6 +57,27 @@ SH,
         self::assertSame("first line's value\nsecond line\nstdin\n", $output);
     }
 
+    public function test_that_timed_containment_preserves_the_ordinary_shell_name(): void
+    {
+        $shellNames = [];
+        foreach ([false, true] as $requiresContainment) {
+            $output = '';
+            $runner = new SymfonyProcessRunner();
+            $runner->attach(new Process(
+                command: 'printf "%s" "$0"',
+                stdout: static function (string $data) use (&$output): void {
+                    $output .= $data;
+                },
+                requiresContainment: $requiresContainment
+            ));
+            $runner->run();
+            $shellNames[] = $output;
+        }
+
+        self::assertNotSame('', $shellNames[0]);
+        self::assertSame($shellNames[0], $shellNames[1]);
+    }
+
     public function test_that_contained_startup_failure_keeps_the_original_cause(): void
     {
         $runner = new SymfonyProcessRunner();
