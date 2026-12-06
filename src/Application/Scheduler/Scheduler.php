@@ -155,16 +155,7 @@ final class Scheduler
         $lockFile = $this->getLockFile($job['name']);
 
         try {
-            $this->checkMaxRuntime($lockFile, $job['maxRuntime']);
-        } catch (Throwable $throwable) {
-            $this->logError($throwable);
-            $this->notify($throwable, $job);
-
-            return;
-        }
-
-        try {
-            $this->acquireLock($lockFile);
+            $this->acquireLock($lockFile, $job['maxRuntime']);
         } catch (LockException $exception) {
             if ($this->logger instanceof LoggerInterface) {
                 $this->logger->debug($exception->getMessage(), ['job' => $job['name']]);
@@ -364,11 +355,7 @@ final class Scheduler
      */
     private function getLockLifetime(string $lockFile): int
     {
-        if (!file_exists($lockFile)) {
-            return 0;
-        }
-
-        $pid = file_get_contents($lockFile);
+        $pid = file_exists($lockFile) ? file_get_contents($lockFile) : false;
 
         if (empty($pid)) {
             return 0;
@@ -384,12 +371,12 @@ final class Scheduler
     }
 
     /**
-     * Acquires an exclusive file lock for the job
+     * Acquires an exclusive file lock or checks the runtime on contention
      *
-     * @throws RuntimeException When the lock is already acquired by this instance
-     * @throws LockException When the file is locked by another process
+     * @throws RuntimeException When the lock cannot be created or opened, or this instance already holds it
+     * @throws LockException When the lock cannot be acquired after retries
      */
-    private function acquireLock(string $lockFile): void
+    private function acquireLock(string $lockFile, ?int $maxRuntime): void
     {
         if (array_key_exists($lockFile, $this->lockHandles)) {
             throw new RuntimeException(sprintf('Lock already acquired (File: %s)', $lockFile));
@@ -406,8 +393,9 @@ final class Scheduler
         }
 
         $attempts = 5;
+        $wouldBlock = 0;
         while ($attempts > 0) {
-            if (flock($handle, LOCK_EX | LOCK_NB)) {
+            if (flock($handle, LOCK_EX | LOCK_NB, $wouldBlock)) {
                 $this->lockHandles[$lockFile] = $handle;
                 ftruncate($handle, 0);
                 fwrite($handle, (string) getmypid());
@@ -417,6 +405,10 @@ final class Scheduler
 
             usleep(250);
             $attempts--;
+        }
+
+        if ($wouldBlock === 1) {
+            $this->checkMaxRuntime($lockFile, $maxRuntime);
         }
 
         throw new LockException(sprintf('Job is still locked (File: %s)', $lockFile));
