@@ -64,10 +64,26 @@ def source(root, config):
     return digest([tree(root, skip), {name: tree(root / name) for name in tracked_runtime if name}])
 
 
-def runtime(root, config, include_data=True):
+def container_identities(checkout, project, running):
+    containers = [container for container in container_inventory(checkout)
+                  if (container['Config'].get('Labels') or {}).get('com.docker.compose.project') == project]
+    services = {container['Config']['Labels'].get('com.docker.compose.service', container['Id']): container
+                for container in containers}
+    for name in running:
+        require(name in services and services[name]['State']['Running'], 'Required service is not running: ' + name)
+    identities = []
+    for container in containers:
+        identities.append({key: container[key] for key in ('Id', 'Created', 'Image', 'Config', 'HostConfig', 'Mounts')})
+        identities[-1]['StartedAt'] = container['State']['StartedAt']
+    return sorted(identities, key=lambda container: container['Id'])
+
+
+def runtime(root, config):
     command, env, selection = compose(root)
     safe, checkout, project, entry, isolated = selection
     guard(safe, checkout, project)
+    running = config.get('running', [])
+    identities = container_identities(checkout, project, running)
     model = query([*command, 'config', '--format=json'], checkout, env)
     images = {}
     for name, service in model['services'].items():
@@ -76,29 +92,23 @@ def runtime(root, config, include_data=True):
         variable = config.get('extra_image_environment', {}).get(role, '')
         image = os.environ.get(variable) or project + '-' + role
         images[role] = query(['docker', 'image', 'inspect', image], checkout)[0]['Id']
-    containers = [container for container in container_inventory(checkout)
-                  if (container['Config'].get('Labels') or {}).get('com.docker.compose.project') == project]
-    services = {container['Config']['Labels'].get('com.docker.compose.service', container['Id']): container
-                for container in containers}
-    for name in config.get('running', []):
-        require(name in services and services[name]['State']['Running'], 'Required service is not running: ' + name)
-    identities = []
-    for container in containers:
-        identities.append({key: container[key] for key in ('Id', 'Created', 'Image', 'Config', 'HostConfig', 'Mounts')})
-        identities[-1]['StartedAt'] = container['State']['StartedAt']
-    probes = []
-    for probe in [*config.get('runtime_probes', []), *(config.get('data_probes', []) if include_data else [])]:
-        probes.append(run([*command, *probe], checkout, capture=True, env=env))
+    probes = [run([*command, *probe], checkout, capture=True, env=env)
+              for probe in config.get('runtime_probes', [])]
+    data = [run([*command, *probe], checkout, capture=True, env=env)
+            for probe in config.get('data_probes', [])]
     executable = {}
     for tool in ('python3', 'docker', 'git'):
         path = shutil.which(tool)
         require(path, 'Missing runtime tool: ' + tool)
         executable[tool] = tree(Path(path))
     daemon = query(['docker', 'info', '--format=json'], checkout)
-    return digest({'model': model, 'images': images, 'containers': sorted(identities, key=lambda container: container['Id']),
+    observation = {'model': model, 'images': images, 'containers': identities,
                    'probes': probes, 'tools': executable, 'python': sys.version, 'os': platform.platform(),
                    'daemon': [daemon['ID'], daemon['ServerVersion'], daemon['KernelVersion']],
-                   'environment': dict(os.environ)})
+                   'environment': dict(os.environ)}
+    # Compose exec resolves services by name; a probe can hit a replacement container.
+    require(identities == container_identities(checkout, project, running), 'Runtime changed during evidence collection')
+    return digest(observation), digest({**observation, 'probes': probes + data})
 
 
 def artifacts(root, config):
@@ -136,14 +146,13 @@ def main(root):
                         and evidence.get('verification_exit', 0) == 0, 'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
                 # Check ownership and the running services before reading mutable source trees.
-                runtime_fingerprint = runtime(root, config)
-                runtime(root, config, include_data=False)
+                _, runtime_fingerprint = runtime(root, config)
                 source_fingerprint = source(root, config)
                 require(evidence['source'] == source_fingerprint, 'Source/dependencies/instructions changed')
                 require(evidence['runtime'] == runtime_fingerprint, 'Runtime/environment/database changed')
                 require(evidence['outputs'] == artifacts(root, config), 'Generated artifacts changed or missing')
                 require(evidence['log_sha256'] == tree(receipt.parent / 'build.log'), 'Original evidence changed')
-                require(source_fingerprint == source(root, config) and runtime_fingerprint == runtime(root, config),
+                require(source_fingerprint == source(root, config) and runtime_fingerprint == runtime(root, config)[1],
                         'Inputs changed during reuse checks')
                 require(planning == tree(root / 'planning'), 'Planning changed during reuse checks')
                 print('Planning validated freshly. Application gate reused: ' + str(receipt), flush=True)
@@ -161,8 +170,7 @@ def main(root):
         source_fingerprint = runtime_configuration_fingerprint = None
         try:
             source_fingerprint = source(root, config)
-            runtime(root, config)  # Require working data probes before the gate as well as after it.
-            runtime_configuration_fingerprint = runtime(root, config, include_data=False)
+            runtime_configuration_fingerprint, _ = runtime(root, config)
         except (Hold, OSError, ValueError, KeyError) as error:
             print('Build cache unavailable: ' + str(error) + '; executing full gate', flush=True)
         run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
@@ -184,11 +192,13 @@ def main(root):
             try:
                 require(source_fingerprint == source(root, config), 'Build inputs changed during execution; no cache published')
                 require(planning == tree(root / 'planning'), 'Planning changed during execution; no cache published')
-                require(runtime_configuration_fingerprint == runtime(root, config, include_data=False),
+                outputs = artifacts(root, config)
+                log_sha256 = tree(run_dir / 'build.log')
+                final_configuration, final_runtime = runtime(root, config)
+                require(runtime_configuration_fingerprint == final_configuration,
                         'Runtime changed during execution; no cache published')
                 # Owned fixture databases may intentionally change during tests; retain their final state.
-                receipt.update(source=source_fingerprint, runtime=runtime(root, config), outputs=artifacts(root, config),
-                               log_sha256=tree(run_dir / 'build.log'))
+                receipt.update(source=source_fingerprint, runtime=final_runtime, outputs=outputs, log_sha256=log_sha256)
             except (Hold, OSError, ValueError, KeyError) as error:
                 receipt['verification_error'] = str(error)
                 print('Build verification incomplete: ' + str(error), file=sys.stderr, flush=True)
