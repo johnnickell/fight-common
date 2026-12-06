@@ -302,12 +302,16 @@ final readonly class DbalEventStore implements EventStore
     }
 
     /**
-     * Returns the current version of one stream
+     * Returns the highest stored version of one stream, or zero if empty
      */
     private function streamVersion(StreamId $streamId): int
     {
         return (int) $this->connection->fetchOne(
-            'SELECT COUNT(*) FROM '.$this->eventTable.' WHERE aggregate_name = ? AND aggregate_identifier = ?',
+            sprintf(
+                'SELECT stream_version FROM %s %s',
+                $this->eventTable,
+                'WHERE aggregate_name = ? AND aggregate_identifier = ? ORDER BY stream_version DESC LIMIT 1'
+            ),
             [$streamId->aggregateName(), $streamId->identifier()]
         );
     }

@@ -189,7 +189,8 @@ final class DbalConfiguredSubscriptionIntegrationTest extends UnitTestCase
         $defaultSnapshot = $this->defaultSnapshot($connection, $tables);
         $subscriptionStore = new DbalSubscriptionStore(connection: $connection, tables: $tables);
         for ($index = 1; $index <= 70; ++$index) {
-            $subscriptionStore->open(self::id($index), self::id(90), self::context('agent-'.($index % 2)), 100, 105);
+            $openedAt = $index <= 37 ? 100 : 101;
+            $subscriptionStore->open(self::id($index), self::id(90), self::context('agent-'.($index % 2)), $openedAt, 105);
         }
 
         $subscriptionStore->open(self::id(71), self::id(90), self::context('CONCEALED', ['concealed']), 100, 105);
@@ -213,6 +214,7 @@ final class DbalConfiguredSubscriptionIntegrationTest extends UnitTestCase
         self::assertStringNotContainsString('CONCEALED', json_encode($page, JSON_THROW_ON_ERROR));
         self::assertStringNotContainsString('owner', json_encode($page, JSON_THROW_ON_ERROR));
         $ascending = $reader->list(new ListSubscribers($selection, 5, 16, ['opened_at' => 'ASC']), $access)->toArray();
+        self::assertSame(70, $ascending['total']);
         self::assertSame(array_map(self::id(...), range(65, 70)), array_column($ascending['subscribers'], 'registration_id'));
         self::assertSame([], $reader->list(new ListSubscribers($selection, 100, 16), $access)->toArray()['subscribers']);
         self::assertSame(1, $reader->summarize($selection, SubscriberAccess::create(['scope'], [self::id(1)]))->toArray()['subscriptions']);
