@@ -1149,13 +1149,18 @@ resolved by queued jobs. Handler failures escape the job so CodeIgniter Queue's 
 remain authoritative. Delivery is therefore at least once: handlers must be idempotent and repeated delivery keeps
 the same complete Fight message envelope.
 
-New producers send the envelope as a JSON string inside the queue payload. This keeps a float such as `1.0`
-from becoming the integer `1` when CodeIgniter Queue saves or retries the job. Updated workers also read jobs
-written in the old array format, using the stored values as-is. They cannot recover numeric types already lost.
+Fight Common 2.0 sends the envelope as a JSON string inside the queue payload. This keeps a float such as `1.0`
+from becoming the integer `1` when CodeIgniter Queue saves or retries the job. Payload and metadata values
+must be nested PHP arrays or JSON scalars: strings, integers, finite floats, booleans, or `null`. Convert
+objects to supported values in the consuming application before submission. The queue adapters reject objects
+without calling their JSON serialization methods.
 
-Before enabling upgraded producers in Fight Common 2.0:
+The old and new job formats are incompatible. To upgrade a queue to Fight Common 2.0:
 
-1. **For MySQL database queues, widen both payload columns.** The new format can take more bytes than the
+1. **Resolve jobs with the old version.** Pause submissions, drain pending jobs, and resolve failed jobs and
+   any scheduled retries with the old workers. Then stop the old workers. Fight Common does not convert
+   stored jobs, and 2.0 workers reject old-format jobs.
+2. **For MySQL database queues, widen both payload columns.** The new format can take more bytes than the
    old format, so `TEXT` can reject a job on submission or when it moves to the failed-job table. Both
    `queue_jobs.payload` and `queue_jobs_failed.payload` must be at least `MEDIUMTEXT`. Keep columns that are
    already `MEDIUMTEXT` or `LONGTEXT` as they are. The consuming application owns this migration; Fight Common
@@ -1168,13 +1173,8 @@ Before enabling upgraded producers in Fight Common 2.0:
     ALTER TABLE queue_jobs_failed MODIFY COLUMN payload MEDIUMTEXT NOT NULL;
     ```
 
-2. **Deploy and restart all compatible workers** that can consume these queues. Older workers cannot read the
-   new format. If producers and workers must be deployed together, pause submissions until the MySQL migration
-   (if applicable) is complete and all workers have been replaced. Then resume submissions on the updated
-   producers.
-
-Keep compatible workers in place while jobs in the new format remain queued or may be retried from the
-failed-job list. Job contents do not need to be converted.
+3. **Switch all producers and workers on the queue to 2.0.** Start the updated workers before resuming
+   submissions on the updated producers. Do not mix old and new producers or workers on the same queue.
 
 Queue submission has no portable post-commit guarantee and is not an atomic outbox. Submit only after the selected
 transaction succeeds; applications requiring atomic persistence and publication need an outbox or event-store

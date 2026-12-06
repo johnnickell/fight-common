@@ -21,7 +21,6 @@ use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use InvalidArgumentException;
 use JsonSerializable;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -58,7 +57,7 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
         }
 
         try {
-            (new CommandMessageJob(['kind' => 'command', 'message' => 'invalid']))->process();
+            (new CommandMessageJob(['kind' => 'command', 'message_json' => 'null']))->process();
             self::fail('Expected a non-array command message to be rejected.');
         } catch (InvalidArgumentException $failure) {
             self::assertSame('Queued payload message must be an array.', $failure->getMessage());
@@ -67,7 +66,7 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
         Services::override(CommandMessageJob::HANDLER_SERVICE, new \stdClass());
 
         try {
-            (new CommandMessageJob(['kind' => 'command', 'message' => []]))->process();
+            (new CommandMessageJob(['kind' => 'command', 'message_json' => '[]']))->process();
             self::fail('Expected an invalid command handler service to be rejected.');
         } catch (RuntimeException $failure) {
             self::assertSame(
@@ -102,45 +101,36 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
         }
     }
 
+    /** @param class-string<Throwable> $expectedException */
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    #[TestWith(['fight-command', 1], 'registered alias')]
-    #[TestWith(['not-registered', 0], 'unregistered alias')]
-    public function test_that_database_queue_routes_before_serializing_a_command(string $jobAlias, int $expectedCalls): void
+    #[TestWith(['fight-command', CastException::class], 'registered alias')]
+    #[TestWith(['not-registered', QueueException::class], 'unregistered alias')]
+    public function test_that_database_queue_routes_before_checking_unsupported_command_values(string $jobAlias, string $expectedException): void
     {
         $fixture = DatabaseQueueFixture::boot(['fight-command' => CommandMessageJob::class]);
-        $failure = new LogicException('payload serializer failed');
-        $value = new class ($failure) implements JsonSerializable {
+        $value = new class implements JsonSerializable {
             public int $calls = 0;
 
-            public function __construct(private readonly LogicException $failure)
-            {
-            }
-
-            public function jsonSerialize(): never
+            public function jsonSerialize(): int
             {
                 $this->calls++;
-                throw $this->failure;
+
+                return 1;
             }
         };
         $command = $this->mock(Command::class);
-        $command->shouldReceive('toArray')->once()->andReturn(['value' => $value]);
+        $command->shouldReceive('toArray')->once()->andReturn(['nested' => ['value' => $value]]);
 
+        $this->expectException($expectedException);
         try {
-            try {
-                (new QueueCommandBus($fixture->queue, 'commands', $jobAlias))->execute($command);
-                self::fail('Expected the submission to fail.');
-            } catch (QueueException | LogicException $error) {
-                if ($expectedCalls === 0) {
-                    self::assertInstanceOf(QueueException::class, $error);
-                } else {
-                    self::assertSame($failure, $error);
-                }
-            }
-            self::assertSame($expectedCalls, $value->calls);
-            self::assertSame(0, $fixture->countQueuedJobs());
+            (new QueueCommandBus($fixture->queue, 'commands', $jobAlias))->execute($command);
         } finally {
-            $fixture->close();
+            try {
+                self::assertSame([0, 0], [$value->calls, $fixture->countQueuedJobs()], 'Expected no callbacks or queued jobs.');
+            } finally {
+                $fixture->close();
+            }
         }
     }
 
@@ -254,15 +244,16 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
             ])->getStatus());
             $legacy = $fixture->queue->pop('commands', ['default']);
             self::assertNotNull($legacy);
-            (new CommandMessageJob($legacy->payload['data']))->process();
-            self::assertTrue($fixture->queue->done($legacy));
-            self::assertSame($legacyMessage->arraySerialize(), $recordingBus->messages[2]->arraySerialize());
+            try {
+                (new CommandMessageJob($legacy->payload['data']))->process();
+                self::fail('Expected the old command job format to be rejected.');
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('Legacy queued messages are not supported.', $error->getMessage());
+            }
+            self::assertCount(2, $recordingBus->messages);
 
             try {
-                (new CommandMessageJob([
-                    'kind'    => 'event',
-                    'message' => $message->arraySerialize(),
-                ]))->process();
+                (new CommandMessageJob(['kind' => 'event']))->process();
                 self::fail('Expected a non-command queued payload to escape from the job.');
             } catch (InvalidArgumentException $error) {
                 self::assertSame('Queued payload kind must be command.', $error->getMessage());

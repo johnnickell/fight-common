@@ -74,8 +74,8 @@ final class QueueEventDispatcherTest extends UnitTestCase
 
         foreach (
             [
-            [['kind' => 'command', 'message' => []], 'Queued payload kind must be event.'],
-            [['kind' => 'event', 'message' => 'invalid'], 'Queued payload message must be an array.']
+                            [['kind' => 'command'], 'Queued payload kind must be event.'],
+                [['kind' => 'event', 'message_json' => 'null'], 'Queued payload message must be an array.']
             ] as [$data, $message]
         ) {
             try {
@@ -99,8 +99,8 @@ final class QueueEventDispatcherTest extends UnitTestCase
         Services::override(EventMessageJob::HANDLER_SERVICE, new EventMessageHandler($eventDispatcher));
         try {
             (new EventMessageJob([
-                'kind'    => 'event',
-                'message' => $message->arraySerialize()
+                'kind'         => 'event',
+                'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
             ]))->process();
         } finally {
             Services::reset(false);
@@ -108,7 +108,7 @@ final class QueueEventDispatcherTest extends UnitTestCase
 
         Services::override(EventMessageJob::HANDLER_SERVICE, new \stdClass());
         try {
-            (new EventMessageJob(['kind' => 'event', 'message' => []]))->process();
+            (new EventMessageJob(['kind' => 'event', 'message_json' => '[]']))->process();
             self::fail('Expected an invalid handler service to be rejected.');
         } catch (RuntimeException $error) {
             self::assertSame(

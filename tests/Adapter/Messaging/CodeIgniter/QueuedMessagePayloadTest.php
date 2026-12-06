@@ -10,6 +10,7 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use InvalidArgumentException;
 use JsonException;
 use JsonSerializable;
+use stdClass;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -18,7 +19,10 @@ final class QueuedMessagePayloadTest extends UnitTestCase
 {
     public function test_that_payload_round_trip_preserves_numeric_types(): void
     {
-        $serializedMessage = ['payload' => ['numbers' => [1.0, 1, -0.0, PHP_INT_MAX, 1.2345678901234567]]];
+        $serializedMessage = [
+            'payload' => ['numbers' => [1.0, 1, -0.0, PHP_INT_MAX, 1.2345678901234567]],
+            'meta'    => ['mixed' => ['value', true, false, null]],
+        ];
 
         $precision = ini_get('serialize_precision');
         ini_set('serialize_precision', '3');
@@ -33,13 +37,6 @@ final class QueuedMessagePayloadTest extends UnitTestCase
 
         self::assertSame($serializedMessage, $decodedMessage);
         self::assertSame(-INF, fdiv(1, $decodedMessage['payload']['numbers'][2]));
-    }
-
-    public function test_that_payload_reads_the_legacy_array_as_stored(): void
-    {
-        $storedMessage = ['payload' => ['numbers' => [1, 2.5]]];
-
-        self::assertSame($storedMessage, QueuedMessagePayload::decode(['message' => $storedMessage]));
     }
 
     public function test_that_payload_restores_precision_on_json_failure(): void
@@ -60,14 +57,24 @@ final class QueuedMessagePayloadTest extends UnitTestCase
         }
     }
 
-    public function test_that_payload_serializes_numbers_from_consumer_callbacks_once(): void
+    public function test_that_payload_rejects_serializable_objects_without_running_callbacks(): void
     {
         $value = $this->mock(JsonSerializable::class);
-        $value->shouldReceive('jsonSerialize')->once()->andReturn([1.0, 1]);
+        $value->shouldNotReceive('jsonSerialize');
         $queueData = QueuedMessagePayload::forSubmission(MessageType::EVENT, ['payload' => ['value' => $value]]);
 
-        $storedData = json_decode(json_encode($queueData, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame(['payload' => ['value' => [1.0, 1]]], QueuedMessagePayload::decode($storedData));
+        $this->expectException(JsonException::class);
+        $this->expectExceptionCode(JSON_ERROR_UNSUPPORTED_TYPE);
+        json_encode($queueData, JSON_THROW_ON_ERROR);
+    }
+
+    public function test_that_payload_rejects_plain_objects_inside_metadata(): void
+    {
+        $queueData = QueuedMessagePayload::forSubmission(MessageType::EVENT, ['meta' => ['value' => new stdClass()]]);
+
+        $this->expectException(JsonException::class);
+        $this->expectExceptionCode(JSON_ERROR_UNSUPPORTED_TYPE);
+        json_encode($queueData, JSON_THROW_ON_ERROR);
     }
 
     public function test_that_payload_keeps_the_native_envelope_nesting_limit(): void
@@ -91,7 +98,8 @@ final class QueuedMessagePayloadTest extends UnitTestCase
         yield 'wrong field type' => [['message_json' => []], 'Queued payload message_json must be a JSON string.'];
         yield 'invalid JSON' => [['message_json' => '{'], 'Queued payload message_json contains invalid JSON.'];
         yield 'scalar JSON' => [['message_json' => '1'], 'Queued payload message must be an array.'];
-        yield 'missing envelope' => [[], 'Queued payload message must be an array.'];
+        yield 'missing envelope' => [[], 'Queued payload message_json must be a JSON string.'];
+        yield 'legacy array' => [['message' => ['payload' => ['numbers' => [1, 2.5]]]], 'Legacy queued messages are not supported.'];
     }
 
     /** @param array<string, mixed> $queueData */

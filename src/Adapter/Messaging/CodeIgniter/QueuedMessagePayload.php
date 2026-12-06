@@ -43,27 +43,26 @@ final readonly class QueuedMessagePayload implements JsonSerializable
     }
 
     /**
-     * Decodes a current or legacy Fight envelope
+     * Decodes a current Fight envelope
      *
      * @phpstan-param array<array-key, mixed> $queueData
      * @phpstan-return array<array-key, mixed>
      */
     public static function decode(array $queueData): array
     {
-        if (array_key_exists('message_json', $queueData)) {
-            $encodedMessage = $queueData['message_json'];
+        if (array_key_exists('message', $queueData)) {
+            throw new InvalidArgumentException('Legacy queued messages are not supported.');
+        }
 
-            if (!is_string($encodedMessage)) {
-                throw new InvalidArgumentException('Queued payload message_json must be a JSON string.');
-            }
+        $encodedMessage = $queueData['message_json'] ?? null;
+        if (!is_string($encodedMessage)) {
+            throw new InvalidArgumentException('Queued payload message_json must be a JSON string.');
+        }
 
-            try {
-                $serializedMessage = json_decode($encodedMessage, true, 512, JSON_THROW_ON_ERROR);
-            } catch (JsonException $error) {
-                throw new InvalidArgumentException('Queued payload message_json contains invalid JSON.', 0, $error);
-            }
-        } else {
-            $serializedMessage = $queueData['message'] ?? null;
+        try {
+            $serializedMessage = json_decode($encodedMessage, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $jsonException) {
+            throw new InvalidArgumentException('Queued payload message_json contains invalid JSON.', 0, $jsonException);
         }
 
         if (!is_array($serializedMessage)) {
@@ -78,6 +77,8 @@ final readonly class QueuedMessagePayload implements JsonSerializable
      */
     public function jsonSerialize(): string
     {
+        self::validateValues($this->serializedMessage, self::ENVELOPE_JSON_DEPTH);
+
         $precision = ini_get('serialize_precision');
         ini_set('serialize_precision', '-1');
         try {
@@ -88,6 +89,30 @@ final readonly class QueuedMessagePayload implements JsonSerializable
             );
         } finally {
             ini_set('serialize_precision', $precision);
+        }
+    }
+
+    /**
+     * Validates envelope values without calling consumer serialization code
+     *
+     * @phpstan-param array<array-key, mixed> $values
+     */
+    private static function validateValues(array $values, int $remainingDepth): void
+    {
+        // Match the encoder's nesting limit and stop on recursive arrays.
+        if ($remainingDepth === 0) {
+            throw new JsonException('Maximum stack depth exceeded.', JSON_ERROR_DEPTH);
+        }
+
+        foreach ($values as $value) {
+            if (is_array($value)) {
+                self::validateValues($value, $remainingDepth - 1);
+            } elseif ($value !== null && !is_scalar($value)) {
+                throw new JsonException(
+                    'Queued payload values must be arrays or JSON scalars.',
+                    JSON_ERROR_UNSUPPORTED_TYPE
+                );
+            }
         }
     }
 }

@@ -24,7 +24,6 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use JsonSerializable;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -76,8 +75,8 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
 
         foreach (
             [
-                ['data' => ['kind' => 'command', 'message' => []], 'message' => 'Queued payload kind must be event.'],
-                ['data' => ['kind' => 'event', 'message' => 'invalid'], 'message' => 'Queued payload message must be an array.']
+                ['data' => ['kind' => 'command'], 'message' => 'Queued payload kind must be event.'],
+                ['data' => ['kind' => 'event', 'message_json' => 'null'], 'message' => 'Queued payload message must be an array.']
             ] as $case
         ) {
             try {
@@ -91,7 +90,7 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
         Services::override(EventMessageJob::HANDLER_SERVICE, new \stdClass());
 
         try {
-            (new EventMessageJob(['kind' => 'event', 'message' => []]))->process();
+            (new EventMessageJob(['kind' => 'event', 'message_json' => '[]']))->process();
             self::fail('Expected an invalid event handler service to be rejected.');
         } catch (RuntimeException $failure) {
             self::assertSame(
@@ -125,45 +124,36 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
         }
     }
 
+    /** @param class-string<Throwable> $expectedException */
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    #[TestWith(['fight-event', 1], 'registered alias')]
-    #[TestWith(['not-registered', 0], 'unregistered alias')]
-    public function test_that_database_queue_routes_before_serializing_an_event(string $jobAlias, int $expectedCalls): void
+    #[TestWith(['fight-event', CastException::class], 'registered alias')]
+    #[TestWith(['not-registered', QueueException::class], 'unregistered alias')]
+    public function test_that_database_queue_routes_before_checking_unsupported_event_values(string $jobAlias, string $expectedException): void
     {
         $fixture = DatabaseQueueFixture::boot(['fight-event' => EventMessageJob::class]);
-        $failure = new LogicException('payload serializer failed');
-        $value = new class ($failure) implements JsonSerializable {
+        $value = new class implements JsonSerializable {
             public int $calls = 0;
 
-            public function __construct(private readonly LogicException $failure)
-            {
-            }
-
-            public function jsonSerialize(): never
+            public function jsonSerialize(): int
             {
                 $this->calls++;
-                throw $this->failure;
+
+                return 1;
             }
         };
         $event = $this->mock(Event::class);
-        $event->shouldReceive('toArray')->once()->andReturn(['value' => $value]);
+        $event->shouldReceive('toArray')->once()->andReturn(['nested' => ['value' => $value]]);
 
+        $this->expectException($expectedException);
         try {
-            try {
-                (new QueueEventDispatcher($fixture->queue, 'events', $jobAlias))->trigger($event);
-                self::fail('Expected the submission to fail.');
-            } catch (QueueException | LogicException $error) {
-                if ($expectedCalls === 0) {
-                    self::assertInstanceOf(QueueException::class, $error);
-                } else {
-                    self::assertSame($failure, $error);
-                }
-            }
-            self::assertSame($expectedCalls, $value->calls);
-            self::assertSame(0, $fixture->countQueuedJobs());
+            (new QueueEventDispatcher($fixture->queue, 'events', $jobAlias))->trigger($event);
         } finally {
-            $fixture->close();
+            try {
+                self::assertSame([0, 0], [$value->calls, $fixture->countQueuedJobs()], 'Expected no callbacks or queued jobs.');
+            } finally {
+                $fixture->close();
+            }
         }
     }
 
@@ -270,13 +260,13 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
             ])->getStatus());
             $legacy = $fixture->queue->pop('events', ['default']);
             self::assertNotNull($legacy);
-            (new EventMessageJob($legacy->payload['data']))->process();
-            self::assertTrue($fixture->queue->done($legacy));
-            self::assertSame([
-                ['high', $legacyMessage->arraySerialize()],
-                ['low', $legacyMessage->arraySerialize()],
-                ['all', $legacyMessage->arraySerialize()],
-            ], array_slice($calls, 6));
+            try {
+                (new EventMessageJob($legacy->payload['data']))->process();
+                self::fail('Expected the old event job format to be rejected.');
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('Legacy queued messages are not supported.', $error->getMessage());
+            }
+            self::assertCount(6, $calls);
         } finally {
             ini_set('serialize_precision', $precision);
             Services::reset(false);

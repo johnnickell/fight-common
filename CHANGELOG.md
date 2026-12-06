@@ -9,11 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **2.0 upgrade — CodeIgniter Queue:** Queued command and event envelopes preserve exact numeric values and
-  types. Deploy compatible workers before enabling upgraded producers; they still read legacy jobs. For MySQL
-  database queues, widen both `queue_jobs.payload` and `queue_jobs_failed.payload` to at least `MEDIUMTEXT`
-  first. Existing `LONGTEXT` columns can stay as they are. Fight Common does not migrate these tables. See
-  the [queue upgrade steps](docs/messaging.md#codeigniter-queue-capability-delegation).
+- **2.0 upgrade — CodeIgniter Queue (breaking):** Queued command and event envelopes preserve exact numeric
+  values and types. Payload and metadata accept only nested arrays and JSON scalars; convert objects before
+  submission. 2.0 workers cannot read old jobs. Before switching, pause submissions and use the old version
+  to drain pending jobs and resolve failed jobs and retries. Do not mix old and new producers or workers on
+  the same queue. For MySQL database queues, the consuming application must widen both `queue_jobs.payload`
+  and `queue_jobs_failed.payload` to at least `MEDIUMTEXT` before enabling upgraded writes. Keep existing
+  `LONGTEXT` columns. See the [queue upgrade steps](docs/messaging.md#codeigniter-queue-capability-delegation).
 
 ## [1.5.3] - 2026-12-03
 
