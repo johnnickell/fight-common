@@ -113,7 +113,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | — (standalone bug) | done | — | [PR #400](https://github.com/johnnickell/fight-common/pull/400) |
 | — | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | — (standalone bug) | done | — | [PR #402](https://github.com/johnnickell/fight-common/pull/402) |
 | — | [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | — (standalone bug) | done | — | [PR #403](https://github.com/johnnickell/fight-common/pull/403) |
-| — | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | — (standalone chore) | done | — | — |
+| — | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | — (standalone chore) | done | — | [PR #406](https://github.com/johnnickell/fight-common/pull/406) |
 <!-- /planning:board -->
 
 ## Wayfinder
