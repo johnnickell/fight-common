@@ -113,7 +113,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00251](00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | — (standalone bug) | done | — | [PR #374](https://github.com/johnnickell/fight-common/pull/374) |
 | — | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | — (standalone bug) | done | — | [PR #379](https://github.com/johnnickell/fight-common/pull/379) |
 | — | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | — (standalone bug) | wontfix | — | — |
-| — | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | — (standalone bug) | done | — | — |
+| — | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | — (standalone bug) | done | — | [PR #401](https://github.com/johnnickell/fight-common/pull/401) |
 <!-- /planning:board -->
 
 ## Wayfinder
