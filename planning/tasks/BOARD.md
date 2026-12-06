@@ -42,6 +42,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | 13 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | — (standalone bug) | ready-for-agent | — | — |
 | 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
