@@ -19,6 +19,8 @@ use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use RuntimeException;
@@ -76,6 +78,29 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
     #[PreserveGlobalState(false)]
     public function test_that_database_queue_retries_the_exact_command_message_through_the_native_lifecycle(): void
     {
+        $this->assertCommandLifecycle(false, 'command-73');
+    }
+
+    #[Group('server-database')]
+    #[DataProvider('mysqlPayloads')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_that_mysql_queue_delivers_and_retries_the_exact_large_command(string $reference): void
+    {
+        $this->assertCommandLifecycle(true, $reference);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function mysqlPayloads(): array
+    {
+        return [
+            'unicode'               => [str_repeat('é', 10000)],
+            'quotes and backslashes' => [str_repeat('"\\', 15000)],
+        ];
+    }
+
+    private function assertCommandLifecycle(bool $mysql, string $reference): void
+    {
         $recordingBus = new QueueCommandBusRecordingSynchronousBus();
         Services::override(
             CommandMessageJob::HANDLER_SERVICE,
@@ -83,14 +108,17 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
         );
         $fixture = DatabaseQueueFixture::boot([
             'fight-command' => CommandMessageJob::class,
-        ]);
+        ], $mysql);
+
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '3');
 
         try {
             $message = new CommandMessage(
                 MessageId::fromString('018c0f69-c5a4-7a7d-9bc7-6abddda6cb2e'),
                 new DateTimeImmutable('2026-08-29 12:34:56.123456+00:00'),
-                new QueueCommandBusIntegrationCommand('command-73', 1.0),
-                Meta::create(['trace_id' => 'trace-73', 'numbers' => [1.0, 1, -0.0, PHP_INT_MAX]]),
+                new QueueCommandBusIntegrationCommand($reference, 1.2345678901234567, [1.0, 1]),
+                Meta::create(['trace_id' => 'trace-73', 'numbers' => [1.0, 1, -0.0, PHP_INT_MAX, 123.45678901234567]]),
             );
             $commandBus = new QueueCommandBus($fixture->queue, 'commands', 'fight-command');
 
@@ -170,6 +198,7 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
                 self::assertSame('Queued payload kind must be command.', $error->getMessage());
             }
         } finally {
+            ini_set('serialize_precision', $precision);
             Services::reset(false);
             $fixture->close();
         }
@@ -178,18 +207,19 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
 
 final readonly class QueueCommandBusIntegrationCommand implements Command
 {
-    public function __construct(private string $reference, private int|float $quantity)
+    /** @param list<int|float> $numbers */
+    public function __construct(private string $reference, private int|float $quantity, private array $numbers = [])
     {
     }
 
     public static function fromArray(array $data): static
     {
-        return new static($data['reference'], $data['quantity']);
+        return new static($data['reference'], $data['quantity'], $data['numbers'] ?? []);
     }
 
     public function toArray(): array
     {
-        return ['reference' => $this->reference, 'quantity' => $this->quantity];
+        return ['reference' => $this->reference, 'quantity' => $this->quantity, 'numbers' => $this->numbers];
     }
 }
 

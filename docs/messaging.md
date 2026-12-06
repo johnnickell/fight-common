@@ -1153,11 +1153,28 @@ New producers send the envelope as a JSON string inside the queue payload. This 
 from becoming the integer `1` when CodeIgniter Queue saves or retries the job. Updated workers also read jobs
 written in the old array format, using the stored values as-is. They cannot recover numeric types already lost.
 
-Deploy and restart all workers that can consume these command and event queues before updating any producers.
-Older workers cannot read the new format. If producers and workers must be deployed together, pause queue
-submission, replace all workers, then resume submission on the updated producers. Keep compatible workers in
-place while jobs in the new format remain queued or may be retried from the failed-job list. No queued data
-needs to be rewritten.
+Before enabling upgraded producers in Fight Common 2.0:
+
+1. **For MySQL database queues, widen both payload columns.** The new format can take more bytes than the
+   old format, so `TEXT` can reject a job on submission or when it moves to the failed-job table. Both
+   `queue_jobs.payload` and `queue_jobs_failed.payload` must be at least `MEDIUMTEXT`. Keep columns that are
+   already `MEDIUMTEXT` or `LONGTEXT` as they are. The consuming application owns this migration; Fight Common
+   does not run it. For the default MySQL table and column definitions, use the statements below for columns
+   that still need widening. Honor any configured table prefix and preserve existing column attributes, such
+   as a custom character set or collation.
+
+    ```sql
+    ALTER TABLE queue_jobs MODIFY COLUMN payload MEDIUMTEXT NOT NULL;
+    ALTER TABLE queue_jobs_failed MODIFY COLUMN payload MEDIUMTEXT NOT NULL;
+    ```
+
+2. **Deploy and restart all compatible workers** that can consume these queues. Older workers cannot read the
+   new format. If producers and workers must be deployed together, pause submissions until the MySQL migration
+   (if applicable) is complete and all workers have been replaced. Then resume submissions on the updated
+   producers.
+
+Keep compatible workers in place while jobs in the new format remain queued or may be retried from the
+failed-job list. Job contents do not need to be converted.
 
 Queue submission has no portable post-commit guarantee and is not an atomic outbox. Submit only after the selected
 transaction succeeds; applications requiring atomic persistence and publication need an outbox or event-store

@@ -52,6 +52,9 @@ RUN docker-php-ext-install -j2 intl pcntl pdo pdo_mysql pdo_pgsql simplexml zip 
     && pecl install xdebug \
     && docker-php-ext-enable xdebug
 
+# CodeIgniter's native MySQL queue integration uses MySQLi, not PDO.
+RUN docker-php-ext-install -j2 mysqli
+
 # Clear cache
 RUN apt-get -y autoremove && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

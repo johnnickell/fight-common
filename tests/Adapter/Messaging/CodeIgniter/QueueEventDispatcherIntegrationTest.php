@@ -22,6 +22,8 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use RuntimeException;
@@ -100,9 +102,34 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
     #[PreserveGlobalState(false)]
     public function test_that_database_queue_retries_the_exact_event_message_through_complete_ordered_fan_out(): void
     {
+        $this->assertEventLifecycle(false, 'event-73', [1.0, 1]);
+    }
+
+    #[Group('server-database')]
+    #[DataProvider('mysqlPayloads')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_that_mysql_queue_delivers_and_retries_the_exact_large_event(string $reference, bool $manyFloats): void
+    {
+        $numbers = $manyFloats ? [1.0, 1, ...array_fill(0, 30000, 1.0234567890123456)] : [1.0, 1];
+        $this->assertEventLifecycle(true, $reference, $numbers);
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function mysqlPayloads(): array
+    {
+        return [
+            'near the TEXT limit' => [str_repeat('x', 65090), false],
+            'precise floats'      => ['event-73', true],
+        ];
+    }
+
+    /** @param list<int|float> $numbers */
+    private function assertEventLifecycle(bool $mysql, string $reference, array $numbers): void
+    {
         $fixture = DatabaseQueueFixture::boot([
             'fight-event' => EventMessageJob::class,
-        ]);
+        ], $mysql);
 
         $calls = [];
         $failFirstAttempt = true;
@@ -124,12 +151,15 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
         });
         Services::override(EventMessageJob::HANDLER_SERVICE, new EventMessageHandler($eventDispatcher));
 
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '1');
+
         try {
             $message = new EventMessage(
                 MessageId::fromString('018c0f69-c5a4-7a7d-9bc7-6abddda6cb2e'),
                 new DateTimeImmutable('2026-08-29 12:34:56.123456+00:00'),
-                new QueueEventDispatcherIntegrationEvent('event-73', 1.0),
-                Meta::create(['trace_id' => 'trace-73', 'numbers' => [1.0, 1, -0.0, PHP_INT_MAX]]),
+                new QueueEventDispatcherIntegrationEvent($reference, 1.2345678901234567, $numbers),
+                Meta::create(['trace_id' => 'trace-73', 'numbers' => [1.0, 1, -0.0, PHP_INT_MAX, 123.45678901234567]]),
             );
 
             (new QueueEventDispatcher($fixture->queue, 'events', 'fight-event'))->dispatch($message);
@@ -179,6 +209,7 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
                 ['all', $legacyMessage->arraySerialize()],
             ], array_slice($calls, 6));
         } finally {
+            ini_set('serialize_precision', $precision);
             Services::reset(false);
             $fixture->close();
         }
@@ -187,17 +218,18 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
 
 final readonly class QueueEventDispatcherIntegrationEvent implements Event
 {
-    public function __construct(private string $reference, private int|float $quantity)
+    /** @param list<int|float> $numbers */
+    public function __construct(private string $reference, private int|float $quantity, private array $numbers = [])
     {
     }
 
     public static function fromArray(array $data): static
     {
-        return new static($data['reference'], $data['quantity']);
+        return new static($data['reference'], $data['quantity'], $data['numbers'] ?? []);
     }
 
     public function toArray(): array
     {
-        return ['reference' => $this->reference, 'quantity' => $this->quantity];
+        return ['reference' => $this->reference, 'quantity' => $this->quantity, 'numbers' => $this->numbers];
     }
 }

@@ -19,10 +19,17 @@ final class QueuedMessagePayloadTest extends UnitTestCase
     {
         $serializedMessage = ['payload' => ['numbers' => [1.0, 1, -0.0, PHP_INT_MAX, 1.2345678901234567]]];
 
-        $decodedMessage = QueuedMessagePayload::decode(QueuedMessagePayload::encode(
-            MessageType::COMMAND,
-            $serializedMessage,
-        ));
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '3');
+        try {
+            $decodedMessage = QueuedMessagePayload::decode(QueuedMessagePayload::encode(
+                MessageType::COMMAND,
+                $serializedMessage,
+            ));
+            self::assertSame('3', ini_get('serialize_precision'));
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
 
         self::assertSame($serializedMessage, $decodedMessage);
         self::assertSame(-INF, fdiv(1, $decodedMessage['payload']['numbers'][2]));
@@ -40,7 +47,15 @@ final class QueuedMessagePayloadTest extends UnitTestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('CodeIgniter Queue could not submit event message:');
 
-        QueuedMessagePayload::encode(MessageType::EVENT, ['payload' => ['number' => INF]]);
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '3');
+        try {
+            QueuedMessagePayload::encode(MessageType::EVENT, ['payload' => ['number' => INF]]);
+        } finally {
+            $restoredPrecision = ini_get('serialize_precision');
+            ini_set('serialize_precision', $precision);
+            self::assertSame('3', $restoredPrecision);
+        }
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */

@@ -24,6 +24,8 @@ final class QueuedMessagePayload
      */
     public static function encode(MessageType $messageType, array $serializedMessage): array
     {
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '-1');
         try {
             return [
                 'kind'         => $messageType->value,
@@ -35,6 +37,8 @@ final class QueuedMessagePayload
                 $messageType->value,
                 $jsonException->getMessage()
             ), 0, $jsonException);
+        } finally {
+            ini_set('serialize_precision', $precision);
         }
     }
 
