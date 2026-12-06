@@ -332,16 +332,18 @@ final class McpEndpointJourneyTest extends TestCase
         $toolRegistry = new McpToolRegistry([$tool]);
         $mirrorLookedUp = false;
         $availability = $this->createMock(McpToolAvailability::class);
-        $availability->expects(self::once())->method('isAvailable')->willReturnCallback(function (McpToolInfo $toolInfo) use (&$mirrorLookedUp): bool {
+        $availability->expects(self::atLeastOnce())->method('isAvailable')->willReturnCallback(function (McpToolInfo $toolInfo) use (&$mirrorLookedUp): bool {
             self::assertSame('mirrored', $toolInfo->name());
             $mirrorLookedUp = true;
             return true;
         });
+        $allowed = !$progressive;
         $guard = $this->createMock(McpInvocationGuard::class);
-        $guard->expects(self::once())->method('allows')->with('tools/call', 'mirrored')->willReturnCallback(function () use (&$mirrorLookedUp): bool {
-            self::assertTrue($mirrorLookedUp);
-            return false;
-        });
+        $guard->expects(self::exactly($progressive ? 1 : 2))->method('allows')->with('tools/call', 'mirrored')
+            ->willReturnCallback(function () use (&$mirrorLookedUp, &$allowed): bool {
+                self::assertTrue($mirrorLookedUp);
+                return $allowed;
+            });
         $diagnostics = $this->createMock(McpDiagnostics::class);
         $diagnostics->expects(self::never())->method('record');
         $factory = new HttpFactory();
@@ -355,24 +357,33 @@ final class McpEndpointJourneyTest extends TestCase
             new McpResponseFactory($factory, $factory, $diagnostics),
             progressive: $progressive,
         );
-        $request = $this->request('tools/call', [
-            'name' => 'mirrored',
-            'arguments' => ['account' => ['region' => 'west']],
-            '_meta' => [
+        $params = ['name' => 'mirrored', 'arguments' => ['account' => ['region' => 'west']]];
+        if ($progressive) {
+            $params['_meta'] = [
                 'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
                 'io.modelcontextprotocol/clientCapabilities' => (object) [],
                 'progressToken' => 'fixture-progress',
-            ],
-        ])->withHeader('Mcp-Name', 'mirrored')->withHeader('Mcp-Param-Region', 'west');
+            ];
+        }
+        $request = fn(): ServerRequestInterface => $this->request('tools/call', $params)
+            ->withHeader('Mcp-Name', 'mirrored')->withHeader('Mcp-Param-Region', 'west');
 
-        $response = $endpoint->handle($request);
+        if (!$progressive) {
+            $response = $endpoint->handle($request());
+            self::assertSame(1, $tool->calls);
+            self::assertSame(200, $response->getStatusCode());
+            $allowed = false;
+            $mirrorLookedUp = false;
+        }
+
+        $response = $endpoint->handle($request());
 
         self::assertSame(429, $response->getStatusCode());
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
         self::assertSame(['jsonrpc' => '2.0', 'id' => 'journey', 'error' => [
             'code' => 429, 'message' => 'Invocation limit exceeded.',
         ]], json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR));
-        self::assertSame(0, $tool->calls);
+        self::assertSame($progressive ? 0 : 1, $tool->calls);
     }
 
     public static function toolDeliveryModes(): iterable
