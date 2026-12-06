@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | in-progress | — |
+| Ready Frontier | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -113,6 +113,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | — (standalone bug) | wontfix | — | — |
 | — | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | — (standalone bug) | done | — | [PR #401](https://github.com/johnnickell/fight-common/pull/401) |
 | — | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | — (standalone bug) | done | — | [PR #400](https://github.com/johnnickell/fight-common/pull/400) |
+| — | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | — (standalone bug) | done | — | — |
 <!-- /planning:board -->
 
 ## Wayfinder
