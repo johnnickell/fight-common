@@ -20,6 +20,7 @@ use Fight\Common\Domain\EventSourcing\Upcaster;
 use Fight\Common\Domain\Messaging\Event\Event;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(ProjectionRunner::class)]
@@ -98,6 +99,31 @@ final class ProjectionRunnerTest extends UnitTestCase
         self::assertInstanceOf(CurrentOrderCancelled::class, $rebuiltCollector->events[0]->message()->payload());
         self::assertSame(['order_id' => 'order-1'], $rebuiltCollector->events[0]->message()->payload()->toArray());
         self::assertSame(1, $projectionCheckpointStore->load('orders.order-summary'));
+    }
+
+    public function test_that_a_negative_projection_poll_runs_no_handler_and_saves_no_checkpoint(): void
+    {
+        $eventStore = new InMemoryEventStore(
+            new EventMapper([new ProjectionEventMappingProvider()]),
+            [$this->eventRecord(
+                'orders.order-placed',
+                2,
+                ['order_id' => 'order-2', 'source' => 'current'],
+                '6ba7b842-9dad-11d1-80b4-00c04fd430c8',
+            )],
+        );
+        $projector = $this->mock(Projector::class);
+        $projector->shouldReceive('name')->andReturn('orders.order-summary');
+        $projector->shouldReceive('eventClasses')->andReturn([CurrentOrderPlaced::class]);
+        $projector->shouldNotReceive('project');
+        $projectionCheckpointStore = $this->mock(ProjectionCheckpointStore::class);
+        $projectionCheckpointStore->shouldReceive('load')->with('orders.order-summary')->andReturn(1);
+        $projectionCheckpointStore->shouldNotReceive('save');
+        $projectionCheckpointStore->shouldNotReceive('reset');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        (new ProjectionRunner($eventStore, $projectionCheckpointStore))->run($projector, -1);
     }
 
     public function test_that_a_projector_failure_stops_the_batch_and_resumes_at_the_failed_position(): void

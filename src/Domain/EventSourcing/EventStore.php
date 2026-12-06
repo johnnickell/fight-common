@@ -6,6 +6,7 @@ namespace Fight\Common\Domain\EventSourcing;
 
 use Fight\Common\Domain\EventSourcing\Exception\OptimisticConcurrencyException;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
+use InvalidArgumentException;
 
 /**
  * Interface EventStore
@@ -59,6 +60,7 @@ interface EventStore
      *
      * When polled as specified below, results contain only committed events
      * in ascending global-position order with prefix-stable visibility.
+     * A zero limit returns an empty iterable under the same polling requirements.
      *
      * For a Doctrine DBAL store, poll in auto-commit mode outside a transaction
      * at an isolation level that prevents dirty reads. Manage transactions
@@ -66,6 +68,8 @@ interface EventStore
      * changes transaction state or overrides isolation for the next transaction.
      *
      * @return iterable<StoredEvent>
+     *
+     * @throws InvalidArgumentException If the limit is negative, before any event rows are read or yielded.
      */
     public function readAllAfter(int $globalPosition, int $limit): iterable;
 }

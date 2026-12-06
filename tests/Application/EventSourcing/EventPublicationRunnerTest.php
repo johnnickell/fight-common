@@ -14,6 +14,7 @@ use Fight\Common\Application\EventSourcing\EventPublicationFailure;
 use Fight\Common\Application\EventSourcing\EventPublicationRunner;
 use Fight\Common\Application\EventSourcing\PublicationCursorStore;
 use Fight\Common\Application\EventSourcing\PublicationFailureRecorder;
+use Fight\Common\Application\Messaging\Event\SynchronousEventDispatcher;
 use Fight\Common\Domain\EventSourcing\EventMapper;
 use Fight\Common\Domain\EventSourcing\EventMapping;
 use Fight\Common\Domain\EventSourcing\EventMappingProvider;
@@ -23,6 +24,7 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Utility\ClassName;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use RuntimeException;
@@ -83,6 +85,32 @@ final class EventPublicationRunnerTest extends UnitTestCase
         );
         self::assertSame([1, 2], $observedCursors);
         self::assertSame(3, $publicationCursorStore->load('orders.subscribers'));
+    }
+
+    public function test_that_a_negative_publication_poll_dispatches_nothing_and_saves_no_cursor(): void
+    {
+        $eventStore = new InMemoryEventStore(
+            new EventMapper([new PublicationEventMappingProvider()]),
+            [$this->eventRecord(2, 'order-2', '6ba7b842-9dad-11d1-80b4-00c04fd430c8')],
+        );
+        $eventDispatcher = $this->mock(SynchronousEventDispatcher::class);
+        $eventDispatcher->shouldNotReceive('dispatch');
+        $publicationCursorStore = $this->mock(PublicationCursorStore::class);
+        $publicationCursorStore->shouldReceive('load')->with('orders.subscribers')->andReturn(1);
+        $publicationCursorStore->shouldNotReceive('save');
+        $publicationCursorStore->shouldNotReceive('reset');
+        $publicationFailureRecorder = $this->mock(PublicationFailureRecorder::class);
+        $publicationFailureRecorder->shouldNotReceive('record');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        (new EventPublicationRunner(
+            'orders.subscribers',
+            $eventStore,
+            $eventDispatcher,
+            $publicationCursorStore,
+            $publicationFailureRecorder,
+        ))->run(-1);
     }
 
     public function test_that_completed_fanout_failures_are_recorded_once_before_cursor_advancement(): void

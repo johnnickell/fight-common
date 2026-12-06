@@ -212,10 +212,15 @@ final readonly class DbalEventStore implements EventStore
     /**
      * Reads committed events strictly after one global position
      *
+     * @throws InvalidArgumentException If the limit is negative.
      * @throws LogicException If DBAL state or checked session settings fail the feed's polling requirements.
      */
     public function readAllAfter(int $globalPosition, int $limit): iterable
     {
+        if ($limit < 0) {
+            throw new InvalidArgumentException('The global event feed limit must be non-negative.');
+        }
+
         if ($this->connection->isTransactionActive() || !$this->connection->isAutoCommit()) {
             throw new LogicException('The global event feed requires auto-commit and no active transaction.');
         }
