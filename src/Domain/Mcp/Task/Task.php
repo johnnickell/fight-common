@@ -476,7 +476,13 @@ final readonly class Task
      */
     private static function digest(array $data): string
     {
-        return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '-1');
+        try {
+            return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
     }
 
     /**

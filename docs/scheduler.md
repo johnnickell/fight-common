@@ -132,10 +132,9 @@ with names derived from the job name (lowercased, special characters stripped):
 
 - `My Nightly Job!` → `my_nightly_job.lock`
 
-If a lock cannot be acquired (another process holds it), the job is silently skipped and
-a `DEBUG` entry is written to the logger. If the scheduler itself holds the lock (e.g.,
-via a recursive call), a `RuntimeException` is caught, logged as an error, and the job
-is skipped.
+If another process holds the lock, the scheduler skips the job and normally logs at `DEBUG`.
+A held lock can instead trigger the [runtime guard](#max-runtime-guard). If the scheduler itself holds
+the lock (e.g., via a recursive call), it skips the job and logs a `RuntimeException` as an error.
 
 ---
 
@@ -180,11 +179,15 @@ so the scheduler entry point should still have a top-level failure policy.
 
 ## Max Runtime Guard
 
-The `$maxRuntime` parameter (in seconds) is checked at the start of each run. This optional guard
-requires `ext-posix` because it probes the lock-owning PID with `posix_kill()`. If the job's lock
-file exists and the owning PID has been alive for longer than `$maxRuntime`, a `SchedulerException`
-is thrown, logged, and (if configured) emailed. Leave `maxRuntime` unset on hosts without
-`ext-posix`.
+The scheduler tries to acquire the lock before checking `$maxRuntime` (in seconds). If it can
+acquire the lock, the due job runs even if the file is old and contains a live process ID (PID).
+The file and the saved PID do not prove that a lock is held.
+
+If another process still holds the lock after retries, the scheduler skips the job. With
+`$maxRuntime` set, it uses `posix_kill()` to check whether the saved PID is active and uses the
+file's modification time to estimate the lock's age. If the PID is active and the age exceeds
+`$maxRuntime`, the scheduler logs a `SchedulerException` and emails it when configured. Leave
+`$maxRuntime` unset on hosts without `ext-posix`.
 
 ```php
 $scheduler->addJob('long-import', '0 1 * * *', $callable, maxRuntime: 3600);

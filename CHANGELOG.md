@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `queue_jobs_failed.payload` to at least `MEDIUMTEXT` before enabling upgraded writes. Keep existing
   `LONGTEXT` columns. See the [queue upgrade steps](docs/messaging.md#codeigniter-queue-capability-delegation).
 
+- **Breaking in v2.0:** Durable Task storage preserves numeric values and types on new writes, and new
+  creation and transition digests match exact retries regardless of the worker's PHP precision setting.
+  Older snapshots remain readable without migration, but previously rounded digits cannot be recovered.
+  Against an older digest, an identical retry can conflict if the number is encoded differently, even
+  when the stored value is exact. A changed retry can be accepted as a no-op if it matches the old rounded
+  value. See the [Durable Task retry rules](docs/durable-tasks.md#state-concurrency-and-retries).
+
 ## [1.5.3] - 2026-12-03
 
 ### Fixed

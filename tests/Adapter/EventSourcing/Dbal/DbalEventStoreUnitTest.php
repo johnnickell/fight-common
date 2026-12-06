@@ -25,6 +25,7 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -246,6 +247,18 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         self::assertSame(4, $events[0]->globalPosition());
         self::assertSame(['order_id' => 'order-42'], $events[0]->message()->payload()->toArray());
         self::assertSame(4, [...$eventStore->readAllAfter(0, 10)][0]->globalPosition());
+    }
+
+    public function test_that_the_global_feed_rejects_negative_limits_before_querying(): void
+    {
+        $connection = $this->sqliteConnection();
+        $connection->shouldNotReceive('fetchOne');
+        $connection->shouldNotReceive('fetchAllAssociative');
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        $this->expectException(InvalidArgumentException::class);
+
+        [...$eventStore->readAllAfter(0, -1)];
     }
 
     #[TestWith([true, true], 'active transaction')]

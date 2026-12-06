@@ -40,8 +40,9 @@ serializer: definitions and batches contain protected context. Definition/state/
 round-trip float precision regardless of ambient `serialize_precision`, restoring that setting before returning.
 The same lossless encoding governs construction/reconstruction byte checks: operation 8,192 bytes, state 32,768
 bytes and batch 24,576 bytes. Ambient rounding cannot admit an oversized stable value, and expanded float spelling
-cannot reject an in-bound one. This stabilizes equality, hashes and reconstruction without changing explicit
-wire/storage/retry encoders or outer `json_encode()` options/precision. Shared low-level StrictJson remains unchanged.
+cannot reject an in-bound one. Protected DBAL snapshots and retry digests also use shortest round-trip float
+precision, preserve whole-valued floats as floats, and restore the caller's setting even if encoding fails.
+Public JSON output, shared low-level StrictJson and the caller's own `json_encode()` behavior are unchanged.
 
 ## Explicit composition
 
@@ -229,7 +230,8 @@ one producer and original operation context. Use `TaskId::generate()` (128 rando
 Creation retains a SHA-256 digest of its original encoded definition/state/TTL/polling tuple. Same-content creation
 retries are admitted no-ops even after progress, while conflicting retained creation reuse raises `TaskConflict`.
 Encoding is deterministic for the submitted ordered JSON representation: reordered object properties are different
-content for this contract. Do not serialize/hydrate a retry through a lossy codec.
+content for this contract. Numeric values and types must also match, regardless of the current worker's precision setting.
+Do not serialize or reconstruct a retry through a lossy codec.
 
 Producer updates specify the observed positive expected version. Exactly matching **immediately previous** updates
 are no-ops using one retained SHA-256 digest of producer/expected-version/state/polling. The same expected version with
@@ -238,6 +240,15 @@ conflicts. Recheck permission and original contract even on matching retries. Re
 digests, no hidden historical payload copies or update-ID ledger. These are state-store deduplication rules, not
 business idempotency or exactly-once consumer effects. Version exhaustion rejects new transitions but not a provable
 matching retry. Digests are protected comparison material and never projected publicly.
+
+**Upgrading to v2.0.** The exact matching rules above apply to creation and latest-transition digests
+written by the new encoder. Version-one storage remains readable without migration, but digits rounded away
+by an older writer cannot be recovered. Rows and digests written with PHP's default `serialize_precision=-1`
+keep the same representation. With other settings, a retry against an older digest can conflict even when
+its content is identical and the stored value is exact. For example, an older writer might encode `0.1` as
+`0.10000000000000001`. A rounded older digest can also make changed content look like a match: if the
+original `1.2341` was stored as `1.23`, a retry containing `1.23` can be accepted as a no-op. These limits
+apply to both creation and latest-transition retries.
 
 Creation, latest-update comparison and payload live in the same retained row. Physical removal ends those guarantees;
 no hidden tombstone or historical comparison archive remains. A producer update to an absent tuple always rejects;

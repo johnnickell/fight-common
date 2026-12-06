@@ -51,7 +51,14 @@ final readonly class DbalTaskRepository implements TaskRepository, CommittedTask
     public function save(Task $task): void
     {
         $this->transactionalUnitOfWork->requireOwnedTransaction();
-        $payload = json_encode($task->toArray(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '-1');
+        try {
+            $payload = json_encode($task->toArray(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+
         if (strlen($payload) > Task::MAX_STORED_BYTES) {
             throw new RuntimeException('Task exceeds the stored representation bound.');
         }

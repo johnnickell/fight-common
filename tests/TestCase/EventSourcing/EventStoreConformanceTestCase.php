@@ -18,6 +18,7 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use InvalidArgumentException;
 
 abstract class EventStoreConformanceTestCase extends UnitTestCase
 {
@@ -181,6 +182,24 @@ abstract class EventStoreConformanceTestCase extends UnitTestCase
             static fn ($event): int => $event->globalPosition(),
             [...$eventStore->readAllAfter(0, 2)],
         ));
+        self::assertSame([], [...$eventStore->readAllAfter(0, 0)]);
+    }
+
+    public function test_that_global_polling_rejects_a_negative_limit(): void
+    {
+        $eventStore = $this->createEventStore(new EventMapper([new ConformanceEventMappingProvider()]));
+        $eventStore->append(new StreamId('order', 'order-42'), 0, [new EventMessage(
+            MessageId::generate(),
+            new DateTimeImmutable(),
+            new ConformanceOrderPlaced('order-42'),
+            Meta::create(),
+        )]);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        foreach ($eventStore->readAllAfter(0, -1) as $event) {
+            self::fail(sprintf('A negative limit yielded event at position %d.', $event->globalPosition()));
+        }
     }
 
     public function test_that_historical_reads_fail_closed_for_unknown_aliases_and_future_schemas(): void
