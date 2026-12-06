@@ -197,7 +197,7 @@ final class Scheduler
         $now = new DateTimeImmutable('now', $nativeTimezone);
 
         $scheduledAt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $schedule, $nativeTimezone);
-        if ($scheduledAt !== false) {
+        if ($scheduledAt !== false && $scheduledAt->format('Y-m-d H:i:s') === $schedule) {
             return $scheduledAt->format('Y-m-d H:i') === $now->format('Y-m-d H:i');
         }
 
