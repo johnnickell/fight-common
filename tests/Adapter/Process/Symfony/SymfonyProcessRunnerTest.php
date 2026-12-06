@@ -235,7 +235,63 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $runner->run(ProcessErrorBehavior::EXCEPTION);
     }
 
-    public function test_that_destructor_stops_an_attached_running_process_after_startup_failure(): void
+    public function test_that_run_stops_active_children_and_discards_queued_commands_on_failure(): void
+    {
+        $timeout = new RuntimeException('timed out');
+        $timedProcess = $this->mock(SymfonyProcess::class);
+        $timedProcess->shouldReceive('start')->once();
+        $timedProcess->shouldReceive('getPid')->andReturn(101);
+        $timedProcess->shouldReceive('checkTimeout')->once();
+        $timedProcess->shouldReceive('isRunning')->once()->andReturn(true);
+        $timedProcess->shouldReceive('checkTimeout')->once()->andThrow($timeout);
+        $timedProcess->shouldReceive('stop')->once()->with(0)->andReturn(null);
+
+        $outputCallback = null;
+        $otherProcess = $this->mock(SymfonyProcess::class);
+        $otherProcess->shouldReceive('start')->once()->andReturnUsing(
+            static function (callable $callback) use (&$outputCallback): void {
+                $outputCallback = $callback;
+            }
+        );
+        $otherProcess->shouldReceive('getPid')->andReturn(102);
+        $otherProcess->shouldReceive('stop')->once()->with(0)->andReturnUsing(
+            static function () use (&$outputCallback): ?int {
+                $outputCallback(SymfonyProcess::OUT, 'buffered output during cleanup');
+
+                return null;
+            }
+        );
+
+        $nextProcess = $this->makeSuccessfulProcessMock();
+        $runner = new SymfonyProcessRunner(
+            maxConcurrent: 2,
+            delay: 1,
+            processFactory: static fn(Process $process): SymfonyProcess => match ($process->command()) {
+                'times-out' => $timedProcess,
+                'running'   => $otherProcess,
+                'next'      => $nextProcess,
+                default     => self::fail('A discarded command reached the process factory')
+            }
+        );
+        $runner->attach(new Process('times-out'));
+        $runner->attach(new Process('running', stdout: static function (): never {
+            throw new RuntimeException('output callback failed');
+        }));
+        $runner->attach(new Process('queued'));
+
+        try {
+            $runner->run();
+            self::fail('Expected ProcessException');
+        } catch (ProcessException $exception) {
+            self::assertSame($timeout, $exception->getPrevious());
+        }
+
+        $otherProcess->shouldHaveReceived('stop')->once()->with(0);
+        $runner->attach(new Process('next'));
+        $runner->run();
+    }
+
+    public function test_that_run_stops_an_active_process_before_propagating_a_logging_failure(): void
     {
         $logger = new class extends \Psr\Log\AbstractLogger {
             public function log(
@@ -267,9 +323,6 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         } catch (ProcessException $exception) {
             self::assertSame('logging failed', $exception->getMessage());
         }
-
-        unset($exception);
-        unset($runner);
 
         $process->shouldHaveReceived('stop')->once()->with(0);
     }

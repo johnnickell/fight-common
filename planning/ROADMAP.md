@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00267](tasks/00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | ready-for-agent | — |
+| Active Work | [TASK-00269](tasks/00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority

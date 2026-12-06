@@ -151,9 +151,7 @@ interface ProcessRunner
 ```
 
 Processes are queued via `attach()`, then started when `run()` is called. `run()` blocks until
-the queue and active set are empty, then clears the runner. A fail-fast exception can interrupt
-that normal completion path; discard the runner after an exception rather than treating its queued
-state as reusable.
+the queue and active set are empty on success. Failure cleanup depends on the adapter.
 Pass a `ProcessErrorBehavior` to control how failures are handled (defaults to
 `EXCEPTION`).
 
@@ -180,6 +178,9 @@ enum ProcessErrorBehavior: int
 
 A queue-based, concurrent process runner built on `symfony/process`. Processes are
 started up to the concurrency limit; as they finish, the next queued process is launched.
+If a run fails with an exception, the adapter stops its active processes and discards the remaining
+queue before propagating the failure. Attach new processes for the next run; commands left over
+from the failed run will not start later.
 
 ```php
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;

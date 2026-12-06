@@ -31,6 +31,7 @@ final class SymfonyProcessRunner implements ProcessRunner
      * @var array<int, array{iteration: int, original: Process, process: SymfonyProcess}>
      */
     private array $processes = [];
+    private bool $stopping = false;
     private readonly int $delay;
 
     /**
@@ -80,13 +81,19 @@ final class SymfonyProcessRunner implements ProcessRunner
     {
         $errorBehavior ??= ProcessErrorBehavior::EXCEPTION;
 
-        while (!$this->queue->isEmpty()) {
-            $this->init($errorBehavior);
-            $this->tick($errorBehavior);
-        }
+        try {
+            while (!$this->queue->isEmpty()) {
+                $this->init($errorBehavior);
+                $this->tick($errorBehavior);
+            }
 
-        while ($this->processes !== []) {
-            $this->tick($errorBehavior);
+            while ($this->processes !== []) {
+                $this->tick($errorBehavior);
+            }
+        } catch (Throwable $throwable) {
+            $this->stop();
+
+            throw $throwable;
         }
 
         $this->clear();
@@ -228,6 +235,10 @@ final class SymfonyProcessRunner implements ProcessRunner
         $stdoutType = SymfonyProcess::OUT;
 
         $process->start(function ($outputType, $outputChunk) use ($stdout, $stderr, $stdoutType): void {
+            if ($this->stopping) {
+                return;
+            }
+
             if ($outputType === $stdoutType) {
                 if ($stdout !== null) {
                     call_user_func($stdout, $outputChunk);
@@ -282,15 +293,17 @@ final class SymfonyProcessRunner implements ProcessRunner
      */
     private function stop(): void
     {
-        foreach ($this->processes as $processData) {
-            /**
-             * @var SymfonyProcess $process
-             */
-            $process = $processData['process'];
-            $process->stop(0);
-        }
+        // Symfony drains output while stopping; user callbacks must not interrupt cleanup.
+        $this->stopping = true;
 
-        $this->clear();
+        try {
+            foreach ($this->processes as $processData) {
+                $processData['process']->stop(0);
+            }
+        } finally {
+            $this->clear();
+            $this->stopping = false;
+        }
     }
 
     /**
