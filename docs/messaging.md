@@ -1149,6 +1149,16 @@ resolved by queued jobs. Handler failures escape the job so CodeIgniter Queue's 
 remain authoritative. Delivery is therefore at least once: handlers must be idempotent and repeated delivery keeps
 the same complete Fight message envelope.
 
+New producers send the envelope as a JSON string inside the queue payload. This keeps a float such as `1.0`
+from becoming the integer `1` when CodeIgniter Queue saves or retries the job. Updated workers also read jobs
+written in the old array format, using the stored values as-is. They cannot recover numeric types already lost.
+
+Deploy and restart all workers that can consume these command and event queues before updating any producers.
+Older workers cannot read the new format. If producers and workers must be deployed together, pause queue
+submission, replace all workers, then resume submission on the updated producers. Keep compatible workers in
+place while jobs in the new format remain queued or may be retried from the failed-job list. No queued data
+needs to be rewritten.
+
 Queue submission has no portable post-commit guarantee and is not an atomic outbox. Submit only after the selected
 transaction succeeds; applications requiring atomic persistence and publication need an outbox or event-store
 delivery design configured by the application.

@@ -36,8 +36,8 @@ final class QueueEventDispatcherTest extends UnitTestCase
         );
         $queue = $this->mock(QueueInterface::class);
         $queue->shouldReceive('push')->once()->with('events', 'fight-event', [
-            'kind'    => 'event',
-            'message' => $message->arraySerialize()
+            'kind'         => 'event',
+            'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
         ])->andReturn(QueuePushResult::success(73));
         $eventDispatcher = new QueueEventDispatcher($queue, 'events', 'fight-event');
         $eventDispatcher->dispatch($message);

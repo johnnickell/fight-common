@@ -35,8 +35,8 @@ final class QueueCommandBusTest extends UnitTestCase
         );
         $queue = $this->mock(QueueInterface::class);
         $queue->shouldReceive('push')->once()->with('commands', 'fight-command', [
-            'kind'    => 'command',
-            'message' => $message->arraySerialize()
+            'kind'         => 'command',
+            'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
         ])->andReturn(QueuePushResult::success(73));
 
         (new QueueCommandBus($queue, 'commands', 'fight-command'))->dispatch($message);

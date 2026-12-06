@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00268](tasks/00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | ready-for-agent | — |
+| Active Work | [TASK-00271](tasks/00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority

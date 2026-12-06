@@ -89,8 +89,8 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
             $message = new CommandMessage(
                 MessageId::fromString('018c0f69-c5a4-7a7d-9bc7-6abddda6cb2e'),
                 new DateTimeImmutable('2026-08-29 12:34:56.123456+00:00'),
-                new QueueCommandBusIntegrationCommand('command-73', 3),
-                Meta::create(['trace_id' => 'trace-73', 'attempt' => 1]),
+                new QueueCommandBusIntegrationCommand('command-73', 1.0),
+                Meta::create(['trace_id' => 'trace-73', 'numbers' => [1.0, 1, -0.0, PHP_INT_MAX]]),
             );
             $commandBus = new QueueCommandBus($fixture->queue, 'commands', 'fight-command');
 
@@ -100,7 +100,6 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
             self::assertNotNull($first);
             self::assertSame('fight-command', $first->payload['job']);
             self::assertSame('command', $first->payload['data']['kind']);
-            self::assertSame($message->arraySerialize(), $first->payload['data']['message']);
             (new CommandMessageJob($first->payload['data']))->process();
             self::assertTrue($fixture->queue->done($first));
             self::assertSame([$message->arraySerialize()], array_map(
@@ -128,7 +127,7 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
             $failedJobs = $fixture->queue->listFailed('commands');
             self::assertCount(1, $failedJobs);
             self::assertSame('fight-command', $failedJobs[0]->payload['job']);
-            self::assertSame($message->arraySerialize(), $failedJobs[0]->payload['data']['message']);
+            self::assertSame($first->payload['data'], $failedJobs[0]->payload['data']);
             self::assertSame(1, $fixture->queue->retry(null, 'commands'));
 
             Services::override(
@@ -139,7 +138,6 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
 
             self::assertNotNull($retry);
             self::assertSame('fight-command', $retry->payload['job']);
-            self::assertSame($message->arraySerialize(), $retry->payload['data']['message']);
             (new CommandMessageJob($retry->payload['data']))->process();
             self::assertTrue($fixture->queue->done($retry));
             self::assertSame([], $fixture->queue->listFailed('commands'));
@@ -150,6 +148,17 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
                 static fn (CommandMessage $handled): array => $handled->arraySerialize(),
                 $recordingBus->messages,
             ));
+
+            $legacyMessage = CommandMessage::create(new QueueCommandBusIntegrationCommand('legacy-command', 1));
+            self::assertTrue($fixture->queue->push('commands', 'fight-command', [
+                'kind'    => 'command',
+                'message' => $legacyMessage->arraySerialize(),
+            ])->getStatus());
+            $legacy = $fixture->queue->pop('commands', ['default']);
+            self::assertNotNull($legacy);
+            (new CommandMessageJob($legacy->payload['data']))->process();
+            self::assertTrue($fixture->queue->done($legacy));
+            self::assertSame($legacyMessage->arraySerialize(), $recordingBus->messages[2]->arraySerialize());
 
             try {
                 (new CommandMessageJob([
@@ -169,7 +178,7 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
 
 final readonly class QueueCommandBusIntegrationCommand implements Command
 {
-    public function __construct(private string $reference, private int $quantity)
+    public function __construct(private string $reference, private int|float $quantity)
     {
     }
 

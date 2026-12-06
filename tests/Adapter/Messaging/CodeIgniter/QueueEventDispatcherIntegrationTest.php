@@ -128,8 +128,8 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
             $message = new EventMessage(
                 MessageId::fromString('018c0f69-c5a4-7a7d-9bc7-6abddda6cb2e'),
                 new DateTimeImmutable('2026-08-29 12:34:56.123456+00:00'),
-                new QueueEventDispatcherIntegrationEvent('event-73', 3),
-                Meta::create(['trace_id' => 'trace-73', 'attempt' => 1]),
+                new QueueEventDispatcherIntegrationEvent('event-73', 1.0),
+                Meta::create(['trace_id' => 'trace-73', 'numbers' => [1.0, 1, -0.0, PHP_INT_MAX]]),
             );
 
             (new QueueEventDispatcher($fixture->queue, 'events', 'fight-event'))->dispatch($message);
@@ -137,7 +137,6 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
             self::assertNotNull($first);
             self::assertSame('fight-event', $first->payload['job']);
             self::assertSame('event', $first->payload['data']['kind']);
-            self::assertSame($message->arraySerialize(), $first->payload['data']['message']);
 
             try {
                 (new EventMessageJob($first->payload['data']))->process();
@@ -150,13 +149,12 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
             $failedJobs = $fixture->queue->listFailed('events');
             self::assertCount(1, $failedJobs);
             self::assertSame('fight-event', $failedJobs[0]->payload['job']);
-            self::assertSame($message->arraySerialize(), $failedJobs[0]->payload['data']['message']);
+            self::assertSame($first->payload['data'], $failedJobs[0]->payload['data']);
             self::assertSame(1, $fixture->queue->retry(null, 'events'));
 
             $retry = $fixture->queue->pop('events', ['default']);
             self::assertNotNull($retry);
             self::assertSame('fight-event', $retry->payload['job']);
-            self::assertSame($message->arraySerialize(), $retry->payload['data']['message']);
             (new EventMessageJob($retry->payload['data']))->process();
             self::assertTrue($fixture->queue->done($retry));
 
@@ -165,6 +163,21 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
                 ['high', $message->arraySerialize()], ['low', $message->arraySerialize()], ['all', $message->arraySerialize()],
                 ['high', $message->arraySerialize()], ['low', $message->arraySerialize()], ['all', $message->arraySerialize()],
             ], $calls);
+
+            $legacyMessage = EventMessage::create(new QueueEventDispatcherIntegrationEvent('legacy-event', 1));
+            self::assertTrue($fixture->queue->push('events', 'fight-event', [
+                'kind'    => 'event',
+                'message' => $legacyMessage->arraySerialize(),
+            ])->getStatus());
+            $legacy = $fixture->queue->pop('events', ['default']);
+            self::assertNotNull($legacy);
+            (new EventMessageJob($legacy->payload['data']))->process();
+            self::assertTrue($fixture->queue->done($legacy));
+            self::assertSame([
+                ['high', $legacyMessage->arraySerialize()],
+                ['low', $legacyMessage->arraySerialize()],
+                ['all', $legacyMessage->arraySerialize()],
+            ], array_slice($calls, 6));
         } finally {
             Services::reset(false);
             $fixture->close();
@@ -174,7 +187,7 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
 
 final readonly class QueueEventDispatcherIntegrationEvent implements Event
 {
-    public function __construct(private string $reference, private int $quantity)
+    public function __construct(private string $reference, private int|float $quantity)
     {
     }
 
