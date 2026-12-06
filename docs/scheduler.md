@@ -137,9 +137,10 @@ a `DEBUG` entry is written to the logger. If the scheduler itself holds the lock
 via a recursive call), a `RuntimeException` is caught, logged as an error, and the job
 is skipped.
 
-On timeout, `SymfonyProcessRunner` stops the job's shell and foreground workers and discards queued
-commands before the scheduler reports the timeout and releases the job's lock. Later due jobs start
-under their own locks. Deliberately detached workers are not covered.
+On timeout, `SymfonyProcessRunner` stops the job's shell and foreground workers in the job's Linux
+session, including workers in different process groups. It discards queued commands before the scheduler
+reports the timeout and releases the job's lock. Later due jobs start under their own locks. Deliberately
+detached workers are not covered.
 
 With `SymfonyProcessRunner`, timed shell jobs use the built-in [Linux launcher](../process/index.md#symfonyprocessrunner). Linux containers
 and VMs are the supported baseline; WSL is secondary and unverified, and native macOS is deferred.

@@ -13,6 +13,7 @@ use Fight\Common\Application\Scheduler\Scheduler;
 use Fight\Common\Domain\Value\DateTime\Timezone;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process as SymfonyProcess;
@@ -20,12 +21,15 @@ use Symfony\Component\Process\Process as SymfonyProcess;
 #[CoversNothing]
 final class SchedulerTimeoutIntegrationTest extends UnitTestCase
 {
-    public function test_that_later_commands_start_once_under_their_own_locks_after_a_timeout(): void
-    {
+    #[DataProvider('foregroundCommands')]
+    public function test_that_later_commands_start_once_under_their_own_locks_after_a_timeout(
+        string $foregroundPrefix,
+        bool $separateGroup
+    ): void {
         $directory = sys_get_temp_dir().'/scheduler-'.bin2hex(random_bytes(8));
         mkdir($directory);
 
-        $first = 'echo $$ > '.escapeshellarg($directory.'/shell-pid').'; '.self::lockProbeCommand($directory, 'first', 3);
+        $first = 'echo $$ > '.escapeshellarg($directory.'/shell-pid').'; '.$foregroundPrefix.self::lockProbeCommand($directory, 'first', 3);
         $runner = new readonly class ($first, new SymfonyProcessRunner()) implements ProcessRunner {
             public function __construct(private string $first, private ProcessRunner $runner)
             {
@@ -98,6 +102,10 @@ final class SchedulerTimeoutIntegrationTest extends UnitTestCase
                 // Let the harmless foreground probe finish before removing its files on a regression.
                 sleep(3);
             }
+            $shellPid = (int) file_get_contents($directory.'/shell-pid');
+            [$workerGroup, $workerSession] = explode(':', file_get_contents($directory.'/worker-group-and-session'));
+            self::assertSame($shellPid, (int) $workerSession);
+            self::assertSame($separateGroup, (int) $workerGroup !== $shellPid);
             self::assertFileDoesNotExist($directory.'/first-finished');
             self::assertSame([[ProcessTimedOutException::class, true, false, false, true]], $errors);
         } finally {
@@ -107,6 +115,15 @@ final class SchedulerTimeoutIntegrationTest extends UnitTestCase
             }
             rmdir($directory);
         }
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function foregroundCommands(): array
+    {
+        return [
+            'same group'     => ['', false],
+            'different group' => ['/usr/bin/timeout 5 ', true]
+        ];
     }
 
     private static function isLive(int $pid): bool
@@ -131,6 +148,7 @@ foreach (glob($directory.'/*.lock') as $path) {
 }
 file_put_contents($directory.'/starts', $job.':'.implode(',', $heldLocks)."\n", FILE_APPEND | LOCK_EX);
 if ((int) $seconds > 0) {
+    file_put_contents($directory.'/worker-group-and-session', posix_getpgid(getmypid()).':'.posix_getsid(getmypid()));
     file_put_contents($directory.'/worker-pid', (string) getmypid());
     sleep((int) $seconds);
     file_put_contents($directory.'/first-finished', 'worker survived its timeout');

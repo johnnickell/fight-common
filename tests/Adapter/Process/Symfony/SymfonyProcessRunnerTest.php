@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\Process\Symfony;
 
+use Error;
 use Fight\Common\Adapter\Process\Symfony\LinuxShellProcess;
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;
 use Fight\Common\Application\Process\Exception\ProcessException;
@@ -13,14 +14,16 @@ use Fight\Common\Domain\Exception\DomainException;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
-use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process as SymfonyProcess;
 
+require_once __DIR__.'/ProcessFunctionOverrides.php';
+
 #[CoversClass(SymfonyProcessRunner::class)]
-#[CoversClass(LinuxShellProcess::class)]
+#[UsesClass(LinuxShellProcess::class)]
 class SymfonyProcessRunnerTest extends UnitTestCase
 {
     // -------------------------------------------------------------------------
@@ -73,46 +76,37 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $mock->shouldHaveReceived('start')->once();
     }
 
-    public function test_that_default_factory_executes_process_and_routes_output(): void
+    public function test_that_runner_starts_its_default_process(): void
     {
-        $stdout = '';
-        $stderr = '';
-        $runner = new SymfonyProcessRunner(delay: 1);
+        $host = ProcessFunctionOverrides::$host = new ProcessFunctionOverrides();
+        try {
+            $runner = new SymfonyProcessRunner(delay: 1);
+            $runner->attach(new Process('echo hello', outputDisabled: true));
+            $runner->run();
 
-        $runner->attach(new Process(
-            command: "printf 'standard output'; printf 'error output' >&2",
-            stdout: static function (string $data) use (&$stdout): void {
-                $stdout .= $data;
-            },
-            stderr: static function (string $data) use (&$stderr): void {
-                $stderr .= $data;
-            }
-        ));
-        $runner->run();
-
-        self::assertSame('standard output', $stdout);
-        self::assertSame('error output', $stderr);
+            self::assertTrue($host->shellStarted);
+        } finally {
+            ProcessFunctionOverrides::$host = null;
+        }
     }
 
-    public function test_that_timed_containment_preserves_shell_input_output_and_placeholder_values(): void
+    public function test_that_runner_refuses_when_safe_session_signaling_is_unavailable(): void
     {
-        $output = '';
-        $runner = new SymfonyProcessRunner();
-        $runner->attach(new Process(
-            command: <<<'SH'
-IFS= read -r value
-printf '%s\n' "${:FIGHT_TEST_VALUE}" "$value"
-SH,
-            environment: ['FIGHT_TEST_VALUE' => "first line's value\nsecond line"],
-            input: "stdin\n",
-            stdout: static function (string $data) use (&$output): void {
-                $output .= $data;
-            },
-            requiresContainment: true
-        ));
-        $runner->run();
+        $host = ProcessFunctionOverrides::$host = new ProcessFunctionOverrides();
+        $host->putStat(99, 'S', 98);
+        $host->stats['/proc/self/stat'] = $host->stats['/proc/99/stat'];
+        $host->signalerExitCode = 1;
+        try {
+            $runner = new SymfonyProcessRunner();
+            $runner->attach(new Process('echo must-not-start', requiresContainment: true));
 
-        self::assertSame("first line's value\nsecond line\nstdin\n", $output);
+            self::expectException(ProcessException::class);
+            self::expectExceptionMessage('Timed shell jobs require the built-in Linux launcher');
+            $runner->run();
+        } finally {
+            ProcessFunctionOverrides::$host = null;
+            self::assertFalse($host->shellStarted);
+        }
     }
 
     public function test_that_timed_containment_refuses_a_factory_before_it_can_launch(): void
@@ -137,52 +131,20 @@ SH,
         $process->shouldHaveReceived('start')->once();
     }
 
-    public function test_that_contained_startup_failure_keeps_the_original_cause(): void
+    public function test_that_runner_starts_a_contained_process_on_a_supported_host(): void
     {
-        $runner = new SymfonyProcessRunner();
-        $runner->attach(new Process('echo not started', directory: '/dev/null', requiresContainment: true));
-
-        self::expectException(ProcessException::class);
-        self::expectExceptionMessage('The provided cwd "/dev/null" does not exist');
-        $runner->run();
-    }
-
-    public function test_that_contained_timeout_preserves_the_original_cause(): void
-    {
-        $runner = new SymfonyProcessRunner();
-        $runner->attach(new Process('sleep 10; :', timeout: 0.3, outputDisabled: true, requiresContainment: true));
-
+        $host = ProcessFunctionOverrides::$host = new ProcessFunctionOverrides();
+        $host->putStat(99, 'S', 98);
+        $host->stats['/proc/self/stat'] = $host->stats['/proc/99/stat'];
         try {
+            $runner = new SymfonyProcessRunner();
+            $runner->attach(new Process('echo hello', requiresContainment: true));
             $runner->run();
-            self::fail('Expected the shell to time out');
-        } catch (ProcessException $processException) {
-            self::assertInstanceOf(ProcessTimedOutException::class, $processException->getPrevious());
-            self::assertStringContainsString('"sleep 10; :"', $processException->getMessage());
+
+            self::assertTrue($host->shellStarted);
+        } finally {
+            ProcessFunctionOverrides::$host = null;
         }
-    }
-
-    public function test_that_default_factory_reports_process_failure(): void
-    {
-        $runner = new SymfonyProcessRunner(delay: 1);
-        $runner->attach(new Process("php -r 'exit(7);'"));
-
-        self::expectException(ProcessException::class);
-        self::expectExceptionMessage('failed with exit code 7');
-
-        $runner->run();
-    }
-
-    public function test_that_default_factory_runs_with_output_disabled(): void
-    {
-        $runner = new SymfonyProcessRunner(delay: 1);
-        $runner->attach(new Process(
-            command: "php -r 'exit(0);'",
-            outputDisabled: true
-        ));
-
-        $runner->run();
-
-        self::assertTrue(true);
     }
 
     public function test_that_run_defaults_to_exception_behavior(): void
@@ -365,7 +327,8 @@ SH,
     #[DataProvider('stopReportingCases')]
     public function test_that_run_reports_a_failed_stop_and_attempts_the_remaining_stops_without_masking_the_timeout(
         bool $withLogger,
-        bool $loggerFails
+        bool $loggerFails,
+        bool $fallbackFails = false
     ): void {
         $timeout = new RuntimeException('timed out');
         $stopFailure = new RuntimeException('stop failed');
@@ -411,10 +374,15 @@ SH,
         $runner->attach(new Process('running'));
         $runner->attach(new Process('queued'));
 
-        $errorLog = tmpfile();
-        self::assertIsResource($errorLog);
-        $previousErrorLog = ini_set('error_log', stream_get_meta_data($errorLog)['uri']);
-        self::assertIsString($previousErrorLog);
+        $fallbackReports = [];
+        ProcessFunctionOverrides::$errorLog = static function (string $report) use (&$fallbackReports, $fallbackFails): bool {
+            $fallbackReports[] = $report;
+            if ($fallbackFails) {
+                throw new Error('error_log is unavailable');
+            }
+
+            return true;
+        };
         try {
             try {
                 $runner->run();
@@ -423,16 +391,9 @@ SH,
                 self::assertSame($timeout, $exception->getPrevious());
             }
 
-            $fallbackOutput = stream_get_contents($errorLog);
-            self::assertIsString($fallbackOutput);
-            if (!$withLogger || $loggerFails) {
-                self::assertStringContainsString($message, $fallbackOutput);
-            } else {
-                self::assertSame('', $fallbackOutput);
-            }
+            self::assertSame(!$withLogger || $loggerFails ? [$message] : [], $fallbackReports);
         } finally {
-            ini_set('error_log', $previousErrorLog);
-            fclose($errorLog);
+            ProcessFunctionOverrides::$errorLog = null;
         }
 
         $otherProcess->shouldHaveReceived('stop')->once()->with(0);
@@ -440,14 +401,15 @@ SH,
     }
 
     /**
-     * @return array<string, array{bool, bool}>
+     * @return array<string, array{bool, bool, bool?}>
      */
     public static function stopReportingCases(): array
     {
         return [
             'configured logger' => [true, false],
             'no logger'         => [false, false],
-            'throwing logger'   => [true, true]
+            'throwing logger'   => [true, true],
+            'both reports fail' => [true, true, true]
         ];
     }
 

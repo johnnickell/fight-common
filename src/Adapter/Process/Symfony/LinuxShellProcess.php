@@ -16,7 +16,15 @@ use Throwable;
 final class LinuxShellProcess extends SymfonyProcess
 {
     private const string SETSID = '/usr/bin/setsid';
+    private const string PERL = '/usr/bin/perl';
     private const int KILL = 9;
+    private const string PIDFD_SIGNAL = <<<'PERL'
+require 'syscall.ph';
+my ($pid, $session, $signal) = map { /\A([0-9]+)\z/ ? 0 + $1 : exit 1 } @ARGV;
+my $fd = syscall(SYS_pidfd_open(), $pid, 0);
+exit 1 if $fd < 0 || syscall(SYS_getsid(), $pid) != $session;
+exit(syscall(SYS_pidfd_send_signal(), $fd, $signal, 0, 0) == 0 ? 0 : 1);
+PERL;
 
     private string $shellCommand = '';
     private bool $stopping = false;
@@ -53,17 +61,23 @@ SH;
     }
 
     /**
-     * Checks whether the host can launch and observe an owned Linux process group
+     * Checks whether the host can launch, observe and safely signal an owned Linux session
      */
     public function supportsContainment(): bool
     {
-        return PHP_OS_FAMILY === 'Linux'
-            && function_exists('posix_kill')
-            && is_executable(self::SETSID)
-            && !$this->isSigchildEnabled()
-            && is_readable('/proc')
-            && str_starts_with((string) @file_get_contents('/proc/self/stat'), getmypid().' ')
-            && self::readStat('/proc/'.getmypid().'/stat')['live'];
+        $pid = getmypid();
+        if (
+            PHP_OS_FAMILY !== 'Linux' || !function_exists('posix_kill') || !function_exists('proc_open')
+            || !function_exists('proc_close') || !is_executable(self::SETSID) || !is_executable(self::PERL)
+            || $this->isSigchildEnabled() || !is_readable('/proc')
+            || !str_starts_with((string) @file_get_contents('/proc/self/stat'), $pid.' ')
+        ) {
+            return false;
+        }
+
+        $stat = self::readStat('/proc/'.$pid.'/stat');
+
+        return $stat['live'] && self::signalSessionMember((int) $pid, $stat['session'], 0);
     }
 
     /**
@@ -93,7 +107,7 @@ SH;
     }
 
     /**
-     * Ensures the owned shell group is stopped before Symfony reaps the leader
+     * Ensures the owned shell session is stopped before Symfony reaps the leader
      */
     public function stop(float $timeout = 10, ?int $signal = null): ?int
     {
@@ -102,18 +116,17 @@ SH;
             $pid = $this->getPid();
             if ($pid !== null) {
                 // Stop the launcher first, even if it has not yet called setsid. Do not reap it yet:
-                // the unreaped child keeps its PID (and thus the group ID) from being reused.
+                // the unreaped child keeps its PID (and thus the session ID) from being reused.
                 posix_kill($pid, self::KILL);
                 do {
                     usleep(1000);
                     $stat = self::readStat('/proc/'.$pid.'/stat');
                 } while ($stat['live']);
 
-                if ($stat['group'] === $pid && $stat['session'] === $pid) {
-                    posix_kill(-$pid, self::KILL);
-                    do {
+                if ($stat['session'] === $pid) {
+                    while (self::stopSessionMembers($pid)) {
                         usleep(1000);
-                    } while (self::hasLiveMember($pid));
+                    }
                 }
             }
 
@@ -124,24 +137,45 @@ SH;
     }
 
     /**
-     * Checks whether any process in the group can still execute
+     * Sends stop signals to live members across the owned session
      */
-    private static function hasLiveMember(int $group): bool
+    private static function stopSessionMembers(int $session): bool
     {
-        return array_any(
-            glob('/proc/[0-9]*/stat', GLOB_NOSORT) ?: [],
-            static function (string $path) use ($group): bool {
-                $stat = self::readStat($path);
-
-                return $stat['group'] === $group && $stat['session'] === $group && $stat['live'];
+        $liveMemberFound = false;
+        foreach (glob('/proc/[0-9]*/stat', GLOB_NOSORT) ?: [] as $path) {
+            $stat = self::readStat($path);
+            if ($stat['session'] !== $session || !$stat['live']) {
+                continue;
             }
-        );
+
+            $liveMemberFound = true;
+            self::signalSessionMember((int) basename(dirname($path)), $session, self::KILL);
+        }
+
+        return $liveMemberFound;
     }
 
     /**
-     * Reads liveness, process group and session from procfs
+     * Sends a signal to a session member without risking a reused numeric PID
+     */
+    private static function signalSessionMember(int $pid, int $session, int $signal): bool
+    {
+        // Open the pidfd before checking membership, then signal that same process through the fd.
+        $signaler = @proc_open(
+            [self::PERL, '-T', '-e', self::PIDFD_SIGNAL, '--', (string) $pid, (string) $session, (string) $signal],
+            [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+            $pipes,
+            '/',
+            []
+        );
+
+        return is_resource($signaler) && proc_close($signaler) === 0;
+    }
+
+    /**
+     * Reads liveness and session from procfs
      *
-     * @return array{live: bool, group: int, session: int}
+     * @return array{live: bool, session: int}
      */
     private static function readStat(string $path): array
     {
@@ -151,6 +185,6 @@ SH;
         // A thread group leader can be a zombie while other threads are still executing.
         $live = !in_array($fields[0] ?: 'X', ['Z', 'X'], true) || (int) ($fields[17] ?? 0) > 1;
 
-        return ['live' => $live, 'group' => (int) ($fields[2] ?? 0), 'session' => (int) ($fields[3] ?? 0)];
+        return ['live' => $live, 'session' => (int) ($fields[3] ?? 0)];
     }
 }

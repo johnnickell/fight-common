@@ -260,7 +260,7 @@ final class SymfonyProcessRunner implements ProcessRunner
             $symfonyProcess = LinuxShellProcess::forDescriptor($process);
             if ($this->processFactory !== null || !$symfonyProcess->supportsContainment()) {
                 throw new ProcessException(
-                    'Timed shell jobs require the built-in Linux launcher with setsid, ext-posix and procfs'
+                    'Timed shell jobs require the built-in Linux launcher with setsid, ext-posix, procfs and pidfds'
                 );
             }
         } else {
@@ -341,7 +341,11 @@ final class SymfonyProcessRunner implements ProcessRunner
             // Fall back to PHP's error log if the configured logger fails.
         }
 
-        error_log($message);
+        try {
+            error_log($message);
+        } catch (Throwable) {
+            // Reporting is best effort; the remaining stops still need to run.
+        }
     }
 
     /**
