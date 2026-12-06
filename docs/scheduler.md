@@ -113,8 +113,11 @@ Three formats are accepted for the `$schedule` parameter:
 | Format | Example | Description |
 |---|---|---|
 | Cron expression | `'0 8 * * *'` | Standard 5-field cron, powered by `dragonmantank/cron-expression` |
-| Datetime string | `'2026-12-31 23:59:00'` | Runs once at that exact minute |
+| Datetime string | `'2026-12-31 23:59:00'` | Matches that local minute, regardless of seconds |
 | Callable | `fn() => $myCondition` | Returns `true` when the job should run |
+
+Use `Y-m-d H:i:s` for datetime strings. Invalid dates and times (for example, `2027-02-29 09:00:00` or
+`2027-01-01 24:00:00`) are rejected rather than shifted to a different minute.
 
 The callable form is useful for event-driven or condition-based scheduling:
 

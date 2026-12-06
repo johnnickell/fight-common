@@ -18,7 +18,9 @@ use Fight\Common\Application\Scheduler\Scheduler;
 use Fight\Common\Domain\Exception\RuntimeException;
 use Fight\Common\Domain\Value\DateTime\Timezone;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 
 function printNamedSchedulerJobOutput(): void
@@ -178,17 +180,40 @@ class SchedulerTest extends UnitTestCase
         self::assertTrue($ran);
     }
 
-    public function test_that_past_datetime_string_is_not_due(): void
+    public function test_that_past_leap_day_schedule_is_valid_but_not_due(): void
     {
         $ran = false;
         $scheduler = $this->createScheduler($this->timezone, $this->tempDir);
-        $scheduler->addJob('test', '2000-01-01 00:00:00', function () use (&$ran): bool {
+        $scheduler->addJob('test', '2000-02-29 09:00:00', function () use (&$ran): bool {
             $ran = true;
             return true;
         });
         $scheduler->run();
 
         self::assertFalse($ran);
+    }
+
+    #[DataProvider('invalidOneOffSchedules')]
+    public function test_that_one_off_schedule_rejects_rollover(string $schedule): void
+    {
+        $scheduler = $this->createScheduler($this->timezone, $this->tempDir);
+        $scheduler->addJob('test', $schedule, static fn(): bool => true);
+
+        $this->expectException(InvalidArgumentException::class);
+        $scheduler->run();
+    }
+
+    /**
+     * Returns one-off schedules PHP normalizes to a different datetime
+     *
+     * @return array<string, array{string}>
+     */
+    public static function invalidOneOffSchedules(): array
+    {
+        return [
+            'non-leap February 29' => ['2027-02-29 09:00:00'],
+            'out-of-range hour'    => ['2027-01-01 24:00:00'],
+        ];
     }
 
     // -------------------------------------------------------------------------
