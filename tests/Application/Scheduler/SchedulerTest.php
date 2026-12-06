@@ -19,6 +19,7 @@ use Fight\Common\Domain\Exception\RuntimeException;
 use Fight\Common\Domain\Value\DateTime\Timezone;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 
 function printNamedSchedulerJobOutput(): void
@@ -358,80 +359,42 @@ class SchedulerTest extends UnitTestCase
     // checkMaxRuntime
     // -------------------------------------------------------------------------
 
-    public function test_that_null_max_runtime_never_throws(): void
+    public function test_that_old_unlocked_file_with_live_pid_allows_job_to_run_without_notification(): void
     {
-        $scheduler = $this->createScheduler($this->timezone, $this->tempDir);
-        $scheduler->addJob('test', fn() => true, fn() => true, maxRuntime: null);
-        $scheduler->run();
-
-        self::assertTrue(true);
-    }
-
-    public function test_that_nonexistent_lock_file_has_zero_lifetime(): void
-    {
-        $scheduler = $this->createScheduler($this->timezone, $this->tempDir);
-        // maxRuntime=9999 and no existing lock → lifetime=0 → no throw
-        $scheduler->addJob('test', fn() => true, fn() => true, maxRuntime: 9999);
-        $scheduler->run();
-
-        self::assertTrue(true);
-    }
-
-    public function test_that_empty_lock_file_has_zero_lifetime_and_job_runs(): void
-    {
-        $ran      = false;
+        $ran = false;
         $lockFile = $this->tempDir.'/test.lock';
-        touch($lockFile);
+        file_put_contents($lockFile, (string) getmypid());
+        touch($lockFile, time() - 60);
 
-        $scheduler = $this->createScheduler($this->timezone, $this->tempDir);
+        $message = new MailMessage();
+        $factory = $this->mock(MailFactory::class);
+        $factory->shouldReceive('createMessage')->andReturn($message);
+        $transport = $this->mock(MailTransport::class);
+        $notificationSent = false;
+        $transport->shouldReceive('send')->with($message)->andReturnUsing(
+            static function () use (&$notificationSent): void {
+                $notificationSent = true;
+            }
+        );
+
+        $scheduler = $this->createScheduler(
+            $this->timezone,
+            $this->tempDir,
+            mailService: new MailService($transport, $factory),
+            fromEmail: 'scheduler@example.com'
+        );
         $scheduler->addJob('test', fn() => true, function () use (&$ran): bool {
             $ran = true;
 
             return true;
-        }, maxRuntime: 5);
+        }, maxRuntime: 5, notify: ['admin@example.com']);
         $scheduler->run();
 
+        self::assertFalse($notificationSent, 'An unlocked stale file must not trigger a runtime notification.');
         self::assertTrue($ran);
     }
 
-    public function test_that_dead_lock_process_has_zero_lifetime_and_job_runs(): void
-    {
-        $ran      = false;
-        $lockFile = $this->tempDir.'/test.lock';
-        file_put_contents($lockFile, '4242');
-        RuntimeInspectionFunctionController::control($lockFile, processActive: false);
-
-        $scheduler = $this->createScheduler($this->timezone, $this->tempDir);
-        $scheduler->addJob('test', fn() => true, function () use (&$ran): bool {
-            $ran = true;
-
-            return true;
-        }, maxRuntime: 5);
-        $scheduler->run();
-
-        self::assertTrue($ran);
-    }
-
-    public function test_that_active_lock_within_max_runtime_allows_job_to_run(): void
-    {
-        $ran      = false;
-        $lockFile = $this->tempDir.'/test.lock';
-        file_put_contents($lockFile, '4242');
-        touch($lockFile, 1_999_999_999);
-        RuntimeInspectionFunctionController::control($lockFile, processActive: true, currentTime: 2_000_000_000);
-
-        $scheduler = $this->createScheduler($this->timezone, $this->tempDir);
-        $scheduler->addJob('test', fn() => true, function () use (&$ran): bool {
-            $ran = true;
-
-            return true;
-        }, maxRuntime: 5);
-        $scheduler->run();
-
-        self::assertTrue($ran);
-    }
-
-    public function test_that_expired_lock_logs_notifies_and_leaves_job_unexecuted(): void
+    public function test_that_held_lock_beyond_max_runtime_logs_notifies_and_leaves_job_unexecuted(): void
     {
         $ran      = false;
         $lockFile = $this->tempDir.'/test.lock';
@@ -471,7 +434,7 @@ class SchedulerTest extends UnitTestCase
             notify: ['admin@example.com'],
             environment: 'test'
         );
-        $scheduler->run();
+        $this->runWithHeldLock($scheduler, $lockFile);
 
         self::assertFalse($ran);
         self::assertSame('4242', \file_get_contents($lockFile));
@@ -518,7 +481,7 @@ class SchedulerTest extends UnitTestCase
             notify: ['admin@example.com'],
             environment: 'test'
         );
-        $scheduler->run();
+        $this->runWithHeldLock($scheduler, $lockFile);
 
         self::assertFalse($ran);
         self::assertSame('4242', \file_get_contents($lockFile));
@@ -627,10 +590,26 @@ class SchedulerTest extends UnitTestCase
         );
     }
 
-    public function test_that_lock_held_by_another_process_logs_debug_and_skips_job(): void
+    public static function heldLocksWithoutRuntimeAlert(): iterable
     {
-        $ran      = false;
+        yield 'guard off' => ['4242', true, 60, null];
+        yield 'empty file' => ['', true, 60, 5];
+        yield 'no live PID' => ['4242', false, 60, 5];
+        yield 'at runtime limit' => ['4242', true, 5, 5];
+    }
+
+    #[DataProvider('heldLocksWithoutRuntimeAlert')]
+    public function test_that_held_lock_without_runtime_alert_logs_debug_and_skips_job(
+        string $storedPid,
+        bool $processActive,
+        int $age,
+        ?int $maxRuntime
+    ): void {
+        $ran = false;
         $lockFile = $this->tempDir.'/contended.lock';
+        file_put_contents($lockFile, $storedPid);
+        touch($lockFile, 2_000_000_000 - $age);
+        RuntimeInspectionFunctionController::control($lockFile, $processActive, currentTime: 2_000_000_000);
 
         $logger = $this->mock(LoggerInterface::class);
         $logger->shouldReceive('debug')->once()->with(
@@ -642,28 +621,19 @@ class SchedulerTest extends UnitTestCase
         $transport = $this->mock(MailTransport::class);
         $transport->shouldNotReceive('send');
 
-        touch($lockFile);
-        $handle = fopen($lockFile, 'rb+');
-        flock($handle, LOCK_EX | LOCK_NB);
+        $scheduler = $this->createScheduler(
+            $this->timezone,
+            $this->tempDir,
+            logger: $logger,
+            mailService: new MailService($transport, $factory),
+            fromEmail: 'scheduler@example.com'
+        );
+        $scheduler->addJob('contended', fn() => true, function () use (&$ran): bool {
+            $ran = true;
 
-        try {
-            $scheduler = $this->createScheduler(
-                $this->timezone,
-                $this->tempDir,
-                logger: $logger,
-                mailService: new MailService($transport, $factory),
-                fromEmail: 'scheduler@example.com'
-            );
-            $scheduler->addJob('contended', fn() => true, function () use (&$ran): bool {
-                $ran = true;
-
-                return true;
-            });
-            $scheduler->run();
-        } finally {
-            flock($handle, LOCK_UN);
-            fclose($handle);
-        }
+            return true;
+        }, maxRuntime: $maxRuntime, notify: ['admin@example.com']);
+        $this->runWithHeldLock($scheduler, $lockFile);
 
         self::assertFalse($ran);
     }
@@ -871,6 +841,19 @@ class SchedulerTest extends UnitTestCase
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    private function runWithHeldLock(Scheduler $scheduler, string $lockFile): void
+    {
+        $handle = fopen($lockFile, 'rb+');
+        self::assertIsResource($handle);
+
+        try {
+            self::assertTrue(flock($handle, LOCK_EX | LOCK_NB));
+            $scheduler->run();
+        } finally {
+            fclose($handle);
+        }
+    }
 
     private function createScheduler(
         Timezone $timezone,

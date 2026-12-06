@@ -39,13 +39,13 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | done | — |
 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | done | — |
 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | done | — |
-| [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | ready-for-agent | — |
-| [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | ready-for-agent | — |
+| [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | wontfix | — |
+| [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | done | — |
 | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | in-progress | — |
-| [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | ready-for-agent | — |
+| [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | done | — |
 | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | ready-for-agent | — |
-| [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | ready-for-agent | — |
-| [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | ready-for-agent | — |
+| [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | done | — |
+| [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | done | — |
 | [TASK-00274](00274-TASK.md) | Reject invalid one-off scheduler dates and times | ready-for-agent | — |
 | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | ready-for-agent | — |
 | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | ready-for-agent | — |

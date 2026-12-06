@@ -45,6 +45,7 @@
             <exclude>tests/Adapter/EventSourcing/Dbal/ConfiguredMysqlDbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/ConfiguredPostgresqlDbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/MysqlDbalEventStoreTest.php</exclude>
+            <exclude>tests/Adapter/EventSourcing/Dbal/MysqlDbalEventIdentitySchemaTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/PostgresqlDbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/DbalProjectionCheckpointStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/MysqlDbalProjectionCheckpointStoreTest.php</exclude>
@@ -117,6 +118,7 @@
             <file>tests/Adapter/EventSourcing/Dbal/ConfiguredMysqlDbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/ConfiguredPostgresqlDbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/MysqlDbalEventStoreTest.php</file>
+            <file>tests/Adapter/EventSourcing/Dbal/MysqlDbalEventIdentitySchemaTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/PostgresqlDbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/DbalProjectionCheckpointStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/MysqlDbalProjectionCheckpointStoreTest.php</file>
