@@ -49,6 +49,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00274](00274-TASK.md) | Reject invalid one-off scheduler dates and times | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
