@@ -49,9 +49,33 @@ final class LinuxShellProcessTest extends UnitTestCase
         self::assertSame([], $this->host->signalerCalls);
     }
 
-    public function test_that_stop_signals_only_live_members_of_the_owned_session(): void
+    public function test_that_launcher_refuses_when_php_cannot_list_procfs(): void
+    {
+        $this->host->putStat(99, 'S', 98);
+        $this->host->stats['/proc/self/stat'] = $this->host->stats['/proc/99/stat'];
+        $this->host->globAvailable = false;
+        $process = LinuxShellProcess::forDescriptor(new Process('echo hello'));
+
+        self::assertFalse($process->supportsContainment());
+        self::assertSame([], $this->host->signalerCalls);
+    }
+
+    public function test_that_launcher_refuses_when_the_scan_omits_its_readable_pid(): void
+    {
+        $this->host->putStat(99, 'S', 98);
+        $this->host->stats['/proc/self/stat'] = $this->host->stats['/proc/99/stat'];
+        $this->host->globResults = [['/proc/100/stat']];
+        $process = LinuxShellProcess::forDescriptor(new Process('echo hello'));
+
+        self::assertFalse($process->supportsContainment());
+        self::assertSame([], $this->host->signalerCalls);
+    }
+
+    public function test_that_stop_retries_failed_scans_and_signals_only_live_members_of_the_owned_session(): void
     {
         $this->host->running = true;
+        $this->host->putStat(99, 'S', 98);
+        $this->host->globResults = [false, []];
         $this->host->output = 'before stop';
         $this->host->stopOutput = 'while stopping';
         $this->host->putStat(200, 'S', 200);

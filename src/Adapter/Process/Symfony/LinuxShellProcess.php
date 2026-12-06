@@ -77,7 +77,8 @@ SH;
 
         $stat = self::readStat('/proc/'.$pid.'/stat');
 
-        return $stat['live'] && self::signalSessionMember((int) $pid, $stat['session'], 0);
+        return $stat['live'] && self::listProcessStatPaths() !== null
+            && self::signalSessionMember((int) $pid, $stat['session'], 0);
     }
 
     /**
@@ -124,7 +125,7 @@ SH;
                 } while ($stat['live']);
 
                 if ($stat['session'] === $pid) {
-                    while (self::stopSessionMembers($pid)) {
+                    while (!self::stopSessionMembers($pid)) {
                         usleep(1000);
                     }
                 }
@@ -137,12 +138,18 @@ SH;
     }
 
     /**
-     * Sends stop signals to live members across the owned session
+     * Sends stop signals and returns whether the owned session is confirmed stopped
      */
     private static function stopSessionMembers(int $session): bool
     {
+        $paths = self::listProcessStatPaths();
+        if ($paths === null) {
+            // Keep waiting rather than release the job's lock on an unverified scan.
+            return false;
+        }
+
         $liveMemberFound = false;
-        foreach (glob('/proc/[0-9]*/stat', GLOB_NOSORT) ?: [] as $path) {
+        foreach ($paths as $path) {
             $stat = self::readStat($path);
             if ($stat['session'] !== $session || !$stat['live']) {
                 continue;
@@ -152,7 +159,23 @@ SH;
             self::signalSessionMember((int) basename(dirname($path)), $session, self::KILL);
         }
 
-        return $liveMemberFound;
+        return !$liveMemberFound;
+    }
+
+    /**
+     * Returns the procfs scan only if it includes this running process
+     *
+     * @return list<string>|null
+     */
+    private static function listProcessStatPaths(): ?array
+    {
+        if (!function_exists('glob')) {
+            return null;
+        }
+
+        $paths = @glob('/proc/[0-9]*/stat', GLOB_NOSORT);
+
+        return $paths !== false && in_array('/proc/'.getmypid().'/stat', $paths, true) ? $paths : null;
     }
 
     /**

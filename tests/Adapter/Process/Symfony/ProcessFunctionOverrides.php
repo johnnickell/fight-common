@@ -13,6 +13,9 @@ namespace Fight\Test\Common\Adapter\Process\Symfony {
 
         /** @var array<string, string> */
         public array $stats = [];
+        /** @var list<list<string>|false> */
+        public array $globResults = [];
+        public bool $globAvailable = true;
         /** @var list<list<string>> */
         public array $signalerCalls = [];
         /** @var list<array{int, int}> */
@@ -80,11 +83,22 @@ namespace Fight\Common\Adapter\Process\Symfony {
         return ProcessFunctionOverrides::$host !== null || \is_readable($filename);
     }
 
+    function function_exists(string $function): bool
+    {
+        $host = ProcessFunctionOverrides::$host;
+
+        return $function === 'glob' && $host !== null ? $host->globAvailable : \function_exists($function);
+    }
+
     function glob(string $pattern, int $flags): array|false
     {
         $host = ProcessFunctionOverrides::$host;
         if ($host === null) {
             return \glob($pattern, $flags);
+        }
+
+        if ($host->globResults !== []) {
+            return array_shift($host->globResults);
         }
 
         return array_values(array_diff(array_keys($host->stats), ['/proc/self/stat']));
@@ -194,7 +208,8 @@ namespace Symfony\Component\Process\Pipes {
     function stream_select(&$read, &$write, &$except, $seconds, $microseconds = null): int|false
     {
         if (ProcessFunctionOverrides::$host === null) {
-            return \stream_select($read, $write, $except, $seconds, $microseconds);
+            // Symfony's non-strict caller passes a float for the blocking poll interval.
+            return \stream_select($read, $write, $except, $seconds, $microseconds === null ? null : (int) $microseconds);
         }
 
         return count($read ?? []) + count($write ?? []);

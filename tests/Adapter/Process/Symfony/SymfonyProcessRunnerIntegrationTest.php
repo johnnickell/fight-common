@@ -10,6 +10,7 @@ use Fight\Common\Application\Process\Process;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process as SymfonyProcess;
 
 #[CoversNothing]
 final class SymfonyProcessRunnerIntegrationTest extends UnitTestCase
@@ -78,6 +79,38 @@ SH,
             self::assertInstanceOf(ProcessTimedOutException::class, $processException->getPrevious());
             self::assertStringContainsString('"sleep 10; :"', $processException->getMessage());
         }
+    }
+
+    public function test_that_timed_command_is_not_launched_when_php_cannot_enumerate_session_members(): void
+    {
+        $php = new SymfonyProcess([
+            PHP_BINARY,
+            '-d',
+            'disable_functions=glob',
+            '-r',
+            <<<'PHP'
+require $argv[1];
+$runner = new \Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner();
+$runner->attach(new \Fight\Common\Application\Process\Process(
+    command: 'printf started',
+    timeout: 5,
+    stdout: static function (string $data): void { echo $data; },
+    requiresContainment: true
+));
+try {
+    $runner->run();
+} catch (\Fight\Common\Application\Process\Exception\ProcessException $failure) {
+    echo $failure->getMessage();
+}
+PHP,
+            dirname(__DIR__, 4).'/vendor/autoload.php',
+        ]);
+        $php->mustRun();
+
+        self::assertSame(
+            'Timed shell jobs require the built-in Linux launcher with setsid, ext-posix, procfs and pidfds',
+            $php->getOutput()
+        );
     }
 
     public function test_that_default_factory_reports_process_failure(): void
