@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
 
@@ -25,11 +26,11 @@ final readonly class DbalProjectionCheckpointStoreSchema
     /**
      * Returns the projection-checkpoint schema definition
      */
-    public function schema(): Schema
+    public function schema(?AbstractPlatform $platform = null): Schema
     {
         $schema = new Schema();
         $checkpointTable = $schema->createTable($this->table->schemaName());
-        $checkpointTable->addColumn('projector_name', 'string', ['length' => 255]);
+        DbalEventIdentityColumn::addTo($checkpointTable, 'projector_name', $platform);
         $checkpointTable->addColumn('global_position', 'bigint');
         $checkpointTable->setPrimaryKey(['projector_name']);
 
@@ -41,6 +42,7 @@ final readonly class DbalProjectionCheckpointStoreSchema
      */
     public function install(Connection $connection): void
     {
+        $platform = DbalEventIdentityColumn::installationPlatform($connection);
         $schemaManager = $connection->createSchemaManager();
 
         // PostgreSQL reports case-sensitive names with DBAL quoting markers.
@@ -50,7 +52,8 @@ final readonly class DbalProjectionCheckpointStoreSchema
         );
 
         if (!in_array($this->table->name(), $existingTables, true)) {
-            $schemaManager->createTable($this->schema()->getTable($this->table->name()));
+            $schema = $this->schema($platform);
+            $schemaManager->createTable($schema->getTable($this->table->name()));
         }
     }
 }

@@ -192,6 +192,75 @@ selection adds its own two-table collision rule; checkpoint storage uses the sam
 own default and explicit schema/runtime composition below. Publication cursors use the same helper; the
 publication-failure pair adds the same case-insensitive collision rule as the Event Store pair.
 
+## Upgrade MySQL stream and worker identity columns
+
+The DBAL event store, publication cursor, and projection checkpoint schemas require **Oracle MySQL 8.4 or later**
+on Oracle MySQL. MariaDB and other backends keep their existing database comparisons. The four MySQL identity
+columns remain `VARCHAR(255)` and use `utf8mb4_0900_bin` to distinguish case, accents, and trailing spaces.
+The older `utf8mb4_bin` collation ignores trailing spaces and is not a substitute.
+
+- **Install:** Call `install($connection)`. It rejects older Oracle MySQL servers before issuing DDL and creates
+  only missing tables. It does not upgrade existing columns. Use an accurate DBAL server version if you set one.
+- **Generate SQL with Doctrine's shared type registry:** Keep using `schema()->toSql($platform)`. No setup is
+  needed, even if you register your own types in the shared registry. Use the target connection's platform or
+  `MySQL84Platform` for offline SQL generation targeting Oracle MySQL 8.4 or later. Older Oracle MySQL platforms
+  are rejected before SQL is returned.
+- **Use a separate registry, or compare or compose DBAL schemas:** Use `schema($platform)` for each builder.
+  It uses native DBAL column metadata and needs no type registration. To keep using `schema()->toSql($platform)`
+  with a separate registry instead, register the type below in the registry supplied to your DBAL platform.
+  Without registration, that call fails rather than generating SQL with the wrong comparison rules.
+
+```php
+use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventIdentityType;
+
+$registry->register(DbalEventIdentityType::NAME, new DbalEventIdentityType());
+```
+
+Register the type for SQL generation only. Do not map database `VARCHAR` to this type. The no-argument schema
+resolves its text declaration at SQL generation time; use the platform-specific schema for migration diffs.
+
+For existing Oracle MySQL tables, stop event writers and publication/projection workers before checking or changing
+storage. Confirm `SELECT VERSION()` reports Oracle MySQL 8.4 or later before applying these changes, then run
+`SHOW COLLATION LIKE 'utf8mb4_0900_bin'`:
+expect character set `utf8mb4` and `NO PAD`. Check the actual columns, not the database default. Substitute your
+configured physical names for the defaults in these statements:
+
+```sql
+SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND ((TABLE_NAME = 'event_store_events' AND COLUMN_NAME IN ('aggregate_name', 'aggregate_identifier'))
+    OR (TABLE_NAME = 'publication_cursors' AND COLUMN_NAME = 'publication_name')
+    OR (TABLE_NAME = 'projection_checkpoints' AND COLUMN_NAME = 'projector_name'));
+```
+
+Before altering anything, take a verified backup of the selected storage, including the event position allocator
+and both progress tables. Check exact saved keys (use `HEX(column)` to reveal spaces and other byte differences),
+stream versions, and saved positions against trusted source records, worker configuration, and operational history.
+Rows alone cannot prove that an old collation never combined two identities: a worker's cursor may have overwritten
+another's without leaving a second row. If you find or suspect mixed histories or shared progress, keep the affected
+work stopped for operator reconciliation. Do not split a stream or copy a cursor by guessing from the surviving data.
+
+For the reference `utf8mb4` `VARCHAR(255) NOT NULL` columns that lack the target collation, run the applicable
+changes below in a maintenance window. Check `SHOW CREATE TABLE` first; adapt the DDL to preserve any custom
+attributes and indexes. Review any non-`utf8mb4` definitions as a separate character-set conversion before proceeding.
+MySQL DDL commits implicitly; don't rely on a transaction to roll back these changes.
+
+```sql
+ALTER TABLE `event_store_events`
+    MODIFY `aggregate_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL,
+    MODIFY `aggregate_identifier` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+ALTER TABLE `publication_cursors`
+    MODIFY `publication_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+ALTER TABLE `projection_checkpoints`
+    MODIFY `projector_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+```
+
+Recheck column and index definitions, exact stored keys and event versions, global positions (including the
+allocator), and both sets of saved worker positions against the backup before restarting. If any check fails,
+leave writers and workers stopped and resolve the discrepancy with the backup. This changes comparison and
+indexing only; it does not replay events, rewrite history, or reset progress.
+
 ## Migrate durable names and event schemas
 
 Choose durable names before writing the first production event. The stable
