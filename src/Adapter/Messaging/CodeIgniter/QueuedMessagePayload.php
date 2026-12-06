@@ -7,7 +7,6 @@ namespace Fight\Common\Adapter\Messaging\CodeIgniter;
 use Fight\Common\Domain\Messaging\MessageType;
 use InvalidArgumentException;
 use JsonException;
-use RuntimeException;
 
 /**
  * Class QueuedMessagePayload
@@ -17,10 +16,10 @@ use RuntimeException;
 final class QueuedMessagePayload
 {
     /**
-     * Encodes the Fight envelope before Queue applies its own JSON encoder
+     * Encodes the Fight envelope while preserving Queue's native rejection path
      *
      * @phpstan-param array<array-key, mixed> $serializedMessage
-     * @phpstan-return array{kind: string, message_json: string}
+     * @phpstan-return array{kind: string, message_json: string}|array{kind: string, message: array<array-key, mixed>}
      */
     public static function encode(MessageType $messageType, array $serializedMessage): array
     {
@@ -31,12 +30,12 @@ final class QueuedMessagePayload
                 'kind'         => $messageType->value,
                 'message_json' => json_encode($serializedMessage, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)
             ];
-        } catch (JsonException $jsonException) {
-            throw new RuntimeException(sprintf(
-                'CodeIgniter Queue could not submit %s message: %s',
-                $messageType->value,
-                $jsonException->getMessage()
-            ), 0, $jsonException);
+        } catch (JsonException) {
+            // Let Queue validate routing and reject the original data as before.
+            return [
+                'kind'    => $messageType->value,
+                'message' => $serializedMessage
+            ];
         } finally {
             ini_set('serialize_precision', $precision);
         }

@@ -10,7 +10,6 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RuntimeException;
 
 #[CoversClass(QueuedMessagePayload::class)]
 final class QueuedMessagePayloadTest extends UnitTestCase
@@ -42,20 +41,19 @@ final class QueuedMessagePayloadTest extends UnitTestCase
         self::assertSame($storedMessage, QueuedMessagePayload::decode(['message' => $storedMessage]));
     }
 
-    public function test_that_payload_reports_an_unencodable_envelope_as_a_submission_failure(): void
+    public function test_that_payload_keeps_an_unencodable_envelope_for_native_rejection(): void
     {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('CodeIgniter Queue could not submit event message:');
-
+        $serializedMessage = ['payload' => ['number' => INF]];
         $precision = ini_get('serialize_precision');
         ini_set('serialize_precision', '3');
         try {
-            QueuedMessagePayload::encode(MessageType::EVENT, ['payload' => ['number' => INF]]);
+            $queueData = QueuedMessagePayload::encode(MessageType::EVENT, $serializedMessage);
+            self::assertSame('3', ini_get('serialize_precision'));
         } finally {
-            $restoredPrecision = ini_get('serialize_precision');
             ini_set('serialize_precision', $precision);
-            self::assertSame('3', $restoredPrecision);
         }
+
+        self::assertSame(['kind' => 'event', 'message' => $serializedMessage], $queueData);
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */

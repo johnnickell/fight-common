@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\Messaging\CodeIgniter;
 
 use CodeIgniter\Config\Services;
+use CodeIgniter\Entity\Exceptions\CastException;
+use CodeIgniter\Queue\Exceptions\QueueException;
 use CodeIgniter\Queue\Interfaces\QueueInterface;
 use CodeIgniter\Queue\QueuePushResult;
 use Fight\Common\Adapter\Messaging\CodeIgniter\EventMessageJob;
@@ -26,6 +28,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Throwable;
 
@@ -95,6 +98,28 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
             );
         } finally {
             Services::reset(false);
+        }
+    }
+
+    /** @param class-string<Throwable> $expectedException */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    #[TestWith(['fight-event', CastException::class], 'registered alias')]
+    #[TestWith(['not-registered', QueueException::class], 'unregistered alias')]
+    public function test_that_database_queue_keeps_native_rejection_for_an_unencodable_event(string $jobAlias, string $expectedException): void
+    {
+        $fixture = DatabaseQueueFixture::boot(['fight-event' => EventMessageJob::class]);
+        $message = EventMessage::create(new QueueEventDispatcherIntegrationEvent('event-73', INF));
+
+        $this->expectException($expectedException);
+        try {
+            (new QueueEventDispatcher($fixture->queue, 'events', $jobAlias))->dispatch($message);
+        } finally {
+            try {
+                self::assertSame(0, $fixture->countQueuedJobs());
+            } finally {
+                $fixture->close();
+            }
         }
     }
 

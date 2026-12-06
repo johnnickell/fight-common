@@ -67,6 +67,11 @@ final readonly class DatabaseQueueFixture
         }
     }
 
+    public function countQueuedJobs(): int
+    {
+        return $this->database->table('queue_jobs')->countAll();
+    }
+
     public function close(): void
     {
         self::dropQueueTables($this->database);

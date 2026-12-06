@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\Messaging\CodeIgniter;
 
 use CodeIgniter\Config\Services;
+use CodeIgniter\Entity\Exceptions\CastException;
+use CodeIgniter\Queue\Exceptions\QueueException;
 use CodeIgniter\Queue\Interfaces\QueueInterface;
 use CodeIgniter\Queue\QueuePushResult;
 use DateTimeImmutable;
@@ -23,6 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Throwable;
 
@@ -71,6 +74,29 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
             );
         } finally {
             Services::reset(false);
+        }
+    }
+
+    /** @param class-string<Throwable> $expectedException */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    #[TestWith(['fight-command', CastException::class], 'registered alias')]
+    #[TestWith(['not-registered', QueueException::class], 'unregistered alias')]
+    public function test_that_database_queue_keeps_native_rejection_for_an_unencodable_command(string $jobAlias, string $expectedException): void
+    {
+        $fixture = DatabaseQueueFixture::boot(['fight-command' => CommandMessageJob::class]);
+        $message = CommandMessage::create(new QueueCommandBusIntegrationCommand('command-73', 3))
+            ->withMeta(Meta::create(['amount' => INF]));
+
+        $this->expectException($expectedException);
+        try {
+            (new QueueCommandBus($fixture->queue, 'commands', $jobAlias))->dispatch($message);
+        } finally {
+            try {
+                self::assertSame(0, $fixture->countQueuedJobs());
+            } finally {
+                $fixture->close();
+            }
         }
     }
 
