@@ -34,10 +34,18 @@ final class QueueCommandBusTest extends UnitTestCase
             Meta::create(['trace_id' => 'trace-73'])
         );
         $queue = $this->mock(QueueInterface::class);
-        $queue->shouldReceive('push')->once()->with('commands', 'fight-command', [
-            'kind'         => 'command',
-            'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
-        ])->andReturn(QueuePushResult::success(73));
+        $queue->shouldReceive('push')->once()->andReturnUsing(
+            static function (string $queueName, string $jobAlias, array $data) use ($message): QueuePushResult {
+                self::assertSame('commands', $queueName);
+                self::assertSame('fight-command', $jobAlias);
+                self::assertSame([
+                    'kind'         => 'command',
+                    'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
+                ], json_decode(json_encode($data, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+
+                return QueuePushResult::success(73);
+            }
+        );
 
         (new QueueCommandBus($queue, 'commands', 'fight-command'))->dispatch($message);
 

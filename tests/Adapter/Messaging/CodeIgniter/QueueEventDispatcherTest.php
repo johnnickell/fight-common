@@ -35,10 +35,18 @@ final class QueueEventDispatcherTest extends UnitTestCase
             Meta::create(['trace_id' => 'trace-73'])
         );
         $queue = $this->mock(QueueInterface::class);
-        $queue->shouldReceive('push')->once()->with('events', 'fight-event', [
-            'kind'         => 'event',
-            'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
-        ])->andReturn(QueuePushResult::success(73));
+        $queue->shouldReceive('push')->once()->andReturnUsing(
+            static function (string $queueName, string $jobAlias, array $data) use ($message): QueuePushResult {
+                self::assertSame('events', $queueName);
+                self::assertSame('fight-event', $jobAlias);
+                self::assertSame([
+                    'kind'         => 'event',
+                    'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
+                ], json_decode(json_encode($data, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+
+                return QueuePushResult::success(73);
+            }
+        );
         $eventDispatcher = new QueueEventDispatcher($queue, 'events', 'fight-event');
         $eventDispatcher->dispatch($message);
 

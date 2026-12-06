@@ -42,7 +42,7 @@ final readonly class QueueCommandBus implements AsynchronousCommandBus
         $result = $this->queue->push(
             $this->queueName,
             $this->jobAlias,
-            QueuedMessagePayload::encode(MessageType::COMMAND, $commandMessage->arraySerialize())
+            QueuedMessagePayload::forSubmission(MessageType::COMMAND, $commandMessage->arraySerialize())
         );
 
         if (!$result->getStatus()) {

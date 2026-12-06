@@ -23,6 +23,8 @@ use Fight\Common\Domain\Utility\ClassName;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use DateTimeImmutable;
 use InvalidArgumentException;
+use JsonSerializable;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -120,6 +122,48 @@ final class QueueEventDispatcherIntegrationTest extends UnitTestCase
             } finally {
                 $fixture->close();
             }
+        }
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    #[TestWith(['fight-event', 1], 'registered alias')]
+    #[TestWith(['not-registered', 0], 'unregistered alias')]
+    public function test_that_database_queue_routes_before_serializing_an_event(string $jobAlias, int $expectedCalls): void
+    {
+        $fixture = DatabaseQueueFixture::boot(['fight-event' => EventMessageJob::class]);
+        $failure = new LogicException('payload serializer failed');
+        $value = new class ($failure) implements JsonSerializable {
+            public int $calls = 0;
+
+            public function __construct(private readonly LogicException $failure)
+            {
+            }
+
+            public function jsonSerialize(): never
+            {
+                $this->calls++;
+                throw $this->failure;
+            }
+        };
+        $event = $this->mock(Event::class);
+        $event->shouldReceive('toArray')->once()->andReturn(['value' => $value]);
+
+        try {
+            try {
+                (new QueueEventDispatcher($fixture->queue, 'events', $jobAlias))->trigger($event);
+                self::fail('Expected the submission to fail.');
+            } catch (QueueException | LogicException $error) {
+                if ($expectedCalls === 0) {
+                    self::assertInstanceOf(QueueException::class, $error);
+                } else {
+                    self::assertSame($failure, $error);
+                }
+            }
+            self::assertSame($expectedCalls, $value->calls);
+            self::assertSame(0, $fixture->countQueuedJobs());
+        } finally {
+            $fixture->close();
         }
     }
 

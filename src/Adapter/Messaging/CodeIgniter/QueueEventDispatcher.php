@@ -43,7 +43,7 @@ final readonly class QueueEventDispatcher implements AsynchronousEventDispatcher
         $result = $this->queue->push(
             $this->queueName,
             $this->jobAlias,
-            QueuedMessagePayload::encode(MessageType::EVENT, $eventMessage->arraySerialize())
+            QueuedMessagePayload::forSubmission(MessageType::EVENT, $eventMessage->arraySerialize())
         );
 
         if (!$result->getStatus()) {
