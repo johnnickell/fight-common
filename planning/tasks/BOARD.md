@@ -47,6 +47,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
