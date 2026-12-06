@@ -70,10 +70,11 @@ final class DbalEventStoreTest extends EventStoreConformanceTestCase
         $connection->shouldReceive('fetchOne')
             ->once()
             ->with(
-                'SELECT COUNT(*) FROM "event_store_events" WHERE aggregate_name = ? AND aggregate_identifier = ?',
+                'SELECT stream_version FROM "event_store_events" WHERE aggregate_name = ? AND aggregate_identifier = ?'
+                .' ORDER BY stream_version DESC LIMIT 1',
                 ['order', 'order-42'],
             )
-            ->andReturn(1);
+            ->andReturn('1');
         $eventStore = new DbalEventStore(
             $connection,
             new EventMapper([new ConformanceEventMappingProvider()]),
@@ -153,10 +154,11 @@ final class DbalEventStoreTest extends EventStoreConformanceTestCase
         $connection->shouldReceive('fetchOne')
             ->once()
             ->with(
-                'SELECT COUNT(*) FROM "event_store_events" WHERE aggregate_name = ? AND aggregate_identifier = ?',
+                'SELECT stream_version FROM "event_store_events" WHERE aggregate_name = ? AND aggregate_identifier = ?'
+                .' ORDER BY stream_version DESC LIMIT 1',
                 ['order', 'order-42'],
             )
-            ->andReturn(0);
+            ->andReturnFalse();
         $connection->shouldReceive('fetchOne')
             ->once()
             ->with(

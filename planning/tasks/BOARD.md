@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | ready-for-agent | — |
+| Active Work | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
@@ -43,7 +43,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00274](00274-TASK.md) | Reject invalid one-off scheduler dates and times | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | — (standalone chore) | ready-for-agent | — | — |
 

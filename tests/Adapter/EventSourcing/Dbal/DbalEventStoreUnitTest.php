@@ -60,7 +60,15 @@ final class DbalEventStoreUnitTest extends UnitTestCase
             $operation();
         });
         $connection->shouldReceive('executeStatement')->once();
-        $connection->shouldReceive('fetchOne')->twice()->andReturn(0, 0);
+        $connection->shouldReceive('fetchOne')->once()->with(
+            'SELECT position FROM "event_store_global_position" WHERE singleton = ?',
+            [1],
+        )->andReturn(0);
+        $connection->shouldReceive('fetchOne')->once()->with(
+            'SELECT stream_version FROM "event_store_events" WHERE aggregate_name = ? AND aggregate_identifier = ?'
+            .' ORDER BY stream_version DESC LIMIT 1',
+            ['order', 'order-42'],
+        )->andReturnFalse();
         $connection->shouldReceive('fetchAssociative')->once()->andReturnFalse();
         $connection->shouldReceive('insert')->once()->withArgs(static function (string $table, array $row): bool {
             return $table === '"event_store_events"'
@@ -352,9 +360,10 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         )->andReturn($record);
         if ($outcome !== 'exact') {
             $connection->shouldReceive('fetchOne')->once()->with(
-                'SELECT COUNT(*) FROM "Order" WHERE aggregate_name = ? AND aggregate_identifier = ?',
+                'SELECT stream_version FROM "Order" WHERE aggregate_name = ? AND aggregate_identifier = ?'
+                .' ORDER BY stream_version DESC LIMIT 1',
                 ['order', 'order-42'],
-            )->andReturn($outcome === 'version' ? 1 : 0);
+            )->andReturn($outcome === 'version' ? '1' : false);
             if ($outcome !== 'version') {
                 $connection->shouldReceive('fetchOne')->once()->with(
                     'SELECT message_id FROM "Order" WHERE message_id = ?',
