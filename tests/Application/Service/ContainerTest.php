@@ -66,7 +66,7 @@ class ContainerTest extends UnitTestCase
     {
         $this->container->setParameter('key', 'value');
 
-        self::assertSame('value', $this->container->getParameter('key'));
+        self::assertSame('value', $this->container->getParameter('key', 'fallback'));
     }
 
     public function test_that_get_parameter_returns_null_for_missing_key(): void
@@ -77,6 +77,14 @@ class ContainerTest extends UnitTestCase
     public function test_that_get_parameter_returns_provided_default_for_missing_key(): void
     {
         self::assertSame('fallback', $this->container->getParameter('missing', 'fallback'));
+    }
+
+    public function test_that_get_parameter_returns_stored_null_instead_of_provided_default(): void
+    {
+        $this->container->setParameter('key', null);
+
+        self::assertNull($this->container->getParameter('key', 'fallback'));
+        self::assertTrue($this->container->hasParameter('key'));
     }
 
     public function test_that_has_parameter_returns_true_for_existing_key(): void

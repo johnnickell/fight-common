@@ -79,7 +79,7 @@ final class Container implements ArrayAccess, ContainerInterface
      */
     public function getParameter(string $id, mixed $default = null): mixed
     {
-        return $this->parameters[$id] ?? $default;
+        return $this->hasParameter($id) ? $this->parameters[$id] : $default;
     }
 
     /**
