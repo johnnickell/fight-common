@@ -37,6 +37,7 @@ use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\ServerRequest;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -322,6 +323,62 @@ final class McpEndpointJourneyTest extends TestCase
         self::assertSame(1, $diagnostics->calls);
         self::assertSame(1, $mirrored->calls);
         self::assertCount(3, $queryBus->messages);
+    }
+
+    #[DataProvider('toolDeliveryModes')]
+    public function test_that_guard_denial_after_tool_mirror_lookup_prevents_dispatch(bool $progressive): void
+    {
+        $tool = new MirroredTool();
+        $toolRegistry = new McpToolRegistry([$tool]);
+        $mirrorLookedUp = false;
+        $availability = $this->createMock(McpToolAvailability::class);
+        $availability->expects(self::once())->method('isAvailable')->willReturnCallback(function (McpToolInfo $toolInfo) use (&$mirrorLookedUp): bool {
+            self::assertSame('mirrored', $toolInfo->name());
+            $mirrorLookedUp = true;
+            return true;
+        });
+        $guard = $this->createMock(McpInvocationGuard::class);
+        $guard->expects(self::once())->method('allows')->with('tools/call', 'mirrored')->willReturnCallback(function () use (&$mirrorLookedUp): bool {
+            self::assertTrue($mirrorLookedUp);
+            return false;
+        });
+        $diagnostics = $this->createMock(McpDiagnostics::class);
+        $diagnostics->expects(self::never())->method('record');
+        $factory = new HttpFactory();
+        $endpoint = new McpRequestHandler(
+            new McpCapabilityRegistry(new McpServerInfo('Tool denial fixture', '1'), [
+                new McpToolDiscovery($toolRegistry, $availability, str_repeat('x', 32)),
+                new McpToolInvocation(new McpToolInvoker($toolRegistry, $availability)),
+            ]),
+            new ExactMcpOriginPolicy(['https://client.test']),
+            $guard,
+            new McpResponseFactory($factory, $factory, $diagnostics),
+            progressive: $progressive,
+        );
+        $request = $this->request('tools/call', [
+            'name' => 'mirrored',
+            'arguments' => ['account' => ['region' => 'west']],
+            '_meta' => [
+                'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
+                'io.modelcontextprotocol/clientCapabilities' => (object) [],
+                'progressToken' => 'fixture-progress',
+            ],
+        ])->withHeader('Mcp-Name', 'mirrored')->withHeader('Mcp-Param-Region', 'west');
+
+        $response = $endpoint->handle($request);
+
+        self::assertSame(429, $response->getStatusCode());
+        self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
+        self::assertSame(['jsonrpc' => '2.0', 'id' => 'journey', 'error' => [
+            'code' => 429, 'message' => 'Invocation limit exceeded.',
+        ]], json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR));
+        self::assertSame(0, $tool->calls);
+    }
+
+    public static function toolDeliveryModes(): iterable
+    {
+        yield 'direct dispatch' => [false];
+        yield 'progressive dispatch' => [true];
     }
 
     private function request(string $method, array $params = []): ServerRequestInterface

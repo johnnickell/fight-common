@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | ready-for-agent | — |
+| Active Work | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,14 +34,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | — | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 

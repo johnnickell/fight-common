@@ -186,7 +186,12 @@ Move these compiler pass classes from `Adapter\DependencyInjection\` to `Adapter
 
 For example, in cache composition change `use Fight\Common\Adapter\Cache\PsrCache;` to `use Fight\Common\Adapter\Cache\Psr6\Psr6Cache;` and update the container key, factory return type, `new` call and any lookups together. The PSR-6 pool and logger arguments are unchanged; this does not replace a separate PSR-16 binding.
 
-Change Messenger service IDs, handler registrations and the configured transport serializer together before restarting workers. Keep the selected body serializer and the existing `X-Message-Stamp-*` format. The serializer move itself does not change that format; bodies or native stamp headers that contain removed class identities still need the pre-upgrade queue check. See [Messenger wiring](docs/messaging.md).
+Change Messenger service IDs, handler registrations and the configured transport serializer together before restarting workers. Keep the selected body serializer and the existing `X-Message-Stamp-*` format. The serializer move itself does not change that format; bodies or native stamp headers that contain removed class identities still need the pre-upgrade queue check. See [Messenger wiring](docs/messaging.md#serialization).
+
+Keep the **whole envelope** restricted to trusted application producers, including its body and stamp headers,
+even when the body uses JSON. Apply that restriction to retry and failed-message queues as well. An HTTP action
+must authenticate and authorize the caller, validate input, then construct the command and envelope server-side.
+It must never queue a client-supplied serialized envelope, class name, or stamps.
 
 ## Serialization
 

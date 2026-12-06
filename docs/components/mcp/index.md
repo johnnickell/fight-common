@@ -1153,9 +1153,10 @@ Origin policy or invocation guard.
 
 The handler checks a supplied Origin before reading the body, on every method. Next it checks POST, `Accept`,
 and JSON content type; reads and decodes within finite budgets; validates the complete mirror set; checks the supported version; asks
-the invocation guard; and only then invokes a capability. Tool mirror selection performs only metadata lookup and
-availability before custom-header comparison; it does not validate arguments or execute the Tool. Invocation
-reevaluates current availability after the guard rather than caching an earlier authorization decision.
+the invocation guard; and only then invokes a capability. Denial prevents direct and streamed dispatch: the
+Tool does not run and no stream starts. Capability lookup and mirror validation may run before denial but must
+not invoke the Tool or change application state. Tool mirror selection checks only metadata and availability,
+not arguments. Invocation reevaluates current availability after the guard rather than caching an earlier decision.
 `server/discover` passes through the same safeguards.
 
 | Outcome | HTTP status | Representation |
@@ -1285,9 +1286,10 @@ cannot be repaired by the package. Values and JSON property names remain case-se
   For example, `['arguments', 'account', 'region']` and `Region` mirror into `Mcp-Param-Region`. Only object properties
   are traversed, never array items. A null or absent path requires omission; a present non-null value requires a
   matching header. Case-insensitive declaration collisions are composition errors.
-- Strings, booleans (`true`/`false`), and JavaScript-safe integers are supported. Integer comparison is exact and
-  numerical, including equivalent decimal/exponent forms, without floating-point rounding of header values.
-  Non-integral numbers, unsafe integers, arrays, and objects cannot be mirrored.
+- Strings, booleans (`true`/`false`), and JavaScript-safe integers are supported. Integer mirrors compare the
+  decoded body value, not the original JSON number text. Equivalent decimal and exponent forms in headers
+  are compared exactly, without floating-point rounding. Non-integral numbers, unsafe integers, arrays, and
+  objects cannot be mirrored.
 - Non-ASCII, control-bearing, or edge-whitespace strings require the case-sensitive `=?base64?...?=` UTF-8 sentinel.
   Literal sentinel-shaped strings must themselves be encoded. Decoding requires valid canonical Base64 and UTF-8;
   malformed encodings fail closed. Plain values permit only visible ASCII, internal spaces and horizontal tabs.

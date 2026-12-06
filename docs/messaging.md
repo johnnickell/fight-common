@@ -832,6 +832,14 @@ Domain `Serializer` contract to serialize/deserialize messages, and encodes Mess
 `X-Message-Stamp-*` headers. Inject the canonical `Fight\Common\Application\Serialization\JsonSerializer`
 (or `PhpSerializer`); the concrete `Domain\Serialization` names were removed in 2.0.
 
+Only trusted application producers may create or write the **whole envelope**, including the body and
+`X-Message-Stamp-*` headers. The same trust requirement applies to retry and failed-message queues.
+A JSON body does not make the stamp headers or the envelope safe to accept from a client.
+
+Queue envelopes are not an HTTP input format. An HTTP action authenticates and authorizes the caller,
+validates the input, and constructs the command and envelope server-side. It never queues a client-supplied
+serialized envelope, class name, or stamps.
+
 ```php-inline
 final readonly class SymfonyMessageSerializer implements SerializerInterface
 {

@@ -23,6 +23,7 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
@@ -173,25 +174,64 @@ final class OAuthHttpTest extends UnitTestCase
     }
 
     #[DataProvider('downstreamStatuses')]
-    public function test_that_successful_authorization_returns_the_downstream_response_unchanged(int $status): void
+    public function test_that_successful_authorization_forwards_without_the_bearer_header_and_preserves_the_response(int $status): void
     {
         $factory = new HttpFactory();
+        $claims = OAuthFixture::claims();
         $validator = $this->createMock(OAuthTokenValidator::class);
-        $validator->expects(self::once())->method('validate')->willReturn(OAuthFixture::claims());
-        $handedOff = false;
+        $validator->expects(self::once())->method('validate')->willReturn($claims);
+        $identity = null;
         $handoff = $this->createMock(OAuthClaimsHandoff::class);
-        $handoff->expects(self::once())->method('accept')->willReturnCallback(function () use (&$handedOff): void { $handedOff = true; });
+        $handoff->expects(self::once())->method('accept')->with($claims)->willReturnCallback(function () use (&$identity, $claims): void {
+            $identity = $claims;
+        });
         $diagnostics = $this->createMock(OAuthDiagnostics::class);
         $diagnostics->expects(self::never())->method('record');
-        $request = new ServerRequest('POST', 'https://resource.test/mcp?q=ordinary', ['Authorization' => 'Bearer token', 'Content-Type' => 'application/json'], '{}');
+        $request = (new ServerRequest('POST', 'https://resource.test/mcp?q=ordinary', ['aUtHoRiZaTiOn' => 'Bearer dummy-token', 'Content-Type' => 'application/json'], '{}'))
+            ->withQueryParams(['q' => 'ordinary'])
+            ->withAttribute('route', 'fixture');
         $expected = new Response($status, ['X-Consumer' => 'yes'], 'consumer body');
         $handler = $this->createMock(RequestHandlerInterface::class);
-        $handler->expects(self::once())->method('handle')->with($request)->willReturnCallback(function () use (&$handedOff, $expected): Response {
-            self::assertTrue($handedOff);
+        $handler->expects(self::once())->method('handle')->willReturnCallback(function (ServerRequestInterface $forwardedRequest) use (&$identity, $claims, $expected, $request): Response {
+            self::assertSame($claims, $identity);
+            self::assertFalse($forwardedRequest->hasHeader('Authorization'));
+            self::assertEquals($request->withoutHeader('Authorization'), $forwardedRequest);
+            self::assertSame($request->getBody(), $forwardedRequest->getBody());
             return $expected;
         });
         $server = new OAuthResourceServer(OAuthFixture::requirements(), $validator, $handoff, $diagnostics);
         self::assertSame($expected, (new OAuthMiddleware($server, OAuthScopeSet::fromArray(['mcp:read']), new OAuthResponseFactory($factory, $factory)))->process($request, $handler));
+    }
+
+    #[DataProvider('authenticationFailures')]
+    public function test_that_validation_or_identity_handoff_failure_prevents_dispatch(OAuthFailure $failure, int $status): void
+    {
+        $factory = new HttpFactory();
+        $validator = $this->createMock(OAuthTokenValidator::class);
+        $validation = $validator->expects(self::once())->method('validate');
+        $handoff = $this->createMock(OAuthClaimsHandoff::class);
+        if ($failure === OAuthFailure::INVALID_TOKEN) {
+            $validation->willThrowException(new OAuthTokenRejected());
+            $handoff->expects(self::never())->method('accept');
+        } else {
+            $validation->willReturn(OAuthFixture::claims());
+            $handoff->expects(self::once())->method('accept')->willThrowException(new RuntimeException('Fixture handoff failed'));
+        }
+        $diagnostics = $this->createMock(OAuthDiagnostics::class);
+        $diagnostics->expects(self::once())->method('record')->with($failure);
+        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler->expects(self::never())->method('handle');
+        $server = new OAuthResourceServer(OAuthFixture::requirements(), $validator, $handoff, $diagnostics);
+        $request = new ServerRequest('POST', OAuthFixture::RESOURCE, ['Authorization' => 'Bearer dummy-token']);
+        $middleware = new OAuthMiddleware($server, OAuthScopeSet::fromArray(['mcp:read']), new OAuthResponseFactory($factory, $factory));
+
+        self::assertSame($status, $middleware->process($request, $handler)->getStatusCode());
+    }
+
+    public static function authenticationFailures(): iterable
+    {
+        yield 'invalid token' => [OAuthFailure::INVALID_TOKEN, 401];
+        yield 'failed identity handoff' => [OAuthFailure::INTERNAL_ERROR, 500];
     }
 
     public static function downstreamStatuses(): iterable

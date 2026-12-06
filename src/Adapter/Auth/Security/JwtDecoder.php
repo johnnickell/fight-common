@@ -61,7 +61,7 @@ final class JwtDecoder implements TokenDecoder
             $constraints = $this->configuration->validationConstraints();
 
             if (!$this->configuration->validator()->validate($token, ...$constraints)) {
-                throw new DomainException('Token invalid at this time');
+                throw new DomainException('Token signature is invalid');
             }
 
             assert($token instanceof Plain);
