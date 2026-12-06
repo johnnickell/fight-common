@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | in-progress | — |
+| Ready Frontier | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -94,6 +94,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 10 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | — (standalone bug) | done | — | [PR #392](https://github.com/johnnickell/fight-common/pull/392) |
 | 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | done | — | [PR #394](https://github.com/johnnickell/fight-common/pull/394) |
 | 12 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-common/pull/393) |
+| 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | done | — | — |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
