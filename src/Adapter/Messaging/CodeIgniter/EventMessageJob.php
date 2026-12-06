@@ -28,11 +28,7 @@ final class EventMessageJob extends BaseJob
             throw new InvalidArgumentException('Queued payload kind must be event.');
         }
 
-        $serializedMessage = $this->data['message'] ?? null;
-
-        if (!is_array($serializedMessage)) {
-            throw new InvalidArgumentException('Queued payload message must be an array.');
-        }
+        $serializedMessage = QueuedMessagePayload::decode($this->data);
 
         $handler = CoreServices::get(self::HANDLER_SERVICE);
 
