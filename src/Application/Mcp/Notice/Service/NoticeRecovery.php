@@ -48,7 +48,11 @@ final readonly class NoticeRecovery
         $state = $query->continuation() === null ? null : $this->restore($query->continuation(), $binding);
         $position = $state['position'] ?? 0;
         $scopes = array_values(array_intersect($query->selection()->scopes(), $access->selection()->scopes()));
-        $window = $this->noticeRecoveryReader->readWindow($scopes, $position, $query->scanLimit());
+        $window = $this->noticeRecoveryReader->readWindow(
+            $query->startAtCurrent() ? [] : $scopes,
+            $position,
+            $query->scanLimit()
+        );
         if ($state !== null && ($state['namespace'] !== $window->namespace() || $position > $window->highWater())) {
             throw new DomainException('Notice recovery requires restart.');
         }
