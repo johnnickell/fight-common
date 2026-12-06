@@ -49,5 +49,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00274](00274-TASK.md) | Reject invalid one-off scheduler dates and times | done | — |
 | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | ready-for-agent | — |
 | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | ready-for-agent | — |
-| [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | in-progress | — |
+| [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | done | — |
 <!-- /planning:records -->
