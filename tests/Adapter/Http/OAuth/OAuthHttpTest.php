@@ -142,7 +142,7 @@ final class OAuthHttpTest extends UnitTestCase
     }
 
     #[DataProvider('nonBearerRequests')]
-    public function test_that_absent_and_hmac_credentials_do_not_dispatch_to_the_protected_handler(?string $scheme): void
+    public function test_that_absent_and_unsupported_credentials_return_a_bearer_challenge_without_dispatch(?string $scheme): void
     {
         $factory = new HttpFactory();
         $validator = $this->createMock(OAuthTokenValidator::class);
@@ -156,15 +156,20 @@ final class OAuthHttpTest extends UnitTestCase
         $server = new OAuthResourceServer(OAuthFixture::requirements(), $validator, $handoff, $diagnostics);
         $request = new ServerRequest('POST', OAuthFixture::RESOURCE, $scheme === null ? [] : ['Authorization' => $scheme]);
         $response = (new OAuthMiddleware($server, OAuthScopeSet::fromArray(['mcp:read']), new OAuthResponseFactory($factory, $factory)))->process($request, $handler);
-        self::assertSame(401, $response->getStatusCode());
+        self::assertSame(
+            [401, 'Bearer resource_metadata="https://resource.test/.well-known/oauth-protected-resource/mcp", scope="mcp:read"'],
+            [$response->getStatusCode(), $response->getHeaderLine('WWW-Authenticate')]
+        );
         self::assertSame('', (string) $response->getBody());
-        self::assertSame('Bearer resource_metadata="https://resource.test/.well-known/oauth-protected-resource/mcp", scope="mcp:read"', $response->getHeaderLine('WWW-Authenticate'));
     }
 
     public static function nonBearerRequests(): iterable
     {
         yield 'missing' => [null];
         yield 'signed request scheme' => ['HMAC-SHA256'];
+        yield 'extension scheme with token68' => ['Example+Auth fixture'];
+        yield 'parameterized Digest' => ['Digest username="fixture", realm="local"'];
+        yield 'quoted delimiter in Digest' => ['Digest realm="local, \\"fixture\\"", algorithm=SHA-256'];
     }
 
     #[DataProvider('downstreamStatuses')]
