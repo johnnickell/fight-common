@@ -155,8 +155,10 @@ final class NoticeRecoveryTest extends UnitTestCase
     public function test_that_live_start_establishes_current_boundary_without_replay_or_inherited_historical_loss(): void
     {
         $noticeRecoveryReader = $this->mock(NoticeRecoveryReader::class); $codec = $this->codec();
-        $noticeRecoveryReader->shouldReceive('readWindow')->with(['scope'], 0, 100)->andReturn(new NoticeRecoveryWindow(self::NS, 50, 40, [$this->row(41)]));
-        $noticeRecoveryReader->shouldReceive('readWindow')->with(['scope'], 50, 100)->andReturn(new NoticeRecoveryWindow(self::NS, 50, 40, []));
+        $noticeRecoveryReader->shouldReceive('readWindow')->once()->with([], 0, 100)
+            ->andReturn(new NoticeRecoveryWindow(self::NS, 50, 40, []));
+        $noticeRecoveryReader->shouldReceive('readWindow')->once()->with(['scope'], 50, 100)
+            ->andReturn(new NoticeRecoveryWindow(self::NS, 50, 40, []));
         $recovery = new NoticeRecovery($noticeRecoveryReader, $codec); $selection = NoticeSelection::create(['scope']);
         $query = new RecoverNotices($selection, startAtCurrent: true);
         self::assertTrue($query->startAtCurrent());
