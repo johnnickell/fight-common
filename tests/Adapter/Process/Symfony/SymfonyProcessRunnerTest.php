@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\Process\Symfony;
 
+use Fight\Common\Adapter\Process\Symfony\LinuxShellProcess;
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;
 use Fight\Common\Application\Process\Exception\ProcessException;
 use Fight\Common\Application\Process\Process;
@@ -15,9 +16,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process as SymfonyProcess;
 
 #[CoversClass(SymfonyProcessRunner::class)]
+#[CoversClass(LinuxShellProcess::class)]
 class SymfonyProcessRunnerTest extends UnitTestCase
 {
     // -------------------------------------------------------------------------
@@ -89,6 +92,73 @@ class SymfonyProcessRunnerTest extends UnitTestCase
 
         self::assertSame('standard output', $stdout);
         self::assertSame('error output', $stderr);
+    }
+
+    public function test_that_timed_containment_preserves_shell_input_output_and_placeholder_values(): void
+    {
+        $output = '';
+        $runner = new SymfonyProcessRunner();
+        $runner->attach(new Process(
+            command: <<<'SH'
+IFS= read -r value
+printf '%s\n' "${:FIGHT_TEST_VALUE}" "$value"
+SH,
+            environment: ['FIGHT_TEST_VALUE' => "first line's value\nsecond line"],
+            input: "stdin\n",
+            stdout: static function (string $data) use (&$output): void {
+                $output .= $data;
+            },
+            requiresContainment: true
+        ));
+        $runner->run();
+
+        self::assertSame("first line's value\nsecond line\nstdin\n", $output);
+    }
+
+    public function test_that_timed_containment_refuses_a_factory_before_it_can_launch(): void
+    {
+        $runner = new SymfonyProcessRunner(processFactory: static function (): never {
+            self::fail('An unverified factory must not be called for contained jobs');
+        });
+        $runner->attach(new Process('echo must-not-start', requiresContainment: true));
+
+        self::expectException(ProcessException::class);
+        self::expectExceptionMessage('Timed shell jobs require the built-in Linux launcher');
+        $runner->run(ProcessErrorBehavior::IGNORE);
+    }
+
+    public function test_that_an_untimed_containment_request_keeps_the_custom_factory(): void
+    {
+        $process = $this->makeSuccessfulProcessMock();
+        $runner = new SymfonyProcessRunner(processFactory: static fn(): SymfonyProcess => $process);
+        $runner->attach(new Process('echo hello', timeout: null, requiresContainment: true));
+        $runner->run();
+
+        $process->shouldHaveReceived('start')->once();
+    }
+
+    public function test_that_contained_startup_failure_keeps_the_original_cause(): void
+    {
+        $runner = new SymfonyProcessRunner();
+        $runner->attach(new Process('echo not started', directory: '/dev/null', requiresContainment: true));
+
+        self::expectException(ProcessException::class);
+        self::expectExceptionMessage('The provided cwd "/dev/null" does not exist');
+        $runner->run();
+    }
+
+    public function test_that_contained_timeout_preserves_the_original_cause(): void
+    {
+        $runner = new SymfonyProcessRunner();
+        $runner->attach(new Process('sleep 10; :', timeout: 0.3, outputDisabled: true, requiresContainment: true));
+
+        try {
+            $runner->run();
+            self::fail('Expected the shell to time out');
+        } catch (ProcessException $processException) {
+            self::assertInstanceOf(ProcessTimedOutException::class, $processException->getPrevious());
+            self::assertStringContainsString('"sleep 10; :"', $processException->getMessage());
+        }
     }
 
     public function test_that_default_factory_reports_process_failure(): void

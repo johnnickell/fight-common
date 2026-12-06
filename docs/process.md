@@ -65,6 +65,7 @@ $process = new Process(
 | `stdout()` | `callable\|null` | Called for each chunk of stdout output |
 | `stderr()` | `callable\|null` | Called for each chunk of stderr output |
 | `isOutputDisabled()` | `bool` | Whether output capturing is disabled |
+| `requiresContainment()` | `bool` | Whether a timed command requires foreground process cleanup |
 
 ---
 
@@ -181,9 +182,18 @@ started up to the concurrency limit; as they finish, the next queued process is 
 If a run fails with an exception, the adapter attempts to stop each tracked process and discards the
 remaining queue before propagating the original failure. A stop exception is reported separately to
 the configured logger (or PHP's error log if no logger is available or it throws). A process whose
-stop failed may still be running. Symfony's stop operation does not guarantee that a shell's child
-processes are stopped. Attach new processes for the next run; queued commands from the failed run
-will not start later.
+stop failed may still be running. Attach new processes for the next run; queued commands from the
+failed run will not start later.
+
+The scheduler requests containment for timed shell jobs. The built-in Linux launcher starts each
+such command in its own session and waits for the shell and its foreground workers to stop on
+failure. Linux containers and VMs are the supported baseline. They need `ext-posix`, util-linux
+`setsid` at `/usr/bin/setsid`, and readable `/proc` for the same PID namespace. PHP must not use
+Symfony's `--enable-sigchild` fallback or have another handler reaping Symfony's children.
+WSL is secondary and has not been verified; native macOS is not supported for this path yet.
+Unsupported configurations and custom Symfony process factories are refused before launch;
+there is no fallback to an uncontained timed shell. Deliberately detached workers are outside
+this guarantee. Other commands, including untimed ones, keep their existing behavior.
 
 ```php
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;

@@ -49,8 +49,8 @@ $scheduler = Scheduler::withProcessRunner(
 );
 ```
 
-Command jobs are described with `ProcessBuilder::shellCommand()` and executed through the
-Application-owned `ProcessRunner` port. The named factory is the supported construction path, even if the
+Command jobs use a `Process` descriptor and execute through the Application-owned `ProcessRunner` port.
+A custom runner must honor the descriptor's timed containment request or decline to launch it. The named factory is the supported construction path, even if the
 schedule contains only callable jobs. Select the runner in the application composition root.
 
 If upgrading from the legacy constructor or its implicit Symfony bridge, update the service configuration and
@@ -137,9 +137,15 @@ a `DEBUG` entry is written to the logger. If the scheduler itself holds the lock
 via a recursive call), a `RuntimeException` is caught, logged as an error, and the job
 is skipped.
 
-On timeout, `SymfonyProcessRunner` attempts to stop tracked processes and discards queued commands before
-the scheduler reports the timeout and releases the job's lock. Later due jobs start under their own locks.
-A shell's worker may outlive the tracked shell, so this lock is not a guarantee of process-tree cleanup.
+On timeout, `SymfonyProcessRunner` stops the job's shell and foreground workers and discards queued
+commands before the scheduler reports the timeout and releases the job's lock. Later due jobs start
+under their own locks. Deliberately detached workers are not covered.
+
+With `SymfonyProcessRunner`, timed shell jobs use the built-in [Linux launcher](../process/index.md#symfonyprocessrunner). Linux containers
+and VMs are the supported baseline; WSL is secondary and unverified, and native macOS is deferred.
+On a host without the required launcher support, or with a custom Symfony process factory, the runner
+reports failure before starting the job. The job is not run without containment. Callable jobs and
+`maxRuntime` (the stale-lock guard) are unchanged.
 
 ---
 

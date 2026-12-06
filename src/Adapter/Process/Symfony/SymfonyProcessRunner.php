@@ -256,17 +256,26 @@ final class SymfonyProcessRunner implements ProcessRunner
      */
     private function exchangeProcess(Process $process): SymfonyProcess
     {
-        if ($this->processFactory instanceof Closure) {
-            return ($this->processFactory)($process);
-        }
+        if ($process->requiresContainment() && $process->timeout() > 0.0) {
+            $symfonyProcess = LinuxShellProcess::forDescriptor($process);
+            if ($this->processFactory !== null || !$symfonyProcess->supportsContainment()) {
+                throw new ProcessException(
+                    'Timed shell jobs require the built-in Linux launcher with setsid, ext-posix and procfs'
+                );
+            }
+        } else {
+            if ($this->processFactory instanceof Closure) {
+                return ($this->processFactory)($process);
+            }
 
-        $symfonyProcess = SymfonyProcess::fromShellCommandline(
-            $process->command(),
-            $process->directory(),
-            $process->environment(),
-            $process->input(),
-            $process->timeout()
-        );
+            $symfonyProcess = SymfonyProcess::fromShellCommandline(
+                $process->command(),
+                $process->directory(),
+                $process->environment(),
+                $process->input(),
+                $process->timeout()
+            );
+        }
 
         if ($process->isOutputDisabled()) {
             $symfonyProcess->disableOutput();

@@ -11,7 +11,7 @@ use DateTimeZone;
 use Fight\Common\Application\Mail\Exception\MailException;
 use Fight\Common\Application\Mail\MailService;
 use Fight\Common\Application\Mail\Message\MailMessage;
-use Fight\Common\Application\Process\ProcessBuilder;
+use Fight\Common\Application\Process\Process;
 use Fight\Common\Application\Process\ProcessRunner;
 use Fight\Common\Application\Scheduler\Exception\LockException;
 use Fight\Common\Application\Scheduler\Exception\SchedulerException;
@@ -256,11 +256,12 @@ final class Scheduler
      */
     private function runCommand(array $job): void
     {
-        $process = ProcessBuilder::create()
-            ->shellCommand($job['command'])
-            ->stdout(fn(string $outputChunk) => $this->writeLine($outputChunk, $job))
-            ->stderr(fn(string $outputChunk) => $this->writeLine($outputChunk, $job))
-            ->getProcess();
+        $process = new Process(
+            command:             $job['command'],
+            stdout:              fn(string $outputChunk) => $this->writeLine($outputChunk, $job),
+            stderr:              fn(string $outputChunk) => $this->writeLine($outputChunk, $job),
+            requiresContainment: true
+        );
 
         $this->processRunner->attach($process);
         $this->processRunner->run();

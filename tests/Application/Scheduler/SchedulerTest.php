@@ -68,6 +68,8 @@ class SchedulerTest extends UnitTestCase
         $output = ob_get_clean();
 
         self::assertSame('printf "hello" && printf "error" >&2', $process?->command());
+        self::assertTrue($process?->requiresContainment());
+        self::assertSame(60.0, $process->timeout());
         self::assertSame("standard output\nstandard error\n", $output);
     }
 

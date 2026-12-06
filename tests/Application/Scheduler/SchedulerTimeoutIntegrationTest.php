@@ -7,6 +7,8 @@ namespace Fight\Test\Common\Application\Scheduler;
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;
 use Fight\Common\Application\Process\Exception\ProcessException;
 use Fight\Common\Application\Process\Process;
+use Fight\Common\Application\Process\ProcessErrorBehavior;
+use Fight\Common\Application\Process\ProcessRunner;
 use Fight\Common\Application\Scheduler\Scheduler;
 use Fight\Common\Domain\Value\DateTime\Timezone;
 use Fight\Test\Common\TestCase\UnitTestCase;
@@ -23,22 +25,54 @@ final class SchedulerTimeoutIntegrationTest extends UnitTestCase
         $directory = sys_get_temp_dir().'/scheduler-'.bin2hex(random_bytes(8));
         mkdir($directory);
 
-        $first = self::lockProbeCommand($directory, 'first', 5);
-        $timedProcess = SymfonyProcess::fromShellCommandline($first, timeout: 1.0);
-        $runner = new SymfonyProcessRunner(processFactory: static fn(Process $process): SymfonyProcess =>
-            $process->command() === $first ? $timedProcess : SymfonyProcess::fromShellCommandline($process->command()));
+        $first = 'echo $$ > '.escapeshellarg($directory.'/shell-pid').'; '.self::lockProbeCommand($directory, 'first', 3);
+        $runner = new readonly class ($first, new SymfonyProcessRunner()) implements ProcessRunner {
+            public function __construct(private string $first, private ProcessRunner $runner)
+            {
+            }
+
+            public function attach(Process $process): void
+            {
+                // Shorten only the timeout; use the same runner and containment request as production.
+                $this->runner->attach(new Process(
+                    command: $process->command(),
+                    timeout: $process->command() === $this->first ? 1.0 : $process->timeout(),
+                    stdout: $process->stdout(),
+                    stderr: $process->stderr(),
+                    requiresContainment: $process->requiresContainment()
+                ));
+            }
+
+            public function run(?ProcessErrorBehavior $errorBehavior = null): void
+            {
+                $this->runner->run($errorBehavior);
+            }
+
+            public function clear(): void
+            {
+                $this->runner->clear();
+            }
+        };
+        $unrelated = new SymfonyProcess(['sleep', '10']);
+        $unrelated->start();
 
         $errors = [];
         $logger = $this->mock(LoggerInterface::class);
         $logger->shouldReceive('error')->andReturnUsing(
-            static function (string $message, array $context) use ($directory, $timedProcess, &$errors): void {
+            static function (string $message, array $context) use ($directory, $unrelated, &$errors): void {
                 $lock = fopen($directory.'/first.lock', 'rb');
                 self::assertIsResource($lock);
                 $firstLockHeld = !flock($lock, LOCK_EX | LOCK_NB);
                 fclose($lock);
                 $failure = $context['exception'];
                 self::assertInstanceOf(ProcessException::class, $failure);
-                $errors[] = [get_debug_type($failure->getPrevious()), $firstLockHeld, $timedProcess->isRunning()];
+                $errors[] = [
+                    get_debug_type($failure->getPrevious()),
+                    $firstLockHeld,
+                    self::isLive((int) file_get_contents($directory.'/shell-pid')),
+                    self::isLive((int) file_get_contents($directory.'/worker-pid')),
+                    $unrelated->isRunning()
+                ];
             }
         );
 
@@ -54,19 +88,33 @@ final class SchedulerTimeoutIntegrationTest extends UnitTestCase
                 "first:first.lock\nsecond:second.lock\nthird:third.lock\n",
                 file_get_contents($directory.'/starts')
             );
-            self::assertSame([[ProcessTimedOutException::class, true, false]], $errors);
             foreach (['first', 'second', 'third'] as $job) {
                 $lock = fopen($directory.'/'.$job.'.lock', 'rb');
                 self::assertIsResource($lock);
                 self::assertTrue(flock($lock, LOCK_EX | LOCK_NB));
                 fclose($lock);
             }
+            if (in_array(true, array_slice($errors[0] ?? [], 2, 2), true)) {
+                // Let the harmless foreground probe finish before removing its files on a regression.
+                sleep(3);
+            }
+            self::assertFileDoesNotExist($directory.'/first-finished');
+            self::assertSame([[ProcessTimedOutException::class, true, false, false, true]], $errors);
         } finally {
+            $unrelated->stop(0);
             foreach (glob($directory.'/*') ?: [] as $path) {
                 unlink($path);
             }
             rmdir($directory);
         }
+    }
+
+    private static function isLive(int $pid): bool
+    {
+        self::assertGreaterThan(0, $pid);
+        $status = @file_get_contents('/proc/'.$pid.'/status');
+
+        return $status !== false && preg_match('/^State:\s+[ZX]/m', $status) !== 1;
     }
 
     private static function lockProbeCommand(string $directory, string $job, int $seconds = 0): string
@@ -82,9 +130,13 @@ foreach (glob($directory.'/*.lock') as $path) {
     fclose($lock);
 }
 file_put_contents($directory.'/starts', $job.':'.implode(',', $heldLocks)."\n", FILE_APPEND | LOCK_EX);
-sleep((int) $seconds);
+if ((int) $seconds > 0) {
+    file_put_contents($directory.'/worker-pid', (string) getmypid());
+    sleep((int) $seconds);
+    file_put_contents($directory.'/first-finished', 'worker survived its timeout');
+}
 PHP;
 
-        return 'exec '.implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-r', $probe, $directory, $job, (string) $seconds]));
+        return implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-r', $probe, $directory, $job, (string) $seconds])).'; :';
     }
 }
