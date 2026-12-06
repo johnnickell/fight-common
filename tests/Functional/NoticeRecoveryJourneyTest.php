@@ -68,6 +68,32 @@ final class NoticeRecoveryJourneyTest extends UnitTestCase
         self::assertSame([], $fixture->diagnostics);
     }
 
+    public function test_that_opening_ignores_malformed_history_but_can_poll_after_a_new_commit(): void
+    {
+        $tables = new DbalNoticeTables();
+        $connection = $this->database('sqlite', $tables);
+        $writer = new NoticeFixture($connection, $tables);
+        $queryBus = (new NoticeRecoveryFixture($connection, tables: $tables))->queryBus;
+        $selection = NoticeSelection::create(['scope']);
+        $writer->record(['id' => 'before-opening']);
+        $history = $queryBus->fetch(new RecoverNotices($selection));
+        self::assertSame('before-opening', $history->notices()[0]->notice()->id());
+
+        $noticeTable = $tables->noticeTable()->quoted($connection->getDatabasePlatform());
+        self::assertSame(1, $connection->update($noticeTable, ['payload' => '{'], ['position' => 1]));
+        $opening = $queryBus->fetch(new RecoverNotices($selection, startAtCurrent: true));
+        self::assertSame([], $opening->notices());
+        self::assertSame('complete', $opening->status());
+
+        $writer->record(['id' => 'after-opening']);
+        $poll = $queryBus->fetch(new RecoverNotices($selection, $opening->continuation()));
+        self::assertSame(['after-opening'], array_column($poll->toArray()['notices'], 'id'));
+        self::assertSame('complete', $poll->status());
+
+        $this->expectException(NoticeReadFailed::class);
+        $queryBus->fetch(new RecoverNotices($selection));
+    }
+
     #[DataProvider('partialRecovery')]
     public function test_that_current_grants_context_integrity_and_hidden_loss_never_create_false_completion_or_leakage(string $backend, DbalNoticeTables $tables): void
     {
