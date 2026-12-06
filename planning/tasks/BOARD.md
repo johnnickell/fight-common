@@ -114,7 +114,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00274](00274-TASK.md) | Reject invalid one-off scheduler dates and times | — (standalone bug) | done | — | [PR #404](https://github.com/johnnickell/fight-common/pull/404) |
 | — | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | — (standalone chore) | done | — | [PR #406](https://github.com/johnnickell/fight-common/pull/406) |
 | — | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | — (standalone chore) | done | — | [PR #409](https://github.com/johnnickell/fight-common/pull/409) |
-| — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | done | — | — |
+| — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | done | — | [PR #410](https://github.com/johnnickell/fight-common/pull/410) |
 <!-- /planning:board -->
 
 ## Wayfinder
