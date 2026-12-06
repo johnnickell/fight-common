@@ -27,8 +27,9 @@ interface ProcessRunner
      * Defaults to throwing an exception when a child process fails.
      * Pass ProcessErrorBehavior::IGNORE to suppress errors.
      * Pass ProcessErrorBehavior::RETRY to retry failed processes.
+     * Reject timed commands requesting containment before launch if the runner cannot contain them.
      *
-     * @throws ProcessException When an error occurs and behavior is EXCEPTION
+     * @throws ProcessException When required containment is unavailable or an error occurs in EXCEPTION mode
      */
     public function run(?ProcessErrorBehavior $errorBehavior = null): void;
 }

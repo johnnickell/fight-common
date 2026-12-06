@@ -23,6 +23,7 @@ class ProcessTest extends UnitTestCase
         self::assertNull($process->stdout());
         self::assertNull($process->stderr());
         self::assertFalse($process->isOutputDisabled());
+        self::assertFalse($process->requiresContainment());
     }
 
     public function test_that_all_properties_can_be_set(): void
@@ -38,7 +39,8 @@ class ProcessTest extends UnitTestCase
             timeout: 120.0,
             stdout: $stdout,
             stderr: $stderr,
-            outputDisabled: true
+            outputDisabled: true,
+            requiresContainment: true
         );
 
         self::assertSame('php artisan migrate', $process->command());
@@ -49,6 +51,7 @@ class ProcessTest extends UnitTestCase
         self::assertSame($stdout, $process->stdout());
         self::assertSame($stderr, $process->stderr());
         self::assertTrue($process->isOutputDisabled());
+        self::assertTrue($process->requiresContainment());
     }
 
     public function test_that_timeout_can_be_null(): void

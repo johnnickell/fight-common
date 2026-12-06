@@ -12,6 +12,8 @@
             <directory>tests</directory>
             <exclude>tests/Functional</exclude>
             <exclude>tests/Application/FileStorage/StorageServiceIntegrationTest.php</exclude>
+            <exclude>tests/Application/Scheduler/SchedulerTimeoutIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Process/Symfony/SymfonyProcessRunnerIntegrationTest.php</exclude>
             <exclude>tests/Documentation/QuickStart/OrderProcessingComponentsTest.php</exclude>
             <exclude>tests/Adapter/Doctrine/DoctrineDataTypeConsumerContractTest.php</exclude>
             <exclude>tests/Adapter/Repository/Doctrine/DoctrineMappedStorageIntegrationTest.php</exclude>
@@ -37,6 +39,7 @@
             <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalConfiguredTaskIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Subscription/Dbal/DbalConfiguredSubscriptionIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Subscription/Dbal/DbalTaskSubscriptionBoundaryIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Http/McpSubscriptionTransportIntegrationTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/DbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/ConfiguredSqliteDbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/ConfiguredMysqlDbalEventStoreTest.php</exclude>
@@ -82,6 +85,8 @@
         </testsuite>
         <testsuite name="Integration">
             <file>tests/Application/FileStorage/StorageServiceIntegrationTest.php</file>
+            <file>tests/Application/Scheduler/SchedulerTimeoutIntegrationTest.php</file>
+            <file>tests/Adapter/Process/Symfony/SymfonyProcessRunnerIntegrationTest.php</file>
             <file>tests/Documentation/QuickStart/OrderProcessingComponentsTest.php</file>
             <file>tests/Adapter/Doctrine/DoctrineDataTypeConsumerContractTest.php</file>
             <file>tests/Adapter/Repository/Doctrine/DoctrineMappedStorageIntegrationTest.php</file>
@@ -107,6 +112,7 @@
             <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalConfiguredTaskIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Subscription/Dbal/DbalConfiguredSubscriptionIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Subscription/Dbal/DbalTaskSubscriptionBoundaryIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Http/McpSubscriptionTransportIntegrationTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/DbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/ConfiguredSqliteDbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/ConfiguredMysqlDbalEventStoreTest.php</file>

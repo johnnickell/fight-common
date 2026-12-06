@@ -59,8 +59,9 @@ The consuming application owns the entry point, schedule definitions, shared loc
 invocation cadence, output retention, alert recipients, and recovery procedure.
 
 **Dependencies.** Cron schedules use `dragonmantank/cron-expression`. Command jobs need a selected
-`ProcessRunner` adapter; the supplied runner uses Symfony Process. The `maxRuntime` guard requires
-`ext-posix`; PSR-3 logging and `MailService` failure notifications are optional.
+`ProcessRunner` adapter; the supplied Symfony runner needs Linux containment support for timed
+shell jobs. The separate `maxRuntime` guard also requires `ext-posix`. PSR-3 logging and
+`MailService` failure notifications are optional.
 
 **Install.**
 
