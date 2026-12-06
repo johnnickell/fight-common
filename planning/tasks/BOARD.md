@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | ready-for-agent | — |
+| Active Work | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
@@ -42,7 +42,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | 13 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | — (standalone bug) | ready-for-agent | — | — |

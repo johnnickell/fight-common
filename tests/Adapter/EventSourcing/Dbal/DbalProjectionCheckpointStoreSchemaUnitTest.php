@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStoreSchema;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
@@ -31,6 +32,7 @@ final class DbalProjectionCheckpointStoreSchemaUnitTest extends UnitTestCase
         );
         $connection = $this->mock(Connection::class);
         $connection->shouldReceive('createSchemaManager')->once()->andReturn($schemaManager);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
 
         (new DbalProjectionCheckpointStoreSchema(table: new DbalTableName('Order')))->install($connection);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
 
@@ -25,11 +26,11 @@ final readonly class DbalProjectionCheckpointStoreSchema
     /**
      * Returns the projection-checkpoint schema definition
      */
-    public function schema(): Schema
+    public function schema(?AbstractPlatform $platform = null): Schema
     {
         $schema = new Schema();
         $checkpointTable = $schema->createTable($this->table->schemaName());
-        $checkpointTable->addColumn('projector_name', 'string', ['length' => 255]);
+        $checkpointTable->addColumn('projector_name', 'string', DbalEventIdentityColumn::options($platform));
         $checkpointTable->addColumn('global_position', 'bigint');
         $checkpointTable->setPrimaryKey(['projector_name']);
 
@@ -50,7 +51,8 @@ final readonly class DbalProjectionCheckpointStoreSchema
         );
 
         if (!in_array($this->table->name(), $existingTables, true)) {
-            $schemaManager->createTable($this->schema()->getTable($this->table->name()));
+            $schema = $this->schema($connection->getDatabasePlatform());
+            $schemaManager->createTable($schema->getTable($this->table->name()));
         }
     }
 }

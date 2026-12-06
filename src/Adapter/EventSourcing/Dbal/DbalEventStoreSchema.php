@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema;
 
 /**
@@ -24,13 +25,15 @@ final readonly class DbalEventStoreSchema
     /**
      * Returns the event-store schema definition
      */
-    public function schema(): Schema
+    public function schema(?AbstractPlatform $platform = null): Schema
     {
         $schema = new Schema();
         $eventTable = $schema->createTable($this->tables->eventTable()->schemaName());
         $eventTable->addColumn('global_position', 'bigint');
-        $eventTable->addColumn('aggregate_name', 'string', ['length' => 255]);
-        $eventTable->addColumn('aggregate_identifier', 'string', ['length' => 255]);
+
+        $identityOptions = DbalEventIdentityColumn::options($platform);
+        $eventTable->addColumn('aggregate_name', 'string', $identityOptions);
+        $eventTable->addColumn('aggregate_identifier', 'string', $identityOptions);
         $eventTable->addColumn('stream_version', 'integer');
         $eventTable->addColumn('event_name', 'string', ['length' => 255]);
         $eventTable->addColumn('schema_version', 'integer');
@@ -62,7 +65,8 @@ final readonly class DbalEventStoreSchema
     public function install(Connection $connection): void
     {
         $schemaManager = $connection->createSchemaManager();
-        $schema = $this->schema();
+        $platform = $connection->getDatabasePlatform();
+        $schema = $this->schema($platform);
         // PostgreSQL reports case-sensitive names with DBAL quoting markers.
         // Ordinary names cannot contain these delimiters, so compare exact logical names.
         $existingTables = array_map(
@@ -76,7 +80,7 @@ final readonly class DbalEventStoreSchema
             }
         }
 
-        $positionTable = $this->tables->globalPositionTable()->quoted($connection->getDatabasePlatform());
+        $positionTable = $this->tables->globalPositionTable()->quoted($platform);
 
         if (
             false === $connection->fetchOne(

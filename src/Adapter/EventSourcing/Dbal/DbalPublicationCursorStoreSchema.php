@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
 
@@ -25,11 +26,11 @@ final readonly class DbalPublicationCursorStoreSchema
     /**
      * Returns the publication-cursor schema definition
      */
-    public function schema(): Schema
+    public function schema(?AbstractPlatform $platform = null): Schema
     {
         $schema = new Schema();
         $cursorTable = $schema->createTable($this->table->schemaName());
-        $cursorTable->addColumn('publication_name', 'string', ['length' => 255]);
+        $cursorTable->addColumn('publication_name', 'string', DbalEventIdentityColumn::options($platform));
         $cursorTable->addColumn('global_position', 'bigint');
         $cursorTable->setPrimaryKey(['publication_name']);
 
@@ -50,7 +51,8 @@ final readonly class DbalPublicationCursorStoreSchema
         );
 
         if (!in_array($this->table->name(), $existingTables, true)) {
-            $schemaManager->createTable($this->schema()->getTable($this->table->name()));
+            $schema = $this->schema($connection->getDatabasePlatform());
+            $schemaManager->createTable($schema->getTable($this->table->name()));
         }
     }
 }

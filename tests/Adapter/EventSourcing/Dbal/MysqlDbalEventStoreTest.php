@@ -14,6 +14,7 @@ use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStoreSchema;
 use Fight\Common\Domain\EventSourcing\EventMapper;
 use Fight\Common\Domain\EventSourcing\EventStore;
+use Fight\Common\Domain\EventSourcing\Exception\OptimisticConcurrencyException;
 use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
@@ -49,6 +50,42 @@ final class MysqlDbalEventStoreTest extends EventStoreConformanceTestCase
             'event_store_events',
             'event_store_global_position',
         ]));
+    }
+
+    #[TestWith(['Order', 'abc'], 'aggregate name case')]
+    #[TestWith(['order ', 'abc'], 'aggregate name trailing space')]
+    #[TestWith(['order', 'ABC'], 'identifier case')]
+    #[TestWith(['order', 'abc '], 'identifier trailing space')]
+    public function test_that_mysql_stream_identities_are_exact(string $aggregateName, string $identifier): void
+    {
+        $eventStore = $this->createEventStore(new EventMapper([new ConformanceEventMappingProvider()]));
+        $originalStream = new StreamId('order', 'abc');
+        $distinctStream = new StreamId($aggregateName, $identifier);
+        $originalMessage = $this->message('6ba7b840-9dad-11d1-80b4-00c04fd430c8', 'original');
+        $distinctMessage = $this->message('6ba7b841-9dad-11d1-80b4-00c04fd430c8', 'distinct');
+        $eventStore->append($originalStream, 0, [$originalMessage]);
+        $eventStore->append($distinctStream, 0, [$distinctMessage]);
+        $eventStore->append($originalStream, 1, [
+            $this->message('6ba7b842-9dad-11d1-80b4-00c04fd430c8', 'original next'),
+        ]);
+
+        $originalHistory = [...$eventStore->readStream($originalStream)];
+        $distinctHistory = [...$eventStore->readStream($distinctStream)];
+        self::assertSame([1, 2], array_map(static fn ($event): int => $event->streamVersion(), $originalHistory));
+        self::assertSame([1], array_map(static fn ($event): int => $event->streamVersion(), $distinctHistory));
+        self::assertEquals($originalMessage->id(), $originalHistory[0]->message()->id());
+        self::assertEquals($distinctMessage->id(), $distinctHistory[0]->message()->id());
+        self::assertCount(0, [...$eventStore->readStream(new StreamId('ORDER', 'abc'))]);
+        self::assertCount(0, [...$eventStore->readStream(new StreamId('order', 'abc  '))]);
+
+        try {
+            $eventStore->append($distinctStream, 2, [
+                $this->message('6ba7b843-9dad-11d1-80b4-00c04fd430c8', 'unexpected'),
+            ]);
+            self::fail('The expected version of another stream must not permit an append.');
+        } catch (OptimisticConcurrencyException $exception) {
+            self::assertSame(1, $exception->actualVersion());
+        }
     }
 
     public function test_that_competing_append_waits_for_the_allocation_lock_and_then_remains_contiguous(): void

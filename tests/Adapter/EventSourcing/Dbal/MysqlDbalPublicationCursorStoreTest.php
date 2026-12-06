@@ -7,8 +7,6 @@ namespace Fight\Test\Common\Adapter\EventSourcing\Dbal;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
-use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationCursorStore;
-use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationCursorStoreSchema;
 use Fight\Test\Common\TestCase\EventSourcing\DbalPublicationCursorStoreConformanceTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Group;
@@ -33,6 +31,21 @@ final class MysqlDbalPublicationCursorStoreTest extends DbalPublicationCursorSto
             getenv('FIGHT_COMMON_MYSQL_DSN'),
             'FIGHT_COMMON_MYSQL_DSN is required for the complete server-database suite.',
         );
+    }
+
+    public function test_that_mysql_publication_names_are_exact(): void
+    {
+        $cursorStore = $this->createPublicationCursorStore();
+        $cursorStore->save('orders', 11);
+        $cursorStore->save('Orders', 13);
+        $cursorStore->save('orders ', 17);
+        $cursorStore->save('orders', 19);
+
+        self::assertSame(19, $cursorStore->load('orders'));
+        self::assertSame(13, $cursorStore->load('Orders'));
+        self::assertSame(17, $cursorStore->load('orders '));
+        self::assertSame(0, $cursorStore->load('ORDERS'));
+        self::assertSame(0, $cursorStore->load('orders  '));
     }
 
     /**
