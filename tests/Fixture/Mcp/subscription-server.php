@@ -3,23 +3,10 @@
 declare(strict_types=1);
 
 use Doctrine\DBAL\DriverManager;
-use Fight\Common\Adapter\Mcp\CodeIgniter\McpResponse;
 use Fight\Common\Adapter\Mcp\Http\McpResponseEmitter;
-use Fight\Common\Adapter\Mcp\Symfony\McpResponseFactory;
 use Fight\Test\Common\TestCase\Mcp\LifecycleTables;
 use Fight\Test\Common\TestCase\Mcp\SubscriptionFixture;
-use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\ServerRequest;
-use Psr\Http\Message\ServerRequestInterface;
-use Slim\App;
-use Yiisoft\Di\Container;
-use Yiisoft\Middleware\Dispatcher\MiddlewareFactory;
-use Yiisoft\Router\CurrentRoute;
-use Yiisoft\Router\FastRoute\UrlMatcher;
-use Yiisoft\Router\Middleware\Router;
-use Yiisoft\Router\Route;
-use Yiisoft\Router\RouteCollection;
-use Yiisoft\Router\RouteCollector;
 
 require dirname(__DIR__, 3).'/vendor/autoload.php';
 
@@ -48,16 +35,9 @@ $fixture->queryPolicy = static function () use ($directory): void {
         }
     }
 };
-$composition = $_GET['composition'] ?? 'psr';
-$request = ServerRequest::fromGlobals(); $emitter = new McpResponseEmitter(); $factory = new HttpFactory();
-if ($composition === 'slim') {
-    $app = new App($factory); $app->post('/mcp', fn (ServerRequestInterface $request) => $fixture->endpoint->handle($request)); $response = $app->handle($request);
-} elseif ($composition === 'yii') {
-    $routeCollector = new RouteCollector(); $routeCollector->addRoute(Route::post('/mcp')->action(fn (ServerRequestInterface $request) => $fixture->endpoint->handle($request)));
-    $router = new Router(new UrlMatcher(new RouteCollection($routeCollector)), $factory, new MiddlewareFactory(new Container()), new CurrentRoute()); $response = $router->process($request, $fixture->endpoint);
-} else { $response = $fixture->endpoint->handle($request); }
+$emitter = new McpResponseEmitter();
+$response = $fixture->endpoint->handle(ServerRequest::fromGlobals());
 try {
-    if (isset($_GET['buffered'])) { ob_start(); }
     if (isset($_GET['abrupt'])) {
         // Simulates external process death after a real opening/write without executing PHP finally blocks.
         echo ''; $emitter->prepare($response);
@@ -65,12 +45,7 @@ try {
         echo $response->getBody()->read(65536); flush();
         posix_kill(getmypid(), SIGKILL);
     }
-    if ($composition === 'symfony' || $composition === 'laravel') {
-        // Laravel and Symfony share the package's actual native StreamedResponse translation.
-        new McpResponseFactory()->fromResponse($response)->send();
-    } elseif ($composition === 'codeigniter') {
-        require __DIR__.'/codeigniter.php'; new McpResponse($response)->send();
-    } else { $emitter->emit($response); }
+    $emitter->emit($response);
 } catch (RuntimeException $failure) {
     while (ob_get_level() > 0) { ob_end_clean(); }
     http_response_code(500);

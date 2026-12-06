@@ -20,6 +20,7 @@ final readonly class Process
      * @param callable|null              $stdout
      * @param callable|null              $stderr
      * @param boolean                    $outputDisabled
+     * @param boolean                    $requiresContainment
      */
     public function __construct(
         private string $command,
@@ -29,7 +30,8 @@ final readonly class Process
         private ?float $timeout = 60.0,
         private mixed $stdout = null,
         private mixed $stderr = null,
-        private bool $outputDisabled = false
+        private bool $outputDisabled = false,
+        private bool $requiresContainment = false
     ) {
     }
 
@@ -101,5 +103,13 @@ final readonly class Process
     public function isOutputDisabled(): bool
     {
         return $this->outputDisabled;
+    }
+
+    /**
+     * Checks whether a timed run must contain the shell and its foreground workers
+     */
+    public function requiresContainment(): bool
+    {
+        return $this->requiresContainment;
     }
 }

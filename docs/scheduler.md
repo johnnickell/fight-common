@@ -49,8 +49,8 @@ $scheduler = Scheduler::withProcessRunner(
 );
 ```
 
-Command jobs are described with `ProcessBuilder::shellCommand()` and executed through the
-Application-owned `ProcessRunner` port. The named factory is the supported construction path, even if the
+Command jobs use a `Process` descriptor and execute through the Application-owned `ProcessRunner` port.
+A custom runner must honor the descriptor's timed containment request or decline to launch it. The named factory is the supported construction path, even if the
 schedule contains only callable jobs. Select the runner in the application composition root.
 
 If upgrading from the legacy constructor or its implicit Symfony bridge, update the service configuration and
@@ -113,8 +113,11 @@ Three formats are accepted for the `$schedule` parameter:
 | Format | Example | Description |
 |---|---|---|
 | Cron expression | `'0 8 * * *'` | Standard 5-field cron, powered by `dragonmantank/cron-expression` |
-| Datetime string | `'2026-12-31 23:59:00'` | Runs once at that exact minute |
+| Datetime string | `'2026-12-31 23:59:00'` | Matches that local minute, regardless of seconds |
 | Callable | `fn() => $myCondition` | Returns `true` when the job should run |
+
+Use `Y-m-d H:i:s` for datetime strings. Invalid dates and times (for example, `2027-02-29 09:00:00` or
+`2027-01-01 24:00:00`) are rejected rather than shifted to a different minute.
 
 The callable form is useful for event-driven or condition-based scheduling:
 
@@ -135,6 +138,17 @@ with names derived from the job name (lowercased, special characters stripped):
 If another process holds the lock, the scheduler skips the job and normally logs at `DEBUG`.
 A held lock can instead trigger the [runtime guard](#max-runtime-guard). If the scheduler itself holds
 the lock (e.g., via a recursive call), it skips the job and logs a `RuntimeException` as an error.
+
+On timeout, `SymfonyProcessRunner` stops the job's shell and foreground workers in the job's Linux
+session, including workers in different process groups. It discards queued commands before the scheduler
+reports the timeout and releases the job's lock. Later due jobs start under their own locks. Deliberately
+detached workers are not covered.
+
+With `SymfonyProcessRunner`, timed shell jobs use the built-in [Linux launcher](../process/index.md#symfonyprocessrunner). Linux containers
+and VMs are the supported baseline; WSL is secondary and unverified, and native macOS is deferred.
+On a host without the required launcher support, or with a custom Symfony process factory, the runner
+reports failure before starting the job. The job is not run without containment. Callable jobs and
+`maxRuntime` (the stale-lock guard) are unchanged.
 
 ---
 

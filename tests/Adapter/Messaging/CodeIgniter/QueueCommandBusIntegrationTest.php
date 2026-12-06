@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\Messaging\CodeIgniter;
 
 use CodeIgniter\Config\Services;
+use CodeIgniter\Entity\Exceptions\CastException;
+use CodeIgniter\Queue\Exceptions\QueueException;
 use CodeIgniter\Queue\Interfaces\QueueInterface;
 use CodeIgniter\Queue\QueuePushResult;
 use DateTimeImmutable;
@@ -18,9 +20,13 @@ use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use InvalidArgumentException;
+use JsonSerializable;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Throwable;
 
@@ -51,7 +57,7 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
         }
 
         try {
-            (new CommandMessageJob(['kind' => 'command', 'message' => 'invalid']))->process();
+            (new CommandMessageJob(['kind' => 'command', 'message_json' => 'null']))->process();
             self::fail('Expected a non-array command message to be rejected.');
         } catch (InvalidArgumentException $failure) {
             self::assertSame('Queued payload message must be an array.', $failure->getMessage());
@@ -60,7 +66,7 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
         Services::override(CommandMessageJob::HANDLER_SERVICE, new \stdClass());
 
         try {
-            (new CommandMessageJob(['kind' => 'command', 'message' => []]))->process();
+            (new CommandMessageJob(['kind' => 'command', 'message_json' => '[]']))->process();
             self::fail('Expected an invalid command handler service to be rejected.');
         } catch (RuntimeException $failure) {
             self::assertSame(
@@ -72,9 +78,88 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
         }
     }
 
+    /** @param class-string<Throwable> $expectedException */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    #[TestWith(['fight-command', CastException::class], 'registered alias')]
+    #[TestWith(['not-registered', QueueException::class], 'unregistered alias')]
+    public function test_that_database_queue_keeps_native_rejection_for_an_unencodable_command(string $jobAlias, string $expectedException): void
+    {
+        $fixture = DatabaseQueueFixture::boot(['fight-command' => CommandMessageJob::class]);
+        $message = CommandMessage::create(new QueueCommandBusIntegrationCommand('command-73', 3))
+            ->withMeta(Meta::create(['amount' => INF]));
+
+        $this->expectException($expectedException);
+        try {
+            (new QueueCommandBus($fixture->queue, 'commands', $jobAlias))->dispatch($message);
+        } finally {
+            try {
+                self::assertSame(0, $fixture->countQueuedJobs());
+            } finally {
+                $fixture->close();
+            }
+        }
+    }
+
+    /** @param class-string<Throwable> $expectedException */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    #[TestWith(['fight-command', CastException::class], 'registered alias')]
+    #[TestWith(['not-registered', QueueException::class], 'unregistered alias')]
+    public function test_that_database_queue_routes_before_checking_unsupported_command_values(string $jobAlias, string $expectedException): void
+    {
+        $fixture = DatabaseQueueFixture::boot(['fight-command' => CommandMessageJob::class]);
+        $value = new class implements JsonSerializable {
+            public int $calls = 0;
+
+            public function jsonSerialize(): int
+            {
+                $this->calls++;
+
+                return 1;
+            }
+        };
+        $command = $this->mock(Command::class);
+        $command->shouldReceive('toArray')->once()->andReturn(['nested' => ['value' => $value]]);
+
+        $this->expectException($expectedException);
+        try {
+            (new QueueCommandBus($fixture->queue, 'commands', $jobAlias))->execute($command);
+        } finally {
+            try {
+                self::assertSame([0, 0], [$value->calls, $fixture->countQueuedJobs()], 'Expected no callbacks or queued jobs.');
+            } finally {
+                $fixture->close();
+            }
+        }
+    }
+
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
     public function test_that_database_queue_retries_the_exact_command_message_through_the_native_lifecycle(): void
+    {
+        $this->assertCommandLifecycle(false, 'command-73');
+    }
+
+    #[Group('server-database')]
+    #[DataProvider('mysqlPayloads')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_that_mysql_queue_delivers_and_retries_the_exact_large_command(string $reference): void
+    {
+        $this->assertCommandLifecycle(true, $reference);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function mysqlPayloads(): array
+    {
+        return [
+            'unicode'               => [str_repeat('é', 10000)],
+            'quotes and backslashes' => [str_repeat('"\\', 15000)],
+        ];
+    }
+
+    private function assertCommandLifecycle(bool $mysql, string $reference): void
     {
         $recordingBus = new QueueCommandBusRecordingSynchronousBus();
         Services::override(
@@ -83,14 +168,17 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
         );
         $fixture = DatabaseQueueFixture::boot([
             'fight-command' => CommandMessageJob::class,
-        ]);
+        ], $mysql);
+
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '3');
 
         try {
             $message = new CommandMessage(
                 MessageId::fromString('018c0f69-c5a4-7a7d-9bc7-6abddda6cb2e'),
                 new DateTimeImmutable('2026-08-29 12:34:56.123456+00:00'),
-                new QueueCommandBusIntegrationCommand('command-73', 3),
-                Meta::create(['trace_id' => 'trace-73', 'attempt' => 1]),
+                new QueueCommandBusIntegrationCommand($reference, 1.2345678901234567, [1.0, 1]),
+                Meta::create(['trace_id' => 'trace-73', 'numbers' => [1.0, 1, -0.0, PHP_INT_MAX, 123.45678901234567]]),
             );
             $commandBus = new QueueCommandBus($fixture->queue, 'commands', 'fight-command');
 
@@ -100,7 +188,6 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
             self::assertNotNull($first);
             self::assertSame('fight-command', $first->payload['job']);
             self::assertSame('command', $first->payload['data']['kind']);
-            self::assertSame($message->arraySerialize(), $first->payload['data']['message']);
             (new CommandMessageJob($first->payload['data']))->process();
             self::assertTrue($fixture->queue->done($first));
             self::assertSame([$message->arraySerialize()], array_map(
@@ -128,7 +215,7 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
             $failedJobs = $fixture->queue->listFailed('commands');
             self::assertCount(1, $failedJobs);
             self::assertSame('fight-command', $failedJobs[0]->payload['job']);
-            self::assertSame($message->arraySerialize(), $failedJobs[0]->payload['data']['message']);
+            self::assertSame($first->payload['data'], $failedJobs[0]->payload['data']);
             self::assertSame(1, $fixture->queue->retry(null, 'commands'));
 
             Services::override(
@@ -139,7 +226,6 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
 
             self::assertNotNull($retry);
             self::assertSame('fight-command', $retry->payload['job']);
-            self::assertSame($message->arraySerialize(), $retry->payload['data']['message']);
             (new CommandMessageJob($retry->payload['data']))->process();
             self::assertTrue($fixture->queue->done($retry));
             self::assertSame([], $fixture->queue->listFailed('commands'));
@@ -151,16 +237,29 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
                 $recordingBus->messages,
             ));
 
+            $legacyMessage = CommandMessage::create(new QueueCommandBusIntegrationCommand('legacy-command', 1));
+            self::assertTrue($fixture->queue->push('commands', 'fight-command', [
+                'kind'    => 'command',
+                'message' => $legacyMessage->arraySerialize(),
+            ])->getStatus());
+            $legacy = $fixture->queue->pop('commands', ['default']);
+            self::assertNotNull($legacy);
             try {
-                (new CommandMessageJob([
-                    'kind'    => 'event',
-                    'message' => $message->arraySerialize(),
-                ]))->process();
+                (new CommandMessageJob($legacy->payload['data']))->process();
+                self::fail('Expected the old command job format to be rejected.');
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('Legacy queued messages are not supported.', $error->getMessage());
+            }
+            self::assertCount(2, $recordingBus->messages);
+
+            try {
+                (new CommandMessageJob(['kind' => 'event']))->process();
                 self::fail('Expected a non-command queued payload to escape from the job.');
             } catch (InvalidArgumentException $error) {
                 self::assertSame('Queued payload kind must be command.', $error->getMessage());
             }
         } finally {
+            ini_set('serialize_precision', $precision);
             Services::reset(false);
             $fixture->close();
         }
@@ -169,18 +268,19 @@ final class QueueCommandBusIntegrationTest extends UnitTestCase
 
 final readonly class QueueCommandBusIntegrationCommand implements Command
 {
-    public function __construct(private string $reference, private int $quantity)
+    /** @param list<int|float> $numbers */
+    public function __construct(private string $reference, private int|float $quantity, private array $numbers = [])
     {
     }
 
     public static function fromArray(array $data): static
     {
-        return new static($data['reference'], $data['quantity']);
+        return new static($data['reference'], $data['quantity'], $data['numbers'] ?? []);
     }
 
     public function toArray(): array
     {
-        return ['reference' => $this->reference, 'quantity' => $this->quantity];
+        return ['reference' => $this->reference, 'quantity' => $this->quantity, 'numbers' => $this->numbers];
     }
 }
 

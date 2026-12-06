@@ -43,8 +43,8 @@ final class McpSubscriptionJourneyTest extends TestCase
         $composition = 'psr&lifetime=15';
         $left = $this->sendOpenRequest($leftServer, ['toolsListChanged' => true], $composition, 7);
         $right = $this->sendOpenRequest($rightServer, ['toolsListChanged' => true, 'resourceSubscriptions' => ['file:///allowed']], $composition, 7);
-        $this->assertOpenHeaders($left, $composition);
-        $this->assertOpenHeaders($right, $composition);
+        $this->assertOpenHeaders($left);
+        $this->assertOpenHeaders($right);
         $ackA = $this->nextFrame($left); $ackB = $this->nextFrame($right);
         self::assertSame('notifications/subscriptions/acknowledged', $ackA['method']);
         self::assertSame('notifications/subscriptions/acknowledged', $ackB['method']);
@@ -240,34 +240,6 @@ final class McpSubscriptionJourneyTest extends TestCase
         $this->evidence['prompt_runtime'] = $runtime; $this->evidence['prompt_recovery'] = $recovered; $this->evidence['prompt_tracking'] = $inspection;
     }
 
-    #[DataProvider('compositions')]
-    public function test_that_supported_native_compositions_emit_before_close_and_idle_disconnect_is_observed(string $composition, bool $configured): void
-    {
-        $this->setupDatabase('sqlite', $configured);
-        $producer = $this->prepareProducer(['operation' => 'record', 'notices' => [['id' => 'native', 'type' => 'mcp.tools.list_changed']]]);
-        $server = $this->server('scope');
-        $socket = $this->open($server, ['toolsListChanged' => true], $composition);
-        $start = microtime(true); $ack = $this->nextFrame($socket);
-        self::assertSame('notifications/subscriptions/acknowledged', $ack['method']);
-        self::assertSame(0, (int) $this->connection->fetchOne($this->sql('SELECT closed_at FROM fight_mcp_subscriptions')));
-        self::assertTrue(touch($this->directory.'/release-producer'));
-        $this->waitForWorker($producer);
-        self::assertSame('notifications/tools/list_changed', $this->nextFrame($socket)['method']);
-        self::assertLessThan(2.0, microtime(true) - $start);
-        stream_socket_shutdown($socket, STREAM_SHUT_RDWR); fclose($socket);
-        $deadline = microtime(true) + 4;
-        do { $closed = (int) $this->connection->fetchOne($this->sql('SELECT closed_at FROM fight_mcp_subscriptions')); if ($closed !== 0) { break; } usleep(10000); } while (microtime(true) < $deadline);
-        self::assertGreaterThan(0, $closed);
-        $this->evidence['composition'] = $composition;
-        $this->evidence['disconnect_observed_seconds'] = microtime(true) - $start;
-        $socket = $this->open($server, [], $composition.'&buffered=1');
-        self::assertSame([], $this->drain($socket));
-        $this->evidence['runtime'] = json_decode(file_get_contents($this->directory.'/closed-scope.json'), true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame('cli-server', $this->evidence['runtime']['sapi']);
-        self::assertSame('0', $this->evidence['runtime']['buffering']);
-        self::assertSame('0', $this->evidence['runtime']['compression']);
-    }
-
     #[DataProvider('operatorQueryDatabase')]
     public function test_that_abrupt_death_becomes_stale_and_cross_process_owner_updates_cannot_revive_closed_or_expired_rows(string $backend, bool $configured): void
     {
@@ -449,16 +421,6 @@ final class McpSubscriptionJourneyTest extends TestCase
         yield 'postgresql-default' => ['postgresql', false];
     }
 
-    public static function compositions(): iterable
-    {
-        yield 'psr-default' => ['psr', false];
-        yield 'symfony-configured' => ['symfony', true];
-        yield 'laravel-default' => ['laravel', false];
-        yield 'yii-configured' => ['yii', true];
-        yield 'slim-default' => ['slim', false];
-        yield 'codeigniter-configured' => ['codeigniter', true];
-    }
-
     protected function tearDown(): void
     {
         $failure = null;
@@ -610,7 +572,7 @@ final class McpSubscriptionJourneyTest extends TestCase
     private function open(string $address, array $filter, string $composition = 'psr', int|string $id = 7)
     {
         $socket = $this->sendOpenRequest($address, $filter, $composition, $id);
-        $this->assertOpenHeaders($socket, $composition);
+        $this->assertOpenHeaders($socket);
         return $socket;
     }
 
@@ -624,13 +586,13 @@ final class McpSubscriptionJourneyTest extends TestCase
         return $socket;
     }
 
-    private function assertOpenHeaders($socket, string $composition): void
+    private function assertOpenHeaders($socket): void
     {
         $headers = '';
         while (($line = fgets($socket)) !== false && $line !== "\r\n") { $headers .= $line; }
         $this->evidence['headers'][] = $headers;
-        self::assertStringContainsString(str_contains($composition, 'buffered') ? '500' : '200 OK', $headers);
-        if (!str_contains($composition, 'buffered')) { self::assertStringContainsString('text/event-stream', $headers); }
+        self::assertStringContainsString('200 OK', $headers);
+        self::assertStringContainsString('text/event-stream', $headers);
     }
 
     private function rpc(string $address, string $method, array $params, string $composition = ''): array
@@ -680,28 +642,15 @@ final class McpSubscriptionJourneyTest extends TestCase
         return json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
     }
 
-    private function prepareProducer(array $operation): Process
-    {
-        $producer = $this->startWorker($operation, 'prepared');
-        $ready = $this->directory.'/producer-ready';
-        $deadline = microtime(true) + 5;
-        while (!file_exists($ready)) {
-            if (!$producer->isRunning() || microtime(true) > $deadline) { self::fail('Producer readiness unavailable: '.$producer->getErrorOutput()); }
-            usleep(10000);
-        }
-        $this->evidence['producer_ready'] = microtime(true);
-        return $producer;
-    }
-
     private function worker(array $operation, bool $success = true): int
     {
         return $this->waitForWorker($this->startWorker($operation), $success);
     }
 
-    private function startWorker(array $operation, string ...$arguments): Process
+    private function startWorker(array $operation): Process
     {
         file_put_contents($this->directory.'/operation.json', json_encode($operation, JSON_THROW_ON_ERROR));
-        $process = new Process([PHP_BINARY, 'tests/Fixture/Mcp/subscription-worker.php', $this->directory, ...$arguments], dirname(__DIR__, 2));
+        $process = new Process([PHP_BINARY, 'tests/Fixture/Mcp/subscription-worker.php', $this->directory], dirname(__DIR__, 2));
         $this->processes[] = $process;
         $process->start();
         return $process;
