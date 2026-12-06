@@ -167,6 +167,7 @@ final class OAuthHttpTest extends UnitTestCase
     {
         yield 'missing' => [null];
         yield 'signed request scheme' => ['HMAC-SHA256'];
+        yield 'extension scheme with token68' => ['Example+Auth fixture'];
         yield 'parameterized Digest' => ['Digest username="fixture", realm="local"'];
         yield 'quoted delimiter in Digest' => ['Digest realm="local, \\"fixture\\"", algorithm=SHA-256'];
     }

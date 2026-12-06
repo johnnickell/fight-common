@@ -99,16 +99,15 @@ final readonly class OAuthResourceServer
      */
     private function hasUnsupportedScheme(#[SensitiveParameter] string $header): bool
     {
-        if (preg_match('/\A([A-Za-z][A-Za-z0-9_-]*)(?:[ \t]+[^,\r\n]+)?\z/', $header, $scheme) === 1) {
-            return strcasecmp($scheme[1], 'Bearer') !== 0;
-        }
-
-        // Commas can separate auth parameters or appear inside a quoted value, not just join credentials.
         $token = '[!#$%&\'*+.^_`|~0-9A-Za-z-]++';
+        $token68 = '[A-Za-z0-9._+/~-]++=*+';
+        // Commas can separate auth parameters or appear inside a quoted value, not just join credentials.
         $quotedValue = '"(?:[\t !#-\[\]-~\x80-\xff]|\x5c[\t \x21-\x7e\x80-\xff])*+"';
         $parameter = $token.'[ \t]*=[ \t]*(?:'.$token.'|'.$quotedValue.')';
 
-        return preg_match('@\A('.$token.') +'.$parameter.'(?:[ \t]*,[ \t]*'.$parameter.')*+\z@', $header, $scheme) === 1
+        $credentials = $token68.'|'.$parameter.'(?:[ \t]*,[ \t]*'.$parameter.')*+';
+
+        return preg_match('@\A('.$token.')(?: +(?:'.$credentials.'))?\z@', $header, $scheme) === 1
             && strcasecmp($scheme[1], 'Bearer') !== 0;
     }
 

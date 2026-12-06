@@ -55,6 +55,7 @@ final class OAuthResourceServerTest extends UnitTestCase
         foreach ([['Bearer'], ['Bearer '], ['Bearer\ttoken'], ['Bearer token, Bearer other'], ['Bearer token other'], ['Bearer token', 'Bearer other'], ['Bearer a=b'], ['Bearer ='], ['Bearer to%ken'], ["Bearer token\n"], ['bearer' => 'Bearer token']] as $headers) { yield [$headers, false, OAuthFailure::INVALID_REQUEST]; }
         yield 'coalesced schemes' => [['Digest realm="local", Bearer fixture'], false, OAuthFailure::INVALID_REQUEST];
         yield 'unterminated quoted parameter' => [['Digest realm="local, fixture'], false, OAuthFailure::INVALID_REQUEST];
+        yield 'malformed single quoted parameter' => [['Digest realm="local'], false, OAuthFailure::INVALID_REQUEST];
         yield 'Bearer with auth parameters' => [['Bearer realm="local", name=fixture'], false, OAuthFailure::INVALID_REQUEST];
         yield [['Bearer token'], true, OAuthFailure::INVALID_REQUEST];
         yield [[], true, OAuthFailure::INVALID_REQUEST];
