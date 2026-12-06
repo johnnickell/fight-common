@@ -65,6 +65,7 @@ $process = new Process(
 | `stdout()` | `callable\|null` | Called for each chunk of stdout output |
 | `stderr()` | `callable\|null` | Called for each chunk of stderr output |
 | `isOutputDisabled()` | `bool` | Whether output capturing is disabled |
+| `requiresContainment()` | `bool` | Whether a timed command requires foreground process cleanup |
 
 ---
 
@@ -151,9 +152,7 @@ interface ProcessRunner
 ```
 
 Processes are queued via `attach()`, then started when `run()` is called. `run()` blocks until
-the queue and active set are empty, then clears the runner. A fail-fast exception can interrupt
-that normal completion path; discard the runner after an exception rather than treating its queued
-state as reusable.
+the queue and active set are empty on success. Failure cleanup depends on the adapter.
 Pass a `ProcessErrorBehavior` to control how failures are handled (defaults to
 `EXCEPTION`).
 
@@ -180,6 +179,25 @@ enum ProcessErrorBehavior: int
 
 A queue-based, concurrent process runner built on `symfony/process`. Processes are
 started up to the concurrency limit; as they finish, the next queued process is launched.
+If a run fails with an exception, the adapter attempts to stop each tracked process and discards the
+remaining queue before propagating the original failure. A stop exception is reported separately to
+the configured logger (or PHP's error log if no logger is available or it throws). If neither
+reporting path works, cleanup still continues. A process whose stop failed may still be running. Attach new processes for the next run; queued commands from the
+failed run will not start later.
+
+The scheduler requests containment for timed shell jobs. The built-in Linux launcher starts each
+such command in its own session and waits for the shell and foreground workers in that session to
+stop on failure, even if they are in different process groups. Linux containers and VMs are the
+supported baseline. They need `ext-posix`, util-linux `setsid` at `/usr/bin/setsid`, and readable
+`/proc` for the same PID namespace. The launcher uses `/usr/bin/perl` with `syscall.ph` to open and
+signal through Linux process descriptors (pidfds). A pidfd keeps signals from reaching an unrelated
+process if the operating system reuses a process ID. The kernel and container policy must allow
+pidfd signaling. PHP must not use Symfony's `--enable-sigchild` fallback or have another handler
+reaping Symfony's children.
+WSL is secondary and has not been verified; native macOS is not supported for this path yet.
+Unsupported configurations and custom Symfony process factories are refused before launch;
+there is no fallback to an uncontained timed shell. Deliberately detached workers are outside
+this guarantee. Other commands, including untimed ones, keep their existing behavior.
 
 ```php
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;

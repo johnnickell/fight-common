@@ -31,6 +31,7 @@ final class SymfonyProcessRunner implements ProcessRunner
      * @var array<int, array{iteration: int, original: Process, process: SymfonyProcess}>
      */
     private array $processes = [];
+    private bool $stopping = false;
     private readonly int $delay;
 
     /**
@@ -80,13 +81,19 @@ final class SymfonyProcessRunner implements ProcessRunner
     {
         $errorBehavior ??= ProcessErrorBehavior::EXCEPTION;
 
-        while (!$this->queue->isEmpty()) {
-            $this->init($errorBehavior);
-            $this->tick($errorBehavior);
-        }
+        try {
+            while (!$this->queue->isEmpty()) {
+                $this->init($errorBehavior);
+                $this->tick($errorBehavior);
+            }
 
-        while ($this->processes !== []) {
-            $this->tick($errorBehavior);
+            while ($this->processes !== []) {
+                $this->tick($errorBehavior);
+            }
+        } catch (Throwable $throwable) {
+            $this->stop();
+
+            throw $throwable;
         }
 
         $this->clear();
@@ -228,6 +235,10 @@ final class SymfonyProcessRunner implements ProcessRunner
         $stdoutType = SymfonyProcess::OUT;
 
         $process->start(function ($outputType, $outputChunk) use ($stdout, $stderr, $stdoutType): void {
+            if ($this->stopping) {
+                return;
+            }
+
             if ($outputType === $stdoutType) {
                 if ($stdout !== null) {
                     call_user_func($stdout, $outputChunk);
@@ -245,17 +256,26 @@ final class SymfonyProcessRunner implements ProcessRunner
      */
     private function exchangeProcess(Process $process): SymfonyProcess
     {
-        if ($this->processFactory instanceof Closure) {
-            return ($this->processFactory)($process);
-        }
+        if ($process->requiresContainment() && $process->timeout() > 0.0) {
+            $symfonyProcess = LinuxShellProcess::forDescriptor($process);
+            if ($this->processFactory !== null || !$symfonyProcess->supportsContainment()) {
+                throw new ProcessException(
+                    'Timed shell jobs require the built-in Linux launcher with setsid, ext-posix, procfs and pidfds'
+                );
+            }
+        } else {
+            if ($this->processFactory instanceof Closure) {
+                return ($this->processFactory)($process);
+            }
 
-        $symfonyProcess = SymfonyProcess::fromShellCommandline(
-            $process->command(),
-            $process->directory(),
-            $process->environment(),
-            $process->input(),
-            $process->timeout()
-        );
+            $symfonyProcess = SymfonyProcess::fromShellCommandline(
+                $process->command(),
+                $process->directory(),
+                $process->environment(),
+                $process->input(),
+                $process->timeout()
+            );
+        }
 
         if ($process->isOutputDisabled()) {
             $symfonyProcess->disableOutput();
@@ -278,19 +298,54 @@ final class SymfonyProcessRunner implements ProcessRunner
     }
 
     /**
-     * Ends all running processes
+     * Attempts to stop every tracked process and discards queued commands
      */
     private function stop(): void
     {
-        foreach ($this->processes as $processData) {
-            /**
-             * @var SymfonyProcess $process
-             */
-            $process = $processData['process'];
-            $process->stop(0);
+        // Symfony drains output while stopping; user callbacks must not interrupt cleanup.
+        $this->stopping = true;
+
+        try {
+            foreach (array_keys($this->processes) as $pid) {
+                try {
+                    try {
+                        $this->processes[$pid]['process']->stop(0);
+                    } finally {
+                        // Releasing a factory-supplied process can call its stop method again.
+                        unset($this->processes[$pid]);
+                    }
+                } catch (Throwable $stopFailure) {
+                    $this->reportStopFailure($pid, $stopFailure);
+                }
+            }
+        } finally {
+            $this->clear();
+            $this->stopping = false;
+        }
+    }
+
+    /**
+     * Reports a failed stop without interrupting cleanup or replacing the run failure
+     */
+    private function reportStopFailure(int $pid, Throwable $stopFailure): void
+    {
+        $message = sprintf('[Process]: Could not stop process %d; it may still be running', $pid);
+
+        try {
+            if ($this->logger instanceof LoggerInterface) {
+                $this->logger->error($message, ['exception' => $stopFailure]);
+
+                return;
+            }
+        } catch (Throwable) {
+            // Fall back to PHP's error log if the configured logger fails.
         }
 
-        $this->clear();
+        try {
+            error_log($message);
+        } catch (Throwable) {
+            // Reporting is best effort; the remaining stops still need to run.
+        }
     }
 
     /**
