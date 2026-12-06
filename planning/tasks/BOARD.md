@@ -41,6 +41,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | — | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
