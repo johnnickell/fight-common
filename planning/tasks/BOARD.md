@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | ready-for-agent | — |
+| Ready Frontier | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,7 +40,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | — (standalone bug) | ready-for-agent | — | — |
 | 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | ready-for-agent | — | — |
 | 12 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | — (standalone bug) | ready-for-agent | — | — |
@@ -94,6 +93,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 7 | [TASK-00240](00240-TASK.md) | Prepare Common v1.4.3 | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-common/pull/359) |
 | 7 | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | — (standalone bug) | done | — | [PR #391](https://github.com/johnnickell/fight-common/pull/391) |
 | 8 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | — (standalone bug) | done | — | [PR #363](https://github.com/johnnickell/fight-common/pull/363) |
+| 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | done | — | [PR #390](https://github.com/johnnickell/fight-common/pull/390) |
 | 9 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | — (standalone bug) | done | — | [PR #389](https://github.com/johnnickell/fight-common/pull/389) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |

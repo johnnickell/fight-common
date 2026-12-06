@@ -22,6 +22,7 @@ use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Messenger\DependencyInjection\MessengerPass;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -71,8 +72,8 @@ final class CanonicalMessengerIntegrationTest extends UnitTestCase
 
     public function test_that_canonical_messenger_buses_preserve_complete_envelopes_for_the_same_transport(): void
     {
-        $command = $this->commandMessage();
-        $event = $this->eventMessage();
+        $command = self::commandMessage();
+        $event = self::eventMessage();
         $sender = $this->mock(SenderInterface::class);
         $sender->shouldReceive('send')->twice()->andReturnUsing(
             static function (Envelope $envelope) use ($command, $event): Envelope {
@@ -167,47 +168,65 @@ final class CanonicalMessengerIntegrationTest extends UnitTestCase
         SymfonyMessageSerializer::handleUnserializeCallback('NonExistentCanonicalClassAbc');
     }
 
-    public function test_that_canonical_serializers_round_trip_complete_command_and_event_envelopes(): void
+    public static function envelopes(): iterable
     {
-        $commandEnvelope = new Envelope($this->commandMessage(), [new BusNameStamp('commands')]);
-        $eventEnvelope = new Envelope($this->eventMessage(), [new BusNameStamp('events')]);
-
-        foreach ([
-            new SymfonyMessageSerializer(new JsonSerializer()),
-        ] as $serializer) {
-            foreach ([$commandEnvelope, $eventEnvelope] as $envelope) {
-                $decoded = $serializer->decode($serializer->encode($envelope));
-
-                self::assertSame($envelope->getMessage()->toArray(), $decoded->getMessage()->toArray());
-                self::assertSame(
-                    $envelope->getMessage()->timestamp()->format('Y-m-d\\TH:i:s.uP'),
-                    $decoded->getMessage()->timestamp()->format('Y-m-d\\TH:i:s.uP'),
-                );
-                self::assertSame(
-                    $envelope->last(BusNameStamp::class)?->getBusName(),
-                    $decoded->last(BusNameStamp::class)?->getBusName(),
-                );
-            }
-        }
+        yield 'command' => [self::commandMessage(), 'commands'];
+        yield 'event' => [self::eventMessage(), 'events'];
     }
 
-    private function commandMessage(): CommandMessage
+    #[DataProvider('envelopes')]
+    public function test_that_canonical_serializer_round_trips_complete_envelopes_with_numeric_types(
+        CommandMessage|EventMessage $message,
+        string $busName,
+    ): void {
+        $envelope = new Envelope($message, [new BusNameStamp($busName)]);
+        $serializer = new SymfonyMessageSerializer(new JsonSerializer());
+
+        $decoded = $serializer->decode($serializer->encode($envelope));
+
+        self::assertSame($message->toArray(), $decoded->getMessage()->toArray());
+        self::assertSame(
+            $message->timestamp()->format('Y-m-d\\TH:i:s.uP'),
+            $decoded->getMessage()->timestamp()->format('Y-m-d\\TH:i:s.uP'),
+        );
+        self::assertSame($busName, $decoded->last(BusNameStamp::class)?->getBusName());
+    }
+
+    public function test_that_canonical_serializer_decodes_legacy_json_numbers_as_written(): void
+    {
+        $body = <<<'JSON'
+        {"@":"Fight.Common.Domain.Messaging.Command.CommandMessage","$":{
+            "id":"6ba7b842-9dad-11d1-80b4-00c04fd430c8","type":"command","timestamp":"1787574896.123456",
+            "payload_type":"Fight.Test.Common.Adapter.Messaging.Symfony.CanonicalMessengerCommand",
+            "payload":{"value":[1,1.25]},"meta":{"attempt":2}
+        }}
+        JSON;
+        $serializer = new SymfonyMessageSerializer(new JsonSerializer());
+
+        $message = $serializer->decode(['body' => $body])->getMessage();
+
+        self::assertInstanceOf(CommandMessage::class, $message);
+        self::assertSame(['value' => [1, 1.25]], $message->payload()->toArray());
+        self::assertSame(['attempt' => 2], $message->meta()->toArray());
+    }
+
+    private static function commandMessage(): CommandMessage
     {
         return new CommandMessage(
             MessageId::generate(),
             new DateTimeImmutable('2026-08-24 12:34:56.123456+00:00'),
-            new CanonicalMessengerCommand('command-value'),
-            Meta::create(['trace_id' => 'command-trace', 'attempt' => 2]),
+            new CanonicalMessengerCommand([1.0, 1, 1.25]),
+            Meta::create(['trace_id' => 'command-trace', 'attempt' => 2, 'delay' => 2.0]),
         );
     }
 
-    private function eventMessage(): EventMessage
+    private static function eventMessage(): EventMessage
     {
         return new EventMessage(
             MessageId::generate(),
             new DateTimeImmutable('2026-08-24 12:34:56.123456+00:00'),
-            new CanonicalMessengerEvent('event-value'),
-            Meta::create(['trace_id' => 'event-trace', 'attempt' => 2]),
+            new CanonicalMessengerEvent([1.0, 1, 1.25]),
+            Meta::create(['trace_id' => 'event-trace', 'attempt' => 2, 'delay' => 2.0]),
         );
     }
 
@@ -220,7 +239,8 @@ final class CanonicalMessengerIntegrationTest extends UnitTestCase
 
 final readonly class CanonicalMessengerCommand implements Command
 {
-    public function __construct(private string $value)
+    /** @param string|list<int|float> $value */
+    public function __construct(private string|array $value)
     {
     }
 
@@ -237,7 +257,8 @@ final readonly class CanonicalMessengerCommand implements Command
 
 final readonly class CanonicalMessengerEvent implements Event
 {
-    public function __construct(private string $value)
+    /** @param string|list<int|float> $value */
+    public function __construct(private string|array $value)
     {
     }
 

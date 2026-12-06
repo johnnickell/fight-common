@@ -89,6 +89,10 @@ The mapping namespace and local names combine into the stable event names
 if the PHP event classes move. Likewise, `orders` below is the stable aggregate name
 used in stream identity; it is deliberately separate from `Order::class`.
 
+New DBAL event rows preserve whole-valued floats in the payload and metadata: `1.0` reads back as a
+float, and `1` reads back as an integer. Existing rows are not rewritten; values already stored as
+integers still read as integers.
+
 Install the reference DBAL event-store schema once for the connection, then
 construct the mapper, store, and repository directly:
 
