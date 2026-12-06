@@ -21,9 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| None | — | — | — | — |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -42,7 +40,17 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00274](00274-TASK.md) | Reject invalid one-off scheduler dates and times | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
