@@ -88,15 +88,16 @@ final class LaravelBladeTemplateEngineTest extends TemplateEngineConformanceTest
         return 'native rendering failure';
     }
 
-    public function test_that_a_contract_only_view_factory_receives_the_verified_file(): void
+    public function test_that_a_contract_only_view_factory_receives_the_verified_blade_alias(): void
     {
-        $templatePath = $this->compiledTemplatesDirectory.'/greeting.blade.php';
-        self::assertIsInt(file_put_contents($templatePath, $this->renderingTemplate()));
+        $aliasPath = $this->compiledTemplatesDirectory.'/greeting.blade.php';
+        self::assertIsInt(file_put_contents($this->compiledTemplatesDirectory.'/shared.php', $this->renderingTemplate()));
+        self::assertTrue(symlink('shared.php', $aliasPath));
         $data = ['name' => 'Ada'];
         $view = $this->mock(View::class);
         $view->expects('render')->andReturn('Hello Ada');
         $viewFactory = $this->mock(ViewFactory::class);
-        $viewFactory->expects('file')->with(realpath($templatePath), $data)->andReturn($view);
+        $viewFactory->expects('file')->with($aliasPath, $data)->andReturn($view);
         $engine = new LaravelBladeTemplateEngine($viewFactory, $this->compiledTemplatesDirectory);
 
         self::assertSame('Hello Ada', $engine->render('greeting.blade.php', $data));

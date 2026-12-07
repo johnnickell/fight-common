@@ -119,33 +119,40 @@ final class TemplatingServiceProviderIntegrationTest extends UnitTestCase
         $engine->render('other.blade.php');
     }
 
-    public function test_that_blade_runs_the_named_creator_before_the_composer(): void
+    public function test_that_blade_preserves_view_construction_by_the_injected_factory(): void
     {
-        self::assertIsInt(file_put_contents(
-            $this->templatesDirectory.'/greeting.blade.php',
-            '{{ $greeting }}'
-        ));
+        $templatePath = $this->templatesDirectory.'/greeting.blade.php';
+        self::assertIsInt(file_put_contents($templatePath, '{{ $greeting }} {{ $name }}'));
 
-        $viewFactory = $this->viewFactory();
-        $viewFactory->creator('greeting', static function (View $view): void {
-            $view->with('greeting', 'Hello');
-        });
-        $viewFactory->composer('greeting', static function (View $view): void {
-            $view->with('greeting', $view->getData()['greeting'].' Ada');
-        });
+        $defaultFactory = $this->viewFactory();
+        $viewFactory = new class (
+            $defaultFactory->getEngineResolver(),
+            $defaultFactory->getFinder(),
+            $defaultFactory->getDispatcher()
+        ) extends Factory {
+            protected function viewInstance($view, $path, $data): View
+            {
+                $data['greeting'] = 'From factory';
+
+                return parent::viewInstance($view, $path, $data);
+            }
+        };
         $engine = new LaravelBladeTemplateEngine($viewFactory, $this->templatesDirectory);
+        $data = ['greeting' => 'Fallback', 'name' => 'Ada'];
 
-        self::assertSame('Hello Ada', $engine->render('greeting.blade.php', ['greeting' => 'Fallback']));
+        self::assertSame('From factory Ada', $viewFactory->file($templatePath, $data)->render());
+        self::assertSame('From factory Ada', $engine->render('greeting.blade.php', $data));
     }
 
     public function test_that_blade_compiles_an_alias_for_a_file_in_the_same_root(): void
     {
+        self::assertTrue(mkdir($this->templatesDirectory.'/pages'));
         self::assertIsInt(file_put_contents($this->templatesDirectory.'/shared.php', 'Hello {{ $name }}'));
-        self::assertTrue(symlink('shared.php', $this->templatesDirectory.'/greeting.blade.php'));
+        self::assertTrue(symlink('../shared.php', $this->templatesDirectory.'/pages/greeting.blade.php'));
         $engine = new LaravelBladeTemplateEngine($this->viewFactory(), $this->templatesDirectory);
 
-        self::assertTrue($engine->exists('greeting.blade.php'));
-        self::assertSame('Hello Ada', $engine->render('greeting.blade.php', ['name' => 'Ada']));
+        self::assertTrue($engine->exists('pages/greeting.blade.php'));
+        self::assertSame('Hello Ada', $engine->render('pages/greeting.blade.php', ['name' => 'Ada']));
     }
 
     private function viewFactory(string ...$viewPaths): Factory
