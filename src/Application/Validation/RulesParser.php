@@ -268,6 +268,15 @@ final class RulesParser
         $tailPattern = '/\G[^|]*\]\s*(?=\||\z)/';
         if ($patternEnd !== null && preg_match($tailPattern, $rulesString, $matchTail, 0, $patternEnd) === 1) {
             $tail = $matchTail[0];
+            // A pipe between closed rules is not a regex delimiter when the tail starts another bracketed rule.
+            if (
+                $rulesString[$delimiterOffset] === '|'
+                && preg_match('/\A\w+\[/', $tail) === 1
+                && preg_match($tailPattern, $rulesString, $ruleTail, 0, $delimiterOffset + 1) === 1
+            ) {
+                return $delimiterOffset + 1 + strlen($ruleTail[0]);
+            }
+
             if (!static::hasBracketedSuccessorStart($rulesString, $argumentOffset, $patternEnd)) {
                 return $patternEnd + strlen($tail);
             }

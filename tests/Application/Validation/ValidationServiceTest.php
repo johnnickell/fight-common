@@ -495,17 +495,28 @@ class ValidationServiceTest extends UnitTestCase
         self::assertSame([[E_WARNING, "preg_match(): No ending delimiter '/' found"]], $warnings);
     }
 
-    #[TestWith(['in_list[/y,z]|required', 'Value must be one of [/y,z]'])]
-    #[TestWith(['in_list[/y[,z]|required', 'Value must be one of [/y[,z]'])]
-    #[TestWith(['match[/red/]', 'Value must match the regular expression "/red/"'])]
-    public function test_that_validate_preserves_bracketed_rules_after_an_unterminated_match(
+    #[TestWith(['/x', '|in_list[/y,z]|required', ['Value must be one of [/y,z]']])]
+    #[TestWith(['/x', '|in_list[/y[,z]|required', ['Value must be one of [/y[,z]']])]
+    #[TestWith(['/x', '|match[/red/]', ['Value must match the regular expression "/red/"']])]
+    #[TestWith(['|x', '', []])]
+    #[TestWith(['|x', '|in_list[/y,z]|required', ['Value must be one of [/y,z]']])]
+    #[TestWith(['|^u$|', '|required', []])]
+    #[TestWith(['|[u]|', '|required', []])]
+    public function test_that_validate_preserves_bracketed_rules_after_match(
+        string $pattern,
         string $successorRules,
-        string $successorError
+        array $successorErrors
     ): void {
         $rules = [[
             'field' => 'value', 'label' => 'Value',
-            'rules' => 'match[/x]|min_length[3]|'.$successorRules
+            'rules' => 'match['.$pattern.']|min_length[3]'.$successorRules
         ]];
+        $errors = ['Value must contain no less than 3 characters', ...$successorErrors];
+        $expectedWarnings = [];
+        if ($pattern === '/x' || $pattern === '|x') {
+            $errors[] = 'Value must match the regular expression "'.$pattern.'"';
+            $expectedWarnings[] = [E_WARNING, "preg_match(): No ending delimiter '".$pattern[0]."' found"];
+        }
         $warnings = [];
         set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
             $warnings[] = [$severity, $message];
@@ -515,16 +526,9 @@ class ValidationServiceTest extends UnitTestCase
 
         try {
             (new ValidationService())->validate(['value' => 'u'], $rules);
-            self::fail('Expected separate length, successor and pattern errors');
+            self::fail('Expected at least the length error');
         } catch (ValidationException $failure) {
-            self::assertSame([
-                ['value' => [
-                    'Value must contain no less than 3 characters',
-                    $successorError,
-                    'Value must match the regular expression "/x"'
-                ]],
-                [[E_WARNING, "preg_match(): No ending delimiter '/' found"]]
-            ], [$failure->getErrors(), $warnings]);
+            self::assertSame([['value' => $errors], $expectedWarnings], [$failure->getErrors(), $warnings]);
         } finally {
             restore_error_handler();
         }

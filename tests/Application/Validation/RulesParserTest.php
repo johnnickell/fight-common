@@ -325,6 +325,7 @@ class RulesParserTest extends UnitTestCase
     #[TestWith(['match[[x]|in_list[/y,z]|required', ['InList', 'Required', 'Match'], [['/y', 'z'], [], ['[x']]])]
     #[TestWith(['match[/x]||required|in_list[match[/y/],z]', ['Required', 'InList', 'Match'], [[], ['match[/y/]', 'z'], ['/x']]])]
     #[TestWith(['match[/x]|match[/^(red|blue)$/]', ['Match', 'Match'], [['/^(red|blue)$/'], ['/x']]])]
+    #[TestWith(['match[|x]|min_length[3]', ['MinLength', 'Match'], [['3'], ['|x']]])]
     public function test_that_a_malformed_match_rule_keeps_its_neighbors(
         string $rules,
         array $types,
