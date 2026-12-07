@@ -265,7 +265,10 @@ Throws `TemplatingException` if no engine `supports()` the template.
 - Fight's Laravel `TemplatingServiceProvider` binds `TemplateEngine` to `LaravelBladeTemplateEngine`
   using the configured view factory and consumer-owned template root. The adapter supports only `.blade.php`
   names and renders the verified file beneath that root, even when a Laravel view has the same name.
-  Helpers still use Laravel shared data. The adapter does not change Laravel's view search order.
+  With Laravel's native factory, named view creators and composers still run, and an in-root `.blade.php`
+  alias still uses Blade. Helpers still use Laravel shared data. The adapter does not change Laravel's view
+  search order. Custom factories that implement only Laravel's view factory contract receive the verified
+  file path through `file()`; the contract offers no way to supply a separate view name or engine.
 - Yii's `ViewServiceProvider` binds `YiiTemplateEngine` to the native view and application-defined template root.
   It supports PHP templates, clears Yii view state for each render, and sets helpers as view parameters.
 - CodeIgniter ships a proven Twig fallback through `TemplateServices::templateEngine()`; it does not

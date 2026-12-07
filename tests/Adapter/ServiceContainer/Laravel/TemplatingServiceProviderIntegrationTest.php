@@ -25,8 +25,10 @@ use Illuminate\Foundation\Application;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\Engines\CompilerEngine;
 use Illuminate\View\Engines\EngineResolver;
-use Illuminate\View\FileViewFinder;
+use Illuminate\View\Engines\PhpEngine;
 use Illuminate\View\Factory;
+use Illuminate\View\FileViewFinder;
+use Illuminate\View\View;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 #[CoversNothing]
@@ -117,10 +119,40 @@ final class TemplatingServiceProviderIntegrationTest extends UnitTestCase
         $engine->render('other.blade.php');
     }
 
+    public function test_that_blade_runs_the_named_creator_before_the_composer(): void
+    {
+        self::assertIsInt(file_put_contents(
+            $this->templatesDirectory.'/greeting.blade.php',
+            '{{ $greeting }}'
+        ));
+
+        $viewFactory = $this->viewFactory();
+        $viewFactory->creator('greeting', static function (View $view): void {
+            $view->with('greeting', 'Hello');
+        });
+        $viewFactory->composer('greeting', static function (View $view): void {
+            $view->with('greeting', $view->getData()['greeting'].' Ada');
+        });
+        $engine = new LaravelBladeTemplateEngine($viewFactory, $this->templatesDirectory);
+
+        self::assertSame('Hello Ada', $engine->render('greeting.blade.php', ['greeting' => 'Fallback']));
+    }
+
+    public function test_that_blade_compiles_an_alias_for_a_file_in_the_same_root(): void
+    {
+        self::assertIsInt(file_put_contents($this->templatesDirectory.'/shared.php', 'Hello {{ $name }}'));
+        self::assertTrue(symlink('shared.php', $this->templatesDirectory.'/greeting.blade.php'));
+        $engine = new LaravelBladeTemplateEngine($this->viewFactory(), $this->templatesDirectory);
+
+        self::assertTrue($engine->exists('greeting.blade.php'));
+        self::assertSame('Hello Ada', $engine->render('greeting.blade.php', ['name' => 'Ada']));
+    }
+
     private function viewFactory(string ...$viewPaths): Factory
     {
         $filesystem = new Filesystem();
         $resolver = new EngineResolver();
+        $resolver->register('php', static fn (): PhpEngine => new PhpEngine($filesystem));
         $resolver->register(
             'blade',
             fn (): CompilerEngine => new CompilerEngine(new BladeCompiler($filesystem, $this->compiledTemplatesDirectory))

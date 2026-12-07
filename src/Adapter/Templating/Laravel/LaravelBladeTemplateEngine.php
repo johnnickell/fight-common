@@ -10,6 +10,9 @@ use Fight\Common\Application\Templating\Exception\TemplatingException;
 use Fight\Common\Application\Templating\TemplateEngine;
 use Fight\Common\Application\Templating\TemplateHelper;
 use Illuminate\Contracts\View\Factory as ViewFactory;
+use Illuminate\View\Factory;
+use Illuminate\View\View;
+use Illuminate\View\ViewName;
 use Throwable;
 
 /**
@@ -46,7 +49,21 @@ final class LaravelBladeTemplateEngine implements TemplateEngine
         }
 
         try {
-            return $this->viewFactory->file($templatePath, $data)->render();
+            if (!$this->viewFactory instanceof Factory) {
+                return $this->viewFactory->file($templatePath, $data)->render();
+            }
+
+            // Select the engine by the requested suffix, but render only the verified canonical file.
+            $view = new View(
+                $this->viewFactory,
+                $this->viewFactory->getEngineFromPath($this->templatesPath.'/'.$template),
+                $this->viewName($template),
+                $templatePath,
+                $data
+            );
+            $this->viewFactory->callCreator($view);
+
+            return $view->render();
         } catch (Throwable $throwable) {
             throw new TemplatingException($throwable->getMessage(), $throwable->getCode(), $throwable);
         }
@@ -109,5 +126,15 @@ final class LaravelBladeTemplateEngine implements TemplateEngine
         $templatesPrefix = rtrim($templatesPath, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
 
         return str_starts_with($templatePath, $templatesPrefix) ? $templatePath : null;
+    }
+
+    /**
+     * Returns the Laravel view name for a verified template
+     */
+    private function viewName(string $template): string
+    {
+        $name = substr($template, 0, -strlen('.blade.php'));
+
+        return ViewName::normalize(str_replace(['/', '\\'], '.', $name));
     }
 }
