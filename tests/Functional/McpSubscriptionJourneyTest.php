@@ -41,8 +41,12 @@ final class McpSubscriptionJourneyTest extends TestCase
         $rightConnection = DriverManager::getConnection($this->connection->getParams());
         $left = new SubscriptionFixture($leftConnection, 'scope', lifetime: 15, noticeTables: $this->tables->notice, subscriptionTables: $this->tables->subscription, installSchema: false);
         $right = new SubscriptionFixture($rightConnection, 'scope-2', lifetime: 15, noticeTables: $this->tables->notice, subscriptionTables: $this->tables->subscription, installSchema: false);
+        $requestedUri = 'file:///allowed';
+        $unrequestedUri = 'file:///allowed-extra';
+        $right->allowedResourceUris = [$requestedUri, $unrequestedUri];
+        self::assertTrue($right->allows($right->subscriber(), 'resourceSubscriptions', $unrequestedUri, null), 'Policy must allow the unrequested URI');
         $leftResponse = $left->endpoint->handle(SubscriptionFixture::request(['toolsListChanged' => true], 7));
-        $rightResponse = $right->endpoint->handle(SubscriptionFixture::request(['toolsListChanged' => true, 'resourceSubscriptions' => ['file:///allowed']], 7));
+        $rightResponse = $right->endpoint->handle(SubscriptionFixture::request(['toolsListChanged' => true, 'resourceSubscriptions' => [$requestedUri]], 7));
         $leftBody = $leftResponse->getBody();
         $rightBody = $rightResponse->getBody();
         $subscriptionId = 'io.modelcontextprotocol/subscriptionId';
@@ -75,7 +79,8 @@ final class McpSubscriptionJourneyTest extends TestCase
             foreach ([
                 ['id' => 'a', 'scope' => 'scope', 'type' => 'mcp.tools.list_changed', 'metadata' => ['app/hidden' => 'CONCEALED-A']],
                 ['id' => 'b-tool', 'scope' => 'scope-2', 'type' => 'mcp.tools.list_changed'],
-                ['id' => 'b', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => 'file:///allowed', 'app/hidden' => 'CONCEALED-B']],
+                ['id' => 'b', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => $requestedUri, 'app/hidden' => 'CONCEALED-B']],
+                ['id' => 'unrequested-resource', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => $unrequestedUri]],
                 ['id' => 'hidden-resource', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => 'file:///hidden']],
                 ['id' => 'after-revoke', 'scope' => 'scope', 'type' => 'mcp.tools.list_changed', 'metadata' => ['app/hidden' => 'CONCEALED-QUEUED']]
             ] as $notice) {
@@ -89,7 +94,7 @@ final class McpSubscriptionJourneyTest extends TestCase
             $wire[] = $rightBody->read(65536);
             self::assertSame(['jsonrpc' => '2.0', 'method' => 'notifications/tools/list_changed', 'params' => $meta], $this->decodeDataFrame($wire[2]));
             self::assertSame(['jsonrpc' => '2.0', 'method' => 'notifications/tools/list_changed', 'params' => $meta], $this->decodeDataFrame($wire[3]));
-            self::assertSame(['jsonrpc' => '2.0', 'method' => 'notifications/resources/updated', 'params' => $meta + ['uri' => 'file:///allowed']], $this->decodeDataFrame($wire[4]));
+            self::assertSame(['jsonrpc' => '2.0', 'method' => 'notifications/resources/updated', 'params' => $meta + ['uri' => $requestedUri]], $this->decodeDataFrame($wire[4]));
             self::assertStringNotContainsString('CONCEALED', implode($wire));
             self::assertSame(": keepalive\n\n", $leftBody->read(65536), 'The queued, now-revoked tool notice is not sent');
             self::assertSame(['a' => true, 'after-revoke' => false], $leftNotices);
