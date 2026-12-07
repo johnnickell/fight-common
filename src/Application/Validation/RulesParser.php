@@ -6,7 +6,6 @@ namespace Fight\Common\Application\Validation;
 
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Value\Basic\StringObject;
-use ReflectionClass;
 
 /**
  * Class RulesParser
@@ -234,48 +233,58 @@ final class RulesParser
     }
 
     /**
-     * Extracts match portion of the rules string
+     * Extracts the match rule so it can still run after the other rules
      *
-     * @return string[]
-     *
-     * @throws DomainException
+     * @return array{string, ?string}
      */
     private static function extractMatchString(string $rulesString): array
     {
-        $rules = StringObject::create($rulesString);
-        $matchString = '';
+        if (preg_match('/(?:^|\|)\Kmatch\[/', $rulesString, $matchStart, PREG_OFFSET_CAPTURE) !== 1) {
+            return [$rulesString, null];
+        }
 
-        $matchStartOffset = $rules->indexOf('match[');
-        $remainingParts = $rules->substr($matchStartOffset)->split('|');
-        $supportedRuleMessages = array_change_key_case(
-            new ReflectionClass(ErrorMessages::class)->getConstants(),
-            CASE_LOWER
-        );
-        /**
-         * @var StringObject $part
-         */
-        foreach ($remainingParts as $part) {
-            if ($part->startsWith('match[')) {
-                $matchString .= $part->toString();
-                continue;
-            }
+        [$matchPrefix, $matchStartOffset] = $matchStart[0];
+        $argumentOffset = $matchStartOffset + strlen($matchPrefix);
+        $delimiterOffset = $argumentOffset + strspn($rulesString, " \t\n\r\f\v", $argumentOffset);
+        $patternEndOffset = static::findPatternEnd($rulesString, $delimiterOffset) ?? $argumentOffset;
+        if (preg_match('/\G[^|]*\]\s*(?=\||\z)/', $rulesString, $matchTail, 0, $patternEndOffset) !== 1) {
+            return [$rulesString, null];
+        }
 
-            if ($part->indexOf('[') !== -1) {
-                $ruleName = $part->substr(0, $part->indexOf('['))->toString();
-                if (isset($supportedRuleMessages[$ruleName])) {
-                    break;
+        $matchLength = $patternEndOffset + strlen($matchTail[0]) - $matchStartOffset;
+
+        return [
+            substr_replace($rulesString, '', $matchStartOffset, $matchLength),
+            substr($rulesString, $matchStartOffset, $matchLength)
+        ];
+    }
+
+    /**
+     * Finds the offset just after the closing PHP regex delimiter
+     */
+    private static function findPatternEnd(string $rulesString, int $delimiterOffset): ?int
+    {
+        $openingDelimiter = $rulesString[$delimiterOffset] ?? '';
+        if ($openingDelimiter === '' || $openingDelimiter === '\\' || ctype_alnum($openingDelimiter)) {
+            return null;
+        }
+
+        $closingDelimiter = ['(' => ')', '[' => ']', '{' => '}', '<' => '>'][$openingDelimiter] ?? $openingDelimiter;
+        $depth = 1;
+        $rulesLength = strlen($rulesString);
+        for ($offset = $delimiterOffset + 1; $offset < $rulesLength; $offset++) {
+            $character = $rulesString[$offset];
+            if ($character === '\\') {
+                $offset++;
+            } elseif ($character === $closingDelimiter) {
+                if (--$depth === 0) {
+                    return $offset + 1;
                 }
+            } elseif ($character === $openingDelimiter) {
+                $depth++;
             }
-
-            $matchString .= sprintf('|%s', $part->toString());
         }
 
-        // Bare rules can follow the outer closing bracket, but pipes inside it belong to the regex.
-        $matchEnd = strrpos($matchString, ']');
-        if ($matchEnd !== false && substr($matchString, $matchEnd + 1, 1) === '|') {
-            $matchString = substr($matchString, 0, $matchEnd + 1);
-        }
-
-        return [str_replace($matchString, '', $rulesString), $matchString];
+        return null;
     }
 }

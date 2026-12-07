@@ -376,6 +376,39 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
+    public function test_that_validate_accepts_an_identical_match_literal_in_a_later_list_rule(): void
+    {
+        $validationService = new ValidationService();
+        $input = ['value' => 'match[/x/]'];
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/x/]|required|in_list[match[/x/],y]']];
+
+        self::assertSame($input, $validationService->validate($input, $rules)->toArray());
+    }
+
+    public function test_that_validate_accepts_a_rule_like_regex_alternative(): void
+    {
+        $validationService = new ValidationService();
+        $input = ['value' => 'email3'];
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/^(red|email[0-9])$/]|required']];
+
+        self::assertSame($input, $validationService->validate($input, $rules)->toArray());
+    }
+
+    public function test_that_validate_reports_only_the_match_error_when_a_rule_like_regex_alternative_fails(): void
+    {
+        $validationService = new ValidationService();
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/^(red|email[0-9])$/]|required']];
+
+        try {
+            $validationService->validate(['value' => 'emailX'], $rules);
+            self::fail('Expected the value to fail the match rule');
+        } catch (ValidationException $failure) {
+            self::assertSame([
+                'value' => ['Value must match the regular expression "/^(red|email[0-9])$/"']
+            ], $failure->getErrors());
+        }
+    }
+
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void
     {
         $coordinator = new ValidationCoordinator();

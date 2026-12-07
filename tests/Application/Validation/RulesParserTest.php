@@ -8,6 +8,7 @@ use Fight\Common\Application\Validation\RulesParser;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversClass(RulesParser::class)]
 class RulesParserTest extends UnitTestCase
@@ -284,6 +285,70 @@ class RulesParserTest extends UnitTestCase
 
         self::assertSame(['Required', 'MinLength', 'Match'], array_column($result['slug'], 'type'));
         self::assertSame([[], ['3'], ['/^([a-z]|red|blue)$/']], array_column($result['slug'], 'args'));
+    }
+
+    public function test_that_match_rule_leaves_an_identical_literal_in_a_later_rules_arguments(): void
+    {
+        $result = RulesParser::parse([
+            ['field' => 'value', 'label' => 'Value', 'rules' => 'match[/x/]|required|in_list[match[/x/],y]'],
+        ]);
+
+        self::assertSame(['Required', 'InList', 'Match'], array_column($result['value'], 'type'));
+        self::assertSame([[], ['match[/x/]', 'y'], ['/x/']], array_column($result['value'], 'args'));
+    }
+
+    public function test_that_match_rule_keeps_a_rule_like_regex_alternative(): void
+    {
+        $result = RulesParser::parse([
+            ['field' => 'value', 'label' => 'Value', 'rules' => 'match[/^(red|email[0-9])$/]|required'],
+        ]);
+
+        self::assertSame(['Required', 'Match'], array_column($result['value'], 'type'));
+        self::assertSame([[], ['/^(red|email[0-9])$/']], array_column($result['value'], 'args'));
+    }
+
+    #[TestWith(['in_list[café,match[/x/]]', ['InList'], [['café', 'match[/x/]']]])]
+    #[TestWith(['in_list[café,match[/x/]]|match[/x/]|required', ['InList', 'Required', 'Match'], [['café', 'match[/x/]'], [], ['/x/']]])]
+    public function test_that_match_text_in_list_arguments_is_not_a_match_rule(
+        string $rules,
+        array $types,
+        array $arguments
+    ): void {
+        $result = RulesParser::parse([['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
+
+        self::assertSame($types, array_column($result['value'], 'type'));
+        self::assertSame($arguments, array_column($result['value'], 'args'));
+    }
+
+    #[TestWith(['#^(red\\#|email[0-9])$#i'])]
+    #[TestWith(['{^(r{1}|email[0-9])$}i'])]
+    public function test_that_match_rule_preserves_escaped_and_paired_regex_delimiters(string $pattern): void
+    {
+        $result = RulesParser::parse([
+            ['field' => 'value', 'label' => 'Value', 'rules' => 'match[ '.$pattern.' ]|required'],
+        ]);
+
+        self::assertSame(['Required', 'Match'], array_column($result['value'], 'type'));
+        self::assertSame([[], [$pattern]], array_column($result['value'], 'args'));
+    }
+
+    #[TestWith(['not_delimited'])]
+    #[TestWith(['/x'])]
+    public function test_that_parser_leaves_pattern_validity_to_the_validator(string $pattern): void
+    {
+        $result = RulesParser::parse([
+            ['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|required'],
+        ]);
+
+        self::assertSame(['Required', 'Match'], array_column($result['value'], 'type'));
+        self::assertSame([[], [$pattern]], array_column($result['value'], 'args'));
+    }
+
+    public function test_that_unclosed_match_rule_still_throws_domain_exception(): void
+    {
+        $this->expectException(DomainException::class);
+
+        RulesParser::parse([['field' => 'value', 'label' => 'Value', 'rules' => 'match[']]);
     }
 
     public function test_that_match_rule_with_known_bracketed_rule_parses_separately(): void
