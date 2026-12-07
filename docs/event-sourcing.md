@@ -538,8 +538,8 @@ selected storage means zero there, not recovered publication progress: switching
 Cursor loads, monotonic saves and duplicate-key recovery all use the selected cursor table. Parent and ordered
 handler snapshots are recorded atomically under their selected names; recording failure rolls back the attempt,
 and retries retain the first evidence per publication name/global position. Stable identities, stored columns,
-bounded diagnostics and delivery/retry semantics below are unchanged. There is no new reset, automatic replay,
-exactly-once guarantee or permission boundary.
+bounded diagnostics and delivery semantics below are unchanged. There is no new reset, automatic replay,
+exactly-once guarantee or public query.
 
 ### Poll and diagnose
 
@@ -574,8 +574,23 @@ idempotent.
 The logging decorator logs before delegation.
 A logger or recorder infrastructure failure propagates and blocks cursor
 advancement; a retry can therefore produce a duplicate log. The DBAL recorder
-is idempotent by stable publication name and global position and retains the
-first evidence for that key. It is a durable operational record.
+keeps the first evidence for a stable publication name and global position.
+After a uniqueness failure, it accepts the retry only if it can confirm
+a committed parent row and at least one matching handler row for that key.
+The application connection needs write access to its selected diagnostic tables
+and read access to `publication_name` and `global_position` on both tables for
+this check. It does not need to read the other diagnostic columns. If those
+reads are denied, the retry fails and the cursor stays unchanged.
+
+Manage transactions through DBAL. If an outer transaction is still active, the
+recorder propagates the uniqueness failure rather than counting uncommitted rows.
+Keep SQLite's `PRAGMA read_uncommitted` off; otherwise the recorder refuses to
+confirm a retry. PostgreSQL does not permit dirty reads, even at `READ UNCOMMITTED`.
+On MySQL-compatible transactional storage, the retry check uses a shared locking
+read on both rows, so it can wait for a concurrent write to finish rather than
+count its uncommitted data. A lock timeout or any other failed proof blocks cursor
+advancement.
+The record is durable operational evidence.
 It has no public query API in Fight Common 1.2.
 
 Failure evidence includes handler identity, exception class and code, and a
@@ -601,7 +616,7 @@ selected, platform-quoted identifier. `database/` contains no alternative Event 
 | `event_store_global_position` / `DbalEventStoreTables::globalPositionTable()` | Same schema defines singleton/position; installer checks/initializes the selected singleton at zero | Same store `append()` SQLite writer-reservation update, sequence read (server `FOR UPDATE`) and sequence update in the append transaction |
 | `projection_checkpoints` / explicit `DbalTableName` | [DbalProjectionCheckpointStoreSchema](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalProjectionCheckpointStoreSchema.php) `schema()` defines selected table/key; `install()` checks/creates selected storage | [DbalProjectionCheckpointStore](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalProjectionCheckpointStore.php) `load()`, `save()` conditional `advance()`/insert/duplicate recovery/read, and `reset()` update/insert/duplicate recovery |
 | `publication_cursors` / explicit `DbalTableName` | [DbalPublicationCursorStoreSchema](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationCursorStoreSchema.php) `schema()` defines selected table/key; `install()` checks/creates selected storage | [DbalPublicationCursorStore](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationCursorStore.php) `load()`, `save()` conditional `advance()`/insert/duplicate recovery/read; no reset |
-| `publication_failures` / `DbalPublicationFailureTables::failureTable()` | [DbalPublicationFailureRecorderSchema](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationFailureRecorderSchema.php) `schema()` defines parent/key; `install()` checks/creates selected parent first | [DbalPublicationFailureRecorder](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationFailureRecorder.php) `record()` selected parent insert inside the shared parent/handler transaction; duplicate-key rollback retains first evidence |
+| `publication_failures` / `DbalPublicationFailureTables::failureTable()` | [DbalPublicationFailureRecorderSchema](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationFailureRecorderSchema.php) `schema()` defines parent/key; `install()` checks/creates selected parent first | [DbalPublicationFailureRecorder](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationFailureRecorder.php) `record()` selected parent insert inside the shared parent/handler transaction; after a uniqueness rollback, checks for a committed selected parent and at least one committed handler snapshot for the same key |
 | `publication_handler_failures` / `DbalPublicationFailureTables::handlerFailureTable()` | Same schema defines handler columns/key and selected-parent composite FK/cascade; installer checks/creates selected handler after parent | Same recorder `record()` inserts ordered snapshots into the selected handler table inside that transaction |
 
 Aggregate repositories, `ProjectionRunner` and `EventPublicationRunner` use inward ports, not separate SQL.
