@@ -136,7 +136,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 7 | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | — (standalone bug) | done | — | [PR #391](https://github.com/johnnickell/fight-common/pull/391) |
 | 8 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | — (standalone bug) | done | — | [PR #363](https://github.com/johnnickell/fight-common/pull/363) |
 | 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | done | — | [PR #390](https://github.com/johnnickell/fight-common/pull/390) |
-| 8 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | — (standalone bug) | done | — | — |
+| 8 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | — (standalone bug) | done | — | [PR #419](https://github.com/johnnickell/fight-common/pull/419) |
 | 9 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | — (standalone bug) | done | — | [PR #389](https://github.com/johnnickell/fight-common/pull/389) |
 | 10 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | — (standalone bug) | done | — | [PR #392](https://github.com/johnnickell/fight-common/pull/392) |
 | 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | done | — | [PR #394](https://github.com/johnnickell/fight-common/pull/394) |
