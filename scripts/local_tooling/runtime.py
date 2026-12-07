@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from .build_lock import PENDING, docker_phase
 from .preparation import live_linked_checkout, resolve
 from .resources import Hold, native_ids, query, registrations, require, run, text, write_private
 
@@ -201,7 +202,24 @@ def main(root):
     parser.add_argument('--outcome')
     parser.add_argument('--published-oid')
     parser.add_argument('--pr')
-    args, argv = parser.parse_known_args()
+    arguments = sys.argv[1:]
+    phase = None
+    if arguments[:1] == ['--build-phase']:
+        # Private callers already own checkout admission. Do not parse container arguments as phase options.
+        require(len(arguments) >= 3, 'Missing build phase')
+        _, phase, *arguments = arguments
+    args, argv = parser.parse_known_args(arguments)
+    if phase is not None:
+        valid_phases = {
+            'services': args.action == 'up',
+            'docs-validation': args.action == 'docker' and argv[:1] == ['run'],
+            'composer': args.action == 'docker' and argv[:5] == ['compose', 'exec', '-T', 'php', 'composer'],
+            'quality': args.action == 'docker' and argv[:6] == ['compose', 'exec', '-T', 'php', 'php', 'scripts/quality.php'],
+        }
+        require(valid_phases.get(phase), 'Invalid runtime build phase')
+        require(args.worktree is None or Path(args.worktree).resolve() == root,
+                'Build phases must use the admitted checkout')
+        args.worktree = str(root)
     if args.action == 'image-name':
         require(len(argv) == 1 and argv[0].replace('-', '').isalnum(), 'Expected one image role')
         print(selected(root, args.worktree)[2] + '-' + argv[0])
@@ -243,10 +261,20 @@ def main(root):
                 common = text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], checkout)
                 options += ['--mount', 'type=bind,source=' + common + ',target=' + common + ',readonly']
             argv = ['run', *options, *argv[1:]]
+        if phase == 'docs-validation':
+            return docker_phase(root, phase, ['docker', *argv], container_completion=True)
         return subprocess.run(['docker', *argv], cwd=root).returncode
     command, env, selection = compose(root, args.worktree, main=args.action == 'up')
     safe, checkout, project, entry, isolated = selection
     guard(safe, checkout, project)
+
+    def prepare_services(options, *, env=env):
+        if phase == 'services':
+            status = docker_phase(checkout, phase, [*command, *options], env=env, timeout=1800)
+            require(status == 0, 'Docker service preparation failed (exit ' + str(status) + ')')
+        else:
+            run([*command, *options], checkout, env=env)
+
     if args.action == 'up':
         require(not argv, 'Unexpected up arguments')
         prepare = configuration(root).get('startup', [])
@@ -256,17 +284,29 @@ def main(root):
             run(prepare, checkout, env=env)
         # Local gate evidence binds the immutable image ID. Avoid timestamped
         # attestation indexes replacing that ID when all executable layers match.
-        run([*command, 'build', '--pull'], checkout,
-            env={**env, 'BUILDX_NO_DEFAULT_ATTESTATIONS': '1'})
+        prepare_services(['build', '--pull'], env={**env, 'BUILDX_NO_DEFAULT_ATTESTATIONS': '1'})
         setup = configuration(root).get('setup', [])
         if setup:
             run(setup, checkout, env=env)
         if not args.build_only:
-            run([*command, 'up', '--detach', '--no-build', '--wait', '--wait-timeout', '120'], checkout, env=env)
+            prepare_services(['up', '--detach', '--no-build', '--wait', '--wait-timeout', '120'])
             print('Compose ready: ' + project + '; inspect published ports with ./bin/runtime docker compose ps', flush=True)
     elif args.action == 'inspect':
         print(json.dumps({'checkout': str(checkout), 'project': project,
             'resources': {kind: native_ids(safe, kind, project) for kind in ('containers', 'networks', 'volumes')}}))
+    elif phase in ('composer', 'quality'):
+        # Query before arming: an absent/stopped service cannot own a new exec.
+        running = run([*command, 'ps', '--status', 'running', '--quiet', 'php'], checkout, capture=True, env=env)
+        require(running, 'service "php" is not running; use ./bin/build to prepare this checkout')
+        # This probe can only inspect the helper; a failed probe never dispatches the writer.
+        exec_php = [*command, *argv[1:4]]
+        helper = subprocess.run([*exec_php, '/bin/sh', '-c', 'test -x "$(command -v quality-supervisor)"'],
+                                cwd=checkout, env=env, capture_output=True, timeout=30)
+        require(helper.returncode == 0,
+                'Cannot verify quality-supervisor in the PHP service; use ./bin/build to prepare this checkout')
+        return docker_phase(checkout, phase, [*exec_php, 'quality-supervisor', '0',
+                                               '--complete', str(PENDING), *argv[4:]],
+                            env=env, container_completion=True)
     else:
         return subprocess.run([*command, *argv[1:]], cwd=checkout, env=env).returncode
     return 0

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
 set -eu
-./bin/quality
+./bin/runtime --build-phase quality docker compose exec -T php php scripts/quality.php
 ./bin/docs --validate-prepared
 ./bin/planning-check

@@ -1,5 +1,4 @@
 """Reuse a successful local gate only after fresh planning and exact input/evidence checks."""
-import fcntl
 import hashlib
 import json
 import os
@@ -11,6 +10,7 @@ import subprocess
 import sys
 import time
 
+from .build_lock import admission, drain_on_interrupt
 from .resources import Hold, query, require, run, stage_private, text, write_private
 from .runtime import compose, configuration, container_inventory, guard
 
@@ -124,15 +124,14 @@ def main(root):
     require(all(arg in ['--force', *config.get('build_options', [])] for arg in sys.argv[1:]),
             'Usage: ./bin/build [--force]')
     cache = root / 'var/build.json'
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    with (root / 'var/build.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with admission(root) as lock_fd, drain_on_interrupt() as checkpoint:
         force = '--force' in sys.argv[1:]
         if force:
             cache.unlink(missing_ok=True)
         # Planning failures preserve the old application success but fail this invocation.
         planning = tree(root / 'planning')
         run([root / 'bin/planning-check'], root)
+        checkpoint()
         require(planning == tree(root / 'planning'), 'Planning changed during validation')
         reason = 'Explicit --force' if force else 'No qualifying successful receipt'
         if not force and cache.is_file():
@@ -155,17 +154,22 @@ def main(root):
                 require(source_fingerprint == source(root, config) and runtime_fingerprint == runtime(root, config)[1],
                         'Inputs changed during reuse checks')
                 require(planning == tree(root / 'planning'), 'Planning changed during reuse checks')
+                checkpoint()
                 print('Planning validated freshly. Application gate reused: ' + str(receipt), flush=True)
                 return 0
             except subprocess.TimeoutExpired:
                 reason = 'Cache qualification timed out'
             except (Hold, OSError, ValueError, KeyError) as error:
                 reason = str(error)
+        checkpoint()
         cache.unlink(missing_ok=True)
         print('Build cache miss: ' + reason, flush=True)
         prepare = config.get('build_prepare', [])
         if prepare:
-            run(prepare, root)
+            status = subprocess.run(prepare, cwd=root, timeout=1800, start_new_session=True,
+                                    pass_fds=(lock_fd,)).returncode
+            checkpoint()
+            require(status == 0, 'Build preparation failed (exit ' + str(status) + ')')
         # Preparation can change both installed inputs and the runtime. Snapshot them only now.
         source_fingerprint = runtime_configuration_fingerprint = None
         try:
@@ -173,19 +177,22 @@ def main(root):
             runtime_configuration_fingerprint, _ = runtime(root, config)
         except (Hold, OSError, ValueError, KeyError) as error:
             print('Build cache unavailable: ' + str(error) + '; executing full gate', flush=True)
+        checkpoint()
         run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
         run_dir.mkdir(parents=True, exist_ok=False)
         started = time.time()
         receipt = {'schema': 1, 'command': config['gate'], 'started': started, 'exit': None, 'cache_miss': reason}
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
         with (run_dir / 'build.log').open('w') as log:
-            process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, start_new_session=True, pass_fds=(lock_fd,))
             for line in iter(process.stdout.readline, b''):
                 sys.stdout.buffer.write(line)
                 sys.stdout.buffer.flush()
                 log.write(line.decode(errors='replace'))
                 log.flush()
             status = process.wait()
+        checkpoint()
         receipt.update(exit=status, finished=time.time())
         cacheable = status == 0 and source_fingerprint is not None and runtime_configuration_fingerprint is not None
         if cacheable:
@@ -204,6 +211,7 @@ def main(root):
                 print('Build verification incomplete: ' + str(error), file=sys.stderr, flush=True)
                 status = 1
                 cacheable = False
+        checkpoint()
         receipt['verification_exit'] = status
         receipt['cacheable'] = cacheable
         receipt_path = run_dir / 'receipt.json'
