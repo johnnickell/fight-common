@@ -77,6 +77,18 @@ class PhpEngineTest extends UnitTestCase
         self::assertSame('cached', $second);
     }
 
+    public function test_that_independent_renders_can_define_the_same_block(): void
+    {
+        $this->createTemplate(
+            'page.php',
+            '<?php $this->startBlock("content"); ?><?= $message ?><?php $this->endBlock(); ?>'
+        );
+        $engine = new PhpEngine([$this->templateDir]);
+
+        self::assertSame('first', $engine->render('page.php', ['message' => 'first']));
+        self::assertSame('second', $engine->render('page.php', ['message' => 'second']));
+    }
+
     public function test_that_template_inheritance_renders_parent_structure(): void
     {
         $this->createTemplate('layout.php', '<html><?php $this->outputContent(\'content\') ?></html>');
@@ -86,6 +98,62 @@ class PhpEngineTest extends UnitTestCase
         $result = $engine->render('child.php');
 
         self::assertSame('<html>Hello</html>', $result);
+    }
+
+    public function test_that_inheritance_shares_blocks_only_within_one_render(): void
+    {
+        $this->createTemplate('base.php', '[<?php $this->outputContent("content"); ?>]');
+        $this->createTemplate('middle.php', <<<'PHP'
+            <?php $this->extends('base.php'); ?>
+            <?php $this->startBlock('content'); ?>default<?php $this->endBlock(); ?>
+            PHP);
+        $this->createTemplate('child.php', <<<'PHP'
+            <?php $this->extends('middle.php'); ?>
+            <?php $this->startBlock('content'); ?>child<?php $this->endBlock(); ?>
+            PHP);
+        $engine = new PhpEngine([$this->templateDir]);
+
+        self::assertSame('[child]', $engine->render('child.php'));
+        self::assertSame('[default]', $engine->render('middle.php'));
+    }
+
+    public function test_that_render_preserves_programmatic_blocks(): void
+    {
+        $this->createTemplate('page.php', <<<'PHP'
+            <?php $this->outputContent('preset'); ?>
+            <?php $this->setContent('preset', 'local'); ?>
+            <?php $this->outputContent('preset'); ?>
+            PHP);
+        $engine = new PhpEngine([$this->templateDir]);
+        $engine->setContent('preset', 'caller');
+        $levelBefore = ob_get_level();
+        ob_start();
+        try {
+            $engine->startBlock('capture');
+            echo $engine->render('page.php');
+            $engine->endBlock();
+
+            self::assertSame('callerlocal', ob_get_contents());
+            self::assertSame('callerlocal', $engine->getContent('capture'));
+            self::assertSame('caller', $engine->getContent('preset'));
+        } finally {
+            while (ob_get_level() > $levelBefore) {
+                ob_end_clean();
+            }
+        }
+    }
+
+    public function test_that_nested_render_does_not_change_outer_render_state(): void
+    {
+        $this->createTemplate('layout.php', '[<?php $this->outputContent("content"); ?>]');
+        $this->createTemplate('inner.php', '<?php $this->outputContent("content", "inner"); ?>');
+        $this->createTemplate('outer.php', <<<'PHP'
+            <?php $this->extends('layout.php'); ?>
+            <?php $this->startBlock('content'); ?>outer:<?= $this->render('inner.php') ?><?php $this->endBlock(); ?>
+            PHP);
+        $engine = new PhpEngine([$this->templateDir]);
+
+        self::assertSame('[outer:inner]', $engine->render('outer.php'));
     }
 
     public function test_that_template_inheritance_discards_child_body(): void
@@ -112,6 +180,58 @@ class PhpEngineTest extends UnitTestCase
         }
 
         self::assertSame($levelBefore, ob_get_level());
+    }
+
+    public function test_that_render_recovers_from_exception_with_open_blocks(): void
+    {
+        $this->createTemplate('child.php', '<?php $this->extends("throws.php"); $this->setContent("content", "child"); ?>');
+        $this->createTemplate('throws.php', <<<'PHP'
+            <?php
+            $this->startBlock('content');
+            echo 'discard content';
+            $this->startBlock('nested');
+            echo 'discard nested';
+            throw new \RuntimeException('template error');
+            PHP);
+        $this->createTemplate('next.php', '<?php $this->startBlock("content"); ?>fresh<?php $this->endBlock(); ?>');
+        $engine = new PhpEngine([$this->templateDir]);
+        $levelBefore = ob_get_level();
+        ob_start();
+        $callerLevel = ob_get_level();
+
+        try {
+            echo 'caller output';
+            try {
+                $engine->render('child.php');
+                self::fail('Expected the template exception');
+            } catch (RuntimeException $exception) {
+                self::assertSame('template error', $exception->getMessage());
+            }
+
+            self::assertSame($callerLevel, ob_get_level());
+            self::assertFalse($engine->hasBlock('nested'));
+            self::assertSame('fresh', $engine->render('next.php'));
+            self::assertSame('caller output', ob_get_contents());
+        } finally {
+            while (ob_get_level() > $levelBefore) {
+                ob_end_clean();
+            }
+        }
+    }
+
+    public function test_that_render_rejects_an_unfinished_block(): void
+    {
+        $this->createTemplate('unfinished.php', '<?php $this->startBlock("content"); ?>unfinished');
+        $engine = new PhpEngine([$this->templateDir]);
+        $levelBefore = ob_get_level();
+
+        $this->expectException(TemplatingException::class);
+
+        try {
+            $engine->render('unfinished.php');
+        } finally {
+            self::assertSame($levelBefore, ob_get_level());
+        }
     }
 
     public function test_that_render_throws_when_its_output_buffer_is_not_active(): void
