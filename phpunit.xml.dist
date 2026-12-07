@@ -62,6 +62,7 @@
             <exclude>tests/Adapter/Messaging/Laravel/QueuedEventMessageIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Messaging/Symfony/CanonicalMessengerIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Persistence/CodeIgniter/CodeIgniterTransactionalUnitOfWorkTest.php</exclude>
+            <exclude>tests/Adapter/Persistence/Doctrine/DoctrineTransactionalUnitOfWorkIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Persistence/Yii/YiiTransactionalUnitOfWorkTest.php</exclude>
             <exclude>tests/Adapter/ServiceContainer/CodeIgniter/CapabilityServicesIntegrationTest.php</exclude>
             <exclude>tests/Adapter/ServiceContainer/Laravel/BroadcastingServiceProviderIntegrationTest.php</exclude>
@@ -135,6 +136,7 @@
             <file>tests/Adapter/Messaging/Laravel/QueuedEventMessageIntegrationTest.php</file>
             <file>tests/Adapter/Messaging/Symfony/CanonicalMessengerIntegrationTest.php</file>
             <file>tests/Adapter/Persistence/CodeIgniter/CodeIgniterTransactionalUnitOfWorkTest.php</file>
+            <file>tests/Adapter/Persistence/Doctrine/DoctrineTransactionalUnitOfWorkIntegrationTest.php</file>
             <file>tests/Adapter/Persistence/Yii/YiiTransactionalUnitOfWorkTest.php</file>
             <file>tests/Adapter/ServiceContainer/CodeIgniter/CapabilityServicesIntegrationTest.php</file>
             <file>tests/Adapter/ServiceContainer/Laravel/BroadcastingServiceProviderIntegrationTest.php</file>
