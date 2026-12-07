@@ -41,7 +41,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | ready-for-agent | — | — |
-| 8 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | — (standalone bug) | ready-for-agent | — | — |
 | 11 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | — (standalone bug) | ready-for-agent | — | — |
 | 12 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | — (standalone bug) | ready-for-agent | — | — |
@@ -136,6 +135,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 7 | [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | — (standalone bug) | done | — | [PR #418](https://github.com/johnnickell/fight-common/pull/418) |
 | 8 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | — (standalone bug) | done | — | [PR #363](https://github.com/johnnickell/fight-common/pull/363) |
 | 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | done | — | [PR #390](https://github.com/johnnickell/fight-common/pull/390) |
+| 8 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | — (standalone bug) | done | — | [PR #419](https://github.com/johnnickell/fight-common/pull/419) |
 | 9 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | — (standalone bug) | done | — | [PR #389](https://github.com/johnnickell/fight-common/pull/389) |
 | 10 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | — (standalone bug) | done | — | [PR #392](https://github.com/johnnickell/fight-common/pull/392) |
 | 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | done | — | [PR #394](https://github.com/johnnickell/fight-common/pull/394) |

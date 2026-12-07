@@ -29,20 +29,34 @@ final readonly class MetricsCommandFilter implements CommandFilter
      */
     public function process(CommandMessage $commandMessage, callable $next): void
     {
-        $commandClass = $commandMessage->payloadType()->toClassName();
-        $tags = ['type' => $commandClass];
+        $tags = ['type' => $commandMessage->payloadType()->toClassName()];
         $startedAtNanoseconds = hrtime(true);
+        $throwable = null;
 
         try {
             $next($commandMessage);
-            $elapsedMilliseconds = (hrtime(true) - $startedAtNanoseconds) / 1e6;
-            $this->metricsCollector->increment('command.executed', $tags);
-            $this->metricsCollector->histogram('command.latency_ms', $elapsedMilliseconds, $tags);
         } catch (Throwable $throwable) {
-            $elapsedMilliseconds = (hrtime(true) - $startedAtNanoseconds) / 1e6;
-            $this->metricsCollector->increment('command.failed', $tags + ['exception' => $throwable::class]);
-            $this->metricsCollector->histogram('command.latency_ms', $elapsedMilliseconds, $tags);
             throw $throwable;
+        } finally {
+            $elapsedMilliseconds = (hrtime(true) - $startedAtNanoseconds) / 1e6;
+            $counterName = 'command.executed';
+            $counterTags = $tags;
+            if ($throwable !== null) {
+                $counterName = 'command.failed';
+                $counterTags['exception'] = $throwable::class;
+            }
+
+            try {
+                $this->metricsCollector->increment($counterName, $counterTags);
+            } catch (Throwable) {
+                // A failed counter must not prevent recording latency.
+            }
+
+            try {
+                $this->metricsCollector->histogram('command.latency_ms', $elapsedMilliseconds, $tags);
+            } catch (Throwable) {
+                // A failed metric must not replace the command outcome.
+            }
         }
     }
 }

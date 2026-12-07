@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 from .preparation import resolve
 from .resources import native_ids, query, registrations, require, run, text
@@ -157,6 +158,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             'Installed Worktrunk lacks qualified noninteractive removal support')
     if present:
         from .source import check
+        print('Checking checkout consumers and filesystem protections', file=sys.stderr, flush=True)
         check(checkout, safe)
     source_state()
     # Re-read complete effective pre/post hooks in BOTH contexts immediately before
@@ -171,6 +173,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     target = str(checkout) if present else branch
     require(target, 'No exact native removal target')
     branch_options = ['--force-delete'] if delivery else []
+    print('Starting guarded Worktrunk removal', file=sys.stderr, flush=True)
     result = subprocess.run(['wt', 'remove', *branch_options, '--foreground', '--format=json', '--yes', '--', target],
                             cwd=safe, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, timeout=120)
     require(result.returncode == 0, 'Worktrunk removal failed; inspect partial effects without force')

@@ -100,6 +100,18 @@ def check_consumers(checkout, safe):
         readonly_docker_handles(result.stdout, safe)
 
 
+def check_acls(paths, safe):
+    # -d lists each operand itself, including directories and symlinks.
+    # A plain listing has one mode line per operand. ACL entries add lines.
+    result = subprocess.run(['/bin/ls', '-ldne', *paths], cwd=safe, capture_output=True,
+                            text=True, timeout=60)
+    require(result.returncode == 0 and not result.stderr, 'Source ACL visibility unavailable')
+    listing = result.stdout.splitlines()
+    require(len(listing) == len(paths) and
+            all(re.match(r'^.[rwxstST-]{9}@?\s', line) for line in listing),
+            'Source ACL protection or ambiguous listing; no automatic stripping')
+
+
 def check(checkout, safe):
     check_consumers(checkout, safe)
     device = checkout.parent.stat().st_dev
@@ -112,6 +124,7 @@ def check(checkout, safe):
     def walk_error(error):
         raise error
 
+    acl_batch = []
     for directory, dirs, files in os.walk(checkout, followlinks=False, onerror=walk_error):
         if Path(directory) != checkout:
             require(not os.path.lexists(Path(directory) / '.git'), 'Nested Git checkout retained')
@@ -121,5 +134,9 @@ def check(checkout, safe):
             require(info.st_uid == os.getuid() and not getattr(info, 'st_flags', 0), 'Source filesystem protection/foreign owner')
             require(not stat.S_ISSOCK(info.st_mode), 'Source socket remains')
             if sys.platform == 'darwin':
-                require(len(text(['ls', '-lde', str(path)], safe).splitlines()) == 1,
-                        'Source ACL protection; no automatic stripping')
+                acl_batch.append(path)
+                if len(acl_batch) == 64:
+                    check_acls(acl_batch, safe)
+                    acl_batch.clear()
+    if acl_batch:
+        check_acls(acl_batch, safe)
