@@ -37,9 +37,13 @@ From the selected isolated checkout prepare dependencies/runtime with:
 
 `bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
 service is `php`. On a cache miss, `./bin/build` runs `./bin/quality`, a host wrapper for
-`php scripts/quality.php` in that service. The runner uses Composer dev autoload and stops at the first
-failing PHP check. The full gate builds the selected docs image during preparation, then uses it for all five
-validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
+`php scripts/quality.php` in that service. Static checks run first and stop on failure. The test phase runs two
+lanes: Unit and exact coverage in one; Integration then Functional in the other. Only the second lane uses
+MySQL and PostgreSQL. The lanes have separate temporary directories and PHPUnit caches, and only Unit writes
+coverage. The build waits for both exits, reports each lane's result and fails if either fails or takes more
+than 20 minutes. `./bin/quality --serial` runs the same PHP checks and suites without overlap for diagnosis;
+it is not a full build receipt. The full gate builds the selected docs image during preparation, then uses it
+for all five validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
 image. Offline planning and receipt verification still run on their existing paths.
 See the [Python tooling inventory](PYTHON_INVENTORY.md) for the remaining host and docs helpers.
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common

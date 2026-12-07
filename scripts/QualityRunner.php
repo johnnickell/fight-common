@@ -19,32 +19,22 @@ final class QualityRunner
     /**
      * Runs the PHP quality gate in fail-fast order
      */
-    public function run(): int
+    public function run(bool $serial = false): int
     {
         $stages = [
-            'Composer validation'   => [['composer', 'validate', '--strict', '--no-interaction']],
-            'PHP syntax'            => [$this->lint(...)],
-            'PHPCS'                 => [[PHP_BINARY, 'vendor/bin/phpcs']],
-            'PHPStan'               => [[PHP_BINARY, 'vendor/bin/phpstan', 'analyse', '--memory-limit=512M']],
-            'Architecture'          => [
+            'Composer validation' => [['composer', 'validate', '--strict', '--no-interaction']],
+            'PHP syntax'          => [$this->lint(...)],
+            'PHPCS'               => [[PHP_BINARY, 'vendor/bin/phpcs']],
+            'PHPStan'             => [[PHP_BINARY, 'vendor/bin/phpstan', 'analyse', '--memory-limit=512M']],
+            'Architecture'        => [
                 [PHP_BINARY, 'vendor/bin/deptrac', '--fail-on-uncovered', '--report-uncovered', '--report-skipped'],
                 [PHP_BINARY, 'vendor/bin/deptrac', 'debug:unassigned', '--no-cache']
             ],
-            'Rector dry-run'        => [[
+            'Rector dry-run'      => [[
                 PHP_BINARY, 'vendor/bin/rector', 'process', 'src/', 'release/src/', 'release/scripts/',
                 'release/consumer/', 'scripts/', '--dry-run'
             ]],
-            'Unit PHPUnit coverage' => [
-                ['rm', '-f', 'var/reports/coverage/clover.xml'],
-                [PHP_BINARY, 'vendor/bin/phpunit', '--testsuite', 'Unit', '--fail-on-skipped']
-            ],
-            'Exact coverage'        => [['./bin/coverage']],
-            'Integration PHPUnit'   => [[
-                PHP_BINARY, 'vendor/bin/phpunit', '--testsuite', 'Integration', '--no-coverage', '--fail-on-skipped'
-            ]],
-            'Functional PHPUnit'    => [[
-                PHP_BINARY, 'vendor/bin/phpunit', '--testsuite', 'Functional', '--no-coverage', '--fail-on-skipped'
-            ]]
+            'PHPUnit'             => [['sh', 'scripts/quality-tests.sh', $serial ? 'serial' : 'parallel']]
         ];
 
         foreach ($stages as $stage => $checks) {
@@ -73,11 +63,14 @@ final class QualityRunner
             return 1;
         }
 
-        foreach ($paths as $path) {
-            $command = [PHP_BINARY, '-l', $path];
-            if ($this->execute($command, quiet: true) !== 0) {
-                // Repeat visibly, preserving the failing exit (or fail if the retry succeeds).
-                return $this->execute($command) ?: 1;
+        foreach (array_chunk($paths, 128) as $batch) {
+            $command = [PHP_BINARY, '-l', ...$batch];
+            $status = $this->execute($command, quiet: true);
+            if ($status !== 0) {
+                // Repeat visibly without replacing the original failure status.
+                $this->execute($command);
+
+                return $status;
             }
         }
 
@@ -115,7 +108,8 @@ final class QualityRunner
         foreach ($entries as $entry) {
             if (!$entry->isLink() && $entry->isFile() && $entry->getExtension() === 'php') {
                 $path = $entry->getPathname();
-                $paths[] = str_starts_with($path, './') ? substr($path, 2) : $path;
+                // Keep paths distinct from PHP CLI options, even for names starting with a dash.
+                $paths[] = str_starts_with($path, './') ? $path : './'.$path;
             }
         }
 
