@@ -291,9 +291,10 @@ final class RulesParser
             }
         }
 
-        // Keep a closed rule with a malformed regex for the validator to report.
-        if (preg_match($tailPattern, $rulesString, $matchTail, 0, $argumentOffset) === 1) {
-            return $argumentOffset + strlen($matchTail[0]);
+        // Keep a closed rule for the validator to report, without mistaking its opening pipe for a separator.
+        $tailOffset = ($rulesString[$delimiterOffset] ?? '') === '|' ? $delimiterOffset + 1 : $argumentOffset;
+        if (preg_match($tailPattern, $rulesString, $matchTail, 0, $tailOffset) === 1) {
+            return $tailOffset + strlen($matchTail[0]);
         }
 
         return null;

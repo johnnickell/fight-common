@@ -534,6 +534,40 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
+    #[TestWith(['match[|x]', ['value' => 'u'], ['Value must match the regular expression "|x"'], true])]
+    #[TestWith([
+        'match[|x]|required|min_length[3]',
+        ['value' => 'u'],
+        ['Value must contain no less than 3 characters', 'Value must match the regular expression "|x"'],
+        true
+    ])]
+    #[TestWith(['required|min_length[3]|match[|x]', [], ['Value is required'], false])]
+    #[TestWith(['match[|x]|required|min_length[3]', [], ['Value is required'], false])]
+    public function test_that_validate_preserves_errors_for_a_malformed_pipe_delimited_match(
+        string $rules,
+        array $input,
+        array $errors,
+        bool $expectsRegexWarning
+    ): void {
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = [$severity, $message];
+
+            return true;
+        }, E_WARNING);
+
+        try {
+            (new ValidationService())->validate($input, [['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
+            self::fail('Expected structured field errors');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => $errors], $failure->getErrors());
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame($expectsRegexWarning ? [[E_WARNING, "preg_match(): No ending delimiter '|' found"]] : [], $warnings);
+    }
+
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void
     {
         $coordinator = new ValidationCoordinator();
