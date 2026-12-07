@@ -586,7 +586,21 @@ class ValidationServiceTest extends UnitTestCase
         ['Value must contain no less than 3 characters', 'Value must match the regular expression "/red\\|blue]"'],
         '/'
     ])]
-    public function test_that_validate_preserves_errors_for_a_match_missing_its_regex_delimiter(
+    #[TestWith([
+        'match[/red|blue\\]|min_length[3]',
+        ['value' => 'u'],
+        ['Value must contain no less than 3 characters', 'Value must match the regular expression "/red|blue\\"'],
+        '/'
+    ])]
+    #[TestWith(['required|match[/red|blue\\]', [], ['Value is required'], null])]
+    #[TestWith(['match[/red|blue\\]|required', [], ['Value is required'], null])]
+    #[TestWith([
+        'match[/^(red\\]|blue)$/]|min_length[3]',
+        ['value' => 'u'],
+        ['Value must contain no less than 3 characters', 'Value must match the regular expression "/^(red\\]|blue)$/"'],
+        null
+    ])]
+    public function test_that_validate_preserves_errors_at_match_argument_boundaries(
         string $rules,
         array $input,
         array $errors,
@@ -627,6 +641,11 @@ class ValidationServiceTest extends UnitTestCase
         'match[red[a-z]|blue]|min_length[3]',
         ['value' => 'u'],
         ['Value must contain no less than 3 characters', 'Value must match the regular expression "red[a-z]|blue"']
+    ])]
+    #[TestWith([
+        'match[red|blue\\]|min_length[3]',
+        ['value' => 'u'],
+        ['Value must contain no less than 3 characters', 'Value must match the regular expression "red|blue\\"']
     ])]
     public function test_that_validate_preserves_errors_for_a_match_with_an_invalid_opening_delimiter(
         string $rules,

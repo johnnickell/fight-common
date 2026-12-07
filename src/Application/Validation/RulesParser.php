@@ -307,18 +307,27 @@ final class RulesParser
             return $looseEnd;
         }
 
-        return static::findMatchArgumentEnd($rulesString, $delimiterOffset + 1) ?? $looseEnd;
+        $bodyOffset = $delimiterOffset + 1;
+        $argumentEnd = static::findMatchArgumentEnd($rulesString, $bodyOffset) ?? $looseEnd;
+
+        // A malformed argument can end in a lone backslash before its rule bracket.
+        return $argumentEnd ?? static::findMatchArgumentEnd($rulesString, $bodyOffset, allowTrailingEscape: true);
     }
 
     /**
-     * Finds the rule bracket without treating regex escapes or complete character classes as rule text
+     * Finds the rule bracket without treating complete character classes as rule text
      */
-    private static function findMatchArgumentEnd(string $rulesString, int $bodyOffset): ?int
-    {
-        $argumentPattern = <<<'REGEX'
-            ~\G
-            (?:
-                \\.                                  # escaped character
+    private static function findMatchArgumentEnd(
+        string $rulesString,
+        int $bodyOffset,
+        bool $allowTrailingEscape = false
+    ): ?int {
+        $escapedCharacter = '\\\\.';
+        if ($allowTrailingEscape) {
+            $escapedCharacter = '\\\\(?=\]\s*(?:\||\z)) | '.$escapedCharacter;
+        }
+
+        $argumentPattern = '~\G(?:'.$escapedCharacter.<<<'REGEX'
                 | \[ \^?+ \]?+                       # complete character class
                   (?: \\. | \[:[a-z]+:\] | [^\\\]] )*+ \]
                 | (?! \]\s*(?:\||\z) ) [^\\]         # ordinary text, including pipes

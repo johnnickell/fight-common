@@ -392,6 +392,7 @@ class RulesParserTest extends UnitTestCase
     #[TestWith(['not_delimited'])]
     #[TestWith(['/x'])]
     #[TestWith(['/^(red|blue)$/q'])]
+    #[TestWith(['/[|]|blue\\'])]
     public function test_that_parser_leaves_pattern_validity_to_the_validator(string $pattern): void
     {
         $result = RulesParser::parse([
