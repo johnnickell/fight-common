@@ -361,8 +361,19 @@ class RulesParserTest extends UnitTestCase
         self::assertSame([[], [$pattern]], array_column($result['value'], 'args'));
     }
 
+    public function test_that_match_preserves_loose_extra_arguments_and_the_next_rule(): void
+    {
+        $result = RulesParser::parse([
+            ['field' => 'value', 'label' => 'Value', 'rules' => 'match[ /^(red|blue)$/i , extra[ ]|required'],
+        ]);
+
+        self::assertSame(['Required', 'Match'], array_column($result['value'], 'type'));
+        self::assertSame([[], ['/^(red|blue)$/i', 'extra[']], array_column($result['value'], 'args'));
+    }
+
     #[TestWith(['not_delimited'])]
     #[TestWith(['/x'])]
+    #[TestWith(['/^(red|blue)$/q'])]
     public function test_that_parser_leaves_pattern_validity_to_the_validator(string $pattern): void
     {
         $result = RulesParser::parse([

@@ -385,26 +385,35 @@ class ValidationServiceTest extends UnitTestCase
         self::assertSame($input, $validationService->validate($input, $rules)->toArray());
     }
 
-    public function test_that_validate_accepts_a_rule_like_regex_alternative(): void
+    #[TestWith(['/^(red|email[0-9])$/', 'email3'])]
+    #[TestWith(['/^(red|blue)$(?# ]|note[)/', 'red'])]
+    #[TestWith(['/^red$(?# ]|note[)/', 'red'])]
+    #[TestWith(['#^(red\\#|blue)$#i', 'RED#'])]
+    #[TestWith(['{^(r{1}|blue)$}i', 'R'])]
+    public function test_that_validate_accepts_rule_like_text_in_a_regex(string $pattern, string $value): void
     {
         $validationService = new ValidationService();
-        $input = ['value' => 'email3'];
-        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/^(red|email[0-9])$/]|required']];
+        $input = ['value' => $value];
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|required']];
 
         self::assertSame($input, $validationService->validate($input, $rules)->toArray());
     }
 
-    public function test_that_validate_reports_only_the_match_error_when_a_rule_like_regex_alternative_fails(): void
-    {
+    #[TestWith(['/^(red|email[0-9])$/', 'emailX'])]
+    #[TestWith(['/^(red|blue)$(?# ]|note[)/', 'green'])]
+    public function test_that_validate_reports_only_the_match_error_when_a_regex_with_rule_like_text_fails(
+        string $pattern,
+        string $value
+    ): void {
         $validationService = new ValidationService();
-        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/^(red|email[0-9])$/]|required']];
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|required']];
 
         try {
-            $validationService->validate(['value' => 'emailX'], $rules);
+            $validationService->validate(['value' => $value], $rules);
             self::fail('Expected the value to fail the match rule');
         } catch (ValidationException $failure) {
             self::assertSame([
-                'value' => ['Value must match the regular expression "/^(red|email[0-9])$/"']
+                'value' => ['Value must match the regular expression "'.$pattern.'"']
             ], $failure->getErrors());
         }
     }
@@ -452,13 +461,16 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
-    #[TestWith(['/y'])]
-    #[TestWith(['/y/'])]
-    public function test_that_validate_reports_list_and_match_errors_for_a_malformed_pattern(string $listValue): void
+    #[TestWith(['/y,z'])]
+    #[TestWith(['/y/,z'])]
+    #[TestWith(['/y[,z'])]
+    #[TestWith(['/'])]
+    #[TestWith(['z,/'])]
+    public function test_that_validate_reports_list_and_match_errors_for_a_malformed_pattern(string $listValues): void
     {
         $rules = [[
             'field' => 'value', 'label' => 'Value',
-            'rules' => 'match[/x]|in_list['.$listValue.',z]|required'
+            'rules' => 'match[/x]|in_list['.$listValues.']|required'
         ]];
         $warnings = [];
         set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
@@ -472,7 +484,7 @@ class ValidationServiceTest extends UnitTestCase
             self::fail('Expected separate list and pattern errors');
         } catch (ValidationException $failure) {
             self::assertSame(['value' => [
-                'Value must be one of ['.$listValue.',z]',
+                'Value must be one of ['.$listValues.']',
                 'Value must match the regular expression "/x"'
             ]], $failure->getErrors());
         } finally {

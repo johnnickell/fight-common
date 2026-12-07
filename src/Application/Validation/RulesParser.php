@@ -267,7 +267,19 @@ final class RulesParser
         $patternEnd = static::findPatternEnd($rulesString, $delimiterOffset);
         $tailPattern = '/\G[^|]*\]\s*(?=\||\z)/';
         if ($patternEnd !== null && preg_match($tailPattern, $rulesString, $matchTail, 0, $patternEnd) === 1) {
-            return $patternEnd + strlen($matchTail[0]);
+            $tail = $matchTail[0];
+            if (!static::hasBracketedSuccessorStart($rulesString, $argumentOffset, $patternEnd)) {
+                return $patternEnd + strlen($tail);
+            }
+
+            // Only ask PCRE to resolve an ambiguous boundary, never to admit a rule.
+            $suffixPattern = '/\A([imsxADSUXJunr \r\n]*\s*)(?:,[^|]*)?\]\s*\z/';
+            if (preg_match($suffixPattern, $tail, $suffix) === 1) {
+                $pattern = substr($rulesString, $delimiterOffset, $patternEnd - $delimiterOffset);
+                if (!str_contains($pattern, ',') && static::canCompilePattern($pattern.rtrim($suffix[1]))) {
+                    return $patternEnd + strlen($tail);
+                }
+            }
         }
 
         // Keep a closed rule with a malformed regex for the validator to report.
@@ -290,7 +302,6 @@ final class RulesParser
 
         $closingDelimiter = ['(' => ')', '[' => ']', '{' => '}', '<' => '>'][$openingDelimiter] ?? $openingDelimiter;
         $depth = 1;
-        $successorEnd = 0;
         $rulesLength = strlen($rulesString);
         for ($offset = $delimiterOffset + 1; $offset < $rulesLength; $offset++) {
             $character = $rulesString[$offset];
@@ -302,15 +313,10 @@ final class RulesParser
 
             if ($character === $closingDelimiter) {
                 if (--$depth === 0) {
-                    // A missing regex delimiter must not borrow one from a following rule's arguments.
-                    return $offset < $successorEnd ? null : $offset + 1;
+                    return $offset + 1;
                 }
             } elseif ($character === $openingDelimiter) {
                 $depth++;
-            }
-
-            if ($character === ']') {
-                $successorEnd = static::findBracketedSuccessorEnd($rulesString, $offset) ?? $successorEnd;
             }
         }
 
@@ -318,15 +324,28 @@ final class RulesParser
     }
 
     /**
-     * Finds the end of a complete bracketed rule after a possible match boundary
+     * Checks whether the delimiter could belong to the arguments of a following rule
      */
-    private static function findBracketedSuccessorEnd(string $rulesString, int $offset): ?int
+    private static function hasBracketedSuccessorStart(string $rulesString, int $start, int $end): bool
     {
-        $successorPattern = '/\G\]\s*\|(?:\w*\|)*+\w+(?<args>\[(?:[^][]++|(?&args))*+\])\s*(?=\||\z)/';
-        if (preg_match($successorPattern, $rulesString, $successor, 0, $offset) !== 1) {
-            return null;
-        }
+        $beforePatternEnd = substr($rulesString, $start, $end - $start - 1);
 
-        return $offset + strlen($successor[0]);
+        // Other rules accept literal brackets in their arguments. Only look for the rule prefix.
+        return preg_match('/\A[^|]*\]\s*\|(?:\w*\|)*+\w+\[[^|]*\z/', $beforePatternEnd) === 1;
+    }
+
+    /**
+     * Checks candidate regex syntax without matching any inputs
+     */
+    private static function canCompilePattern(string $pattern): bool
+    {
+        // An empty subject list only compiles the pattern; the validator owns diagnostics.
+        set_error_handler(static fn (): bool => true, E_WARNING);
+
+        try {
+            return preg_grep($pattern, []) !== false;
+        } finally {
+            restore_error_handler();
+        }
     }
 }
