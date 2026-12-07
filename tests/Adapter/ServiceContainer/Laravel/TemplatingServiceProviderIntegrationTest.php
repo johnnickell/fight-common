@@ -15,7 +15,9 @@ use Fight\Common\Application\Cache\Cache;
 use Fight\Common\Application\Cache\MutableCache;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Routing\UrlGenerator;
+use Fight\Common\Application\Templating\Exception\TemplateNotFoundException;
 use Fight\Common\Application\Templating\TemplateEngine;
+use Fight\Common\Application\Templating\TemplateHelper;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Filesystem\Filesystem;
@@ -84,7 +86,38 @@ final class TemplatingServiceProviderIntegrationTest extends UnitTestCase
         self::assertInstanceOf(LaravelBladeTemplateEngine::class, $application->make(TemplateEngine::class));
     }
 
-    private function viewFactory(): Factory
+    public function test_that_blade_renders_the_configured_file_without_changing_laravel_view_order(): void
+    {
+        $otherViewsDirectory = $this->compiledTemplatesDirectory.'/other-views';
+        self::assertTrue(mkdir($otherViewsDirectory));
+        self::assertIsInt(file_put_contents($otherViewsDirectory.'/greeting.blade.php', 'Laravel greeting'));
+        self::assertIsInt(file_put_contents($otherViewsDirectory.'/other.blade.php', 'Another Laravel view'));
+        self::assertIsInt(file_put_contents(
+            $this->templatesDirectory.'/greeting.blade.php',
+            'Fight greeting: {{ $name }} ({{ $fight_helper->getName() }})'
+        ));
+
+        $viewFactory = $this->viewFactory($otherViewsDirectory, $this->templatesDirectory);
+        $application = new Application(__DIR__);
+        $application->instance('view', $viewFactory);
+        $application->instance('fight.templates_path', $this->templatesDirectory);
+        $application->register(TemplatingServiceProvider::class);
+        $application->boot();
+
+        $engine = $application->make(TemplateEngine::class);
+        $helper = $this->mock(TemplateHelper::class);
+        $helper->allows('getName')->andReturn('fight_helper');
+        $engine->addHelper($helper);
+
+        self::assertSame('Fight greeting: Ada (fight_helper)', $engine->render('greeting.blade.php', ['name' => 'Ada']));
+        self::assertSame('Laravel greeting', $viewFactory->make('greeting')->render());
+        self::assertSame('Another Laravel view', $viewFactory->make('other')->render());
+        self::assertFalse($engine->exists('other.blade.php'));
+        $this->expectException(TemplateNotFoundException::class);
+        $engine->render('other.blade.php');
+    }
+
+    private function viewFactory(string ...$viewPaths): Factory
     {
         $filesystem = new Filesystem();
         $resolver = new EngineResolver();
@@ -95,7 +128,7 @@ final class TemplatingServiceProviderIntegrationTest extends UnitTestCase
 
         return new Factory(
             $resolver,
-            new FileViewFinder($filesystem, [$this->templatesDirectory]),
+            new FileViewFinder($filesystem, $viewPaths ?: [$this->templatesDirectory]),
             new Dispatcher()
         );
     }
