@@ -36,8 +36,8 @@ From the selected isolated checkout prepare dependencies/runtime with:
 ```
 
 `bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
-service is `php`. On a cache miss, `./bin/build` runs `./bin/quality`, a host wrapper for
-`php scripts/quality.php` in that service. Static checks run first and stop on failure. The test phase runs two
+service is `php`. On a cache miss, `./bin/build` runs the same `php scripts/quality.php` gate as
+`./bin/quality` in that service. Static checks run first and stop on failure. The test phase runs two
 lanes: Unit and exact coverage in one; Integration then Functional in the other. Only the second lane uses
 MySQL and PostgreSQL. The lanes have separate temporary directories and PHPUnit caches, and only Unit writes
 coverage. The build waits for both exits, reports each lane's result and fails if either fails or takes more
@@ -67,7 +67,19 @@ requires identical source, installed dependencies/lockfile, governing instructio
 identities and generated artifacts, plus unchanged original evidence. Ordinary planning record Markdown is
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
+evidence cannot qualify a hit. `./bin/build` and `./bin/quality` share a checkout lock, taken before
+preparation can change containers, dependencies, or reports. Ctrl-C stops the build at the end of
+its current preparation or gate step. The step runs outside the terminal's process group so the
+Docker client can finish; a retry refuses the lock instead of running alongside it.
+
+If a Docker client itself disconnects, `var/build.pending` names the step that may still be running.
+The PHP supervisor clears it after reaping the command and its descendants; the docs container clears
+it after validation exits. If Docker never started the command, the container stopped unexpectedly, or
+image/service preparation failed, the hold may remain. Do not delete it to force a retry: first confirm
+that the named step and any Docker operations it started are no longer running in this checkout's
+project. If necessary, use the documented checkout-scoped teardown with separate authority, then remove
+the hold and retry. These protections cover builds and quality runs, not manual Compose, Composer or
+focused test commands; do not run those against the same resources while a build is active.
 
 After planning, a normal build checks for reuse before preparation. A hit may query Docker and probe
 running services, but does not build images, start services, run Composer update, or rerun the gate.

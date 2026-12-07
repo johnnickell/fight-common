@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-./bin/runtime up --worktree "$PWD"
+phase() { python3 -B -m scripts.local_tooling.build_lock phase "$@"; }
+phase host services ./bin/runtime up --worktree "$PWD"
 echo 'Build preparation: composer update --no-interaction --no-progress --prefer-dist'
-./bin/runtime docker compose exec -T php composer update --no-interaction --no-progress --prefer-dist
-./bin/docs --prepare-image
+phase php composer composer update --no-interaction --no-progress --prefer-dist
+phase host docs-image ./bin/docs --prepare-image

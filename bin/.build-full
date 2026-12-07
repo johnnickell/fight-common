@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
 set -eu
-./bin/quality
-./bin/docs --validate-prepared
+phase() { python3 -B -m scripts.local_tooling.build_lock phase "$@"; }
+phase php quality php scripts/quality.php
+phase docs docs-validation ./bin/docs --validate-prepared
 ./bin/planning-check

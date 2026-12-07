@@ -4,6 +4,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -95,6 +96,16 @@ int main(int argc, char **argv)
         return 2;
     }
 
+    int command = 2;
+    const char *completion = NULL;
+    if (strcmp(argv[command], "--complete") == 0) {
+        if (argc < 5) {
+            return 2;
+        }
+        completion = argv[3];
+        command = 4;
+    }
+
     sigset_t signals;
     const int watched[] = {SIGHUP, SIGINT, SIGTERM, SIGALRM, SIGCHLD};
     sigemptyset(&signals);
@@ -124,7 +135,7 @@ int main(int argc, char **argv)
 
     int result = 125;
     if (scratch == NULL || setenv("TMPDIR", scratch, 1) == 0) {
-        result = supervise(argv + 2, (unsigned int)seconds, &signals);
+        result = supervise(argv + command, (unsigned int)seconds, &signals);
         drain_children(&result);
     } else {
         perror("[quality] Cannot set lane scratch");
@@ -137,5 +148,9 @@ int main(int argc, char **argv)
         }
     }
     free(scratch);
+    if (completion != NULL && unlink(completion) == -1) {
+        perror("[quality] Cannot clear Docker work hold");
+        return 125;
+    }
     return result;
 }

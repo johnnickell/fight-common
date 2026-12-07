@@ -8,7 +8,8 @@ usage() {
 }
 
 (( $# == 1 )) || usage
-case "${1}" in
+mode="${1}"
+case "${mode}" in
     preview|build|validate|--prepare-image|--validate-prepared) ;;
     *) usage ;;
 esac
@@ -21,11 +22,14 @@ PYTHON_IMAGE="${FIGHT_COMMON_DOCS_PYTHON_IMAGE:-$("${ROOT_DIR}/bin/runtime" imag
 cd "${ROOT_DIR}"
 
 # The full gate prepares this image before taking its runtime fingerprint.
-if [[ "${1}" != '--validate-prepared' ]]; then
+if [[ "${mode}" != '--validate-prepared' ]]; then
     "${DOCKER_BIN}" build --pull --provenance=false -t "${PYTHON_IMAGE}" ./etc/docker/python/
 fi
 
 run_docs() {
+    if [[ "${mode}" == '--validate-prepared' ]]; then
+        set -- "$1" sh scripts/build-step.sh "${@:2}"
+    fi
     "${ROOT_DIR}/bin/runtime" docker run \
         --rm \
         -v "${ROOT_DIR}:/app:delegated" \
@@ -34,7 +38,7 @@ run_docs() {
         "$@"
 }
 
-case "${1}" in
+case "${mode}" in
     --prepare-image) ;;
     preview)
         run_docs -p "127.0.0.1:${FIGHT_COMMON_DOCS_PORT:-0}:8000" \
