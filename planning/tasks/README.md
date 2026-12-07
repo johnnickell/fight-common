@@ -51,4 +51,41 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | done | — |
 | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | done | — |
 | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | done | — |
+| [TASK-00279](00279-TASK.md) | Shorten the full build by running independent tests in parallel and reducing repeated journeys | ready-for-agent | — |
+| [TASK-00280](00280-TASK.md) | Carry forward the release certification checkout safeguards | ready-for-agent | — |
+| [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | ready-for-agent | — |
+| [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | ready-for-agent | — |
+| [TASK-00283](00283-TASK.md) | Preserve validation rules after match | ready-for-agent | — |
+| [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | ready-for-agent | — |
+| [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | ready-for-agent | — |
+| [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | ready-for-agent | — |
+| [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | ready-for-agent | — |
+| [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | ready-for-agent | — |
+| [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | ready-for-agent | — |
+| [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | ready-for-agent | — |
+| [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | ready-for-agent | — |
+| [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | ready-for-agent | — |
+| [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | ready-for-agent | — |
+| [TASK-00294](00294-TASK.md) | Preserve text-only mail through Laravel | ready-for-agent | — |
+| [TASK-00295](00295-TASK.md) | Report cache mutation failures | ready-for-agent | — |
+| [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | ready-for-agent | — |
+| [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | ready-for-agent | — |
+| [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | ready-for-agent | — |
+| [TASK-00299](00299-TASK.md) | Register Symfony validation once under autoconfiguration | ready-for-agent | — |
+| [TASK-00300](00300-TASK.md) | Place generated URL query parameters before fragments | ready-for-agent | — |
+| [TASK-00301](00301-TASK.md) | Cache shared container results even when null | ready-for-agent | — |
+| [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | ready-for-agent | — |
+| [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | ready-for-agent | — |
+| [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | ready-for-agent | — |
+| [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | ready-for-agent | — |
+| [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | ready-for-agent | — |
+| [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | ready-for-agent | — |
+| [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
+| [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | ready-for-agent | — |
+| [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | ready-for-agent | — |
+| [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | ready-for-agent | — |
+| [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | ready-for-agent | — |
+| [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | ready-for-agent | — |
+| [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | ready-for-agent | — |
+| [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | ready-for-agent | — |
 <!-- /planning:records -->
