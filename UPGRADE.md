@@ -1,14 +1,80 @@
-# Upgrade from Fight Common v1.5.1 to v2.0
+# Upgrade from Fight Common v1.5.3 to v2.0
 
-Start from [published v1.5.1](https://github.com/johnnickell/fight-common/releases/tag/v1.5.1). PHP 8.5+ and the existing dependency floors are unchanged. Some 1.x classes, property reads and constants are gone, and repository page constructors now reject inputs their `strict()` factories already rejected.
+Start from [published v1.5.3](https://github.com/johnnickell/fight-common/releases/tag/v1.5.3). The PHP 8.5+
+requirement and Composer dependency floors are unchanged, but the DBAL Event Sourcing schemas now require
+Oracle MySQL 8.4 or later. Check the queue, Event Sourcing and Durable Task storage steps below before switching.
+Some 1.x classes, property reads and constants are gone, and repository page constructors now reject inputs
+their `strict()` factories already rejected.
 
 ## Before changing the Composer constraint
 
-1. Search your code, tests and configuration for the names below. Update PHP imports and type declarations, literal container IDs, factories, compiler passes, Doctrine registrations and transport settings. Rebuild generated containers, proxies and caches as applicable. Where v1.5.1 already supports the replacement, make and test the change there first.
-2. Inventory queues (including retries and failed messages), cached values, and stored frames containing PHP objects or class-name strings. An import change does not rewrite any of them. Stop old producers and drain work or export affected data while v1.5.1 can still read it. For objects you need to retain, export explicit arrays or JSON and reconstruct them with supported 2.0 constructors or factories. Convert only trusted application-owned data; never deserialize untrusted PHP objects or blindly replace strings inside PHP serialization. Invalidate disposable caches instead of converting them. Do not share affected native frames between old and new workers.
+1. Search your code, tests and configuration for the names below. Update PHP imports and type declarations, literal container IDs, factories, compiler passes, Doctrine registrations and transport settings. Rebuild generated containers, proxies and caches as applicable. Where v1.5.3 already supports the replacement, make and test the change there first.
+2. Inventory queues (including retries and failed messages), cached values, and stored frames containing PHP objects or class-name strings. An import change does not rewrite any of them. Stop old producers and drain work or export affected data while v1.5.3 can still read it. For objects you need to retain, export explicit arrays or JSON and reconstruct them with supported 2.0 constructors or factories. Convert only trusted application-owned data; never deserialize untrusted PHP objects or blindly replace strings inside PHP serialization. Invalidate disposable caches instead of converting them. Do not share affected native frames between old and new workers.
 3. Rehearse the upgrade and recheck the affected application paths with representative data before changing the deployed `johnnickell/fight-common` constraint. Restart workers on a consistent version and rebuild invalidated caches. Common does not move data, rename tables or execute consumer migrations. Keep a rollback plan for any consumer-owned conversion.
 
 Names below are relative to `Fight\Common\` unless written in full. The [removal inventory](docs/maintenance/v2-removal-inventory.md) links each deprecated contract to its released evidence.
+
+## CodeIgniter Queue cutover
+
+The command and event job format changes from a nested envelope array to a JSON string inside the queue payload.
+The new format preserves numeric values and types, including `1.0` as a float. Neither version's workers can
+read the other's jobs.
+
+1. Pause submissions, drain pending jobs, and resolve scheduled retries and failed jobs with v1.5.3. Stop the
+   old workers. Do not leave old jobs for 2.0 or mix old and new producers or workers on the same queue.
+2. Check command/event payloads **and metadata**. Use nested PHP arrays and JSON scalars (strings, integers,
+   finite floats, booleans or `null`). Convert objects to supported values in your application before submission.
+   The adapter rejects unsupported values without calling an object's JSON serialization method.
+3. For a MySQL database queue, check **both** `queue_jobs.payload` and `queue_jobs_failed.payload`, including
+   any configured table prefix. Before enabling 2.0 writes, widen `TEXT` columns to at least `MEDIUMTEXT`;
+   keep existing `MEDIUMTEXT` or `LONGTEXT` and preserve custom column attributes. A `TEXT` column can reject
+   a job on submission or when it moves to the failed-job table.
+4. Switch the whole queue, start 2.0 workers and then resume submissions from 2.0 producers. Verify delivery,
+   retry and failure handling. Follow the [CodeIgniter Queue steps and MySQL DDL](docs/messaging.md#codeigniter-queue-capability-delegation).
+
+For rollback, pause submissions again. If 2.0 has written jobs, first drain or resolve its pending, retry and
+failed jobs with 2.0; do not point v1.5.3 workers at them. Switch producers and workers back together on a queue
+with no incompatible jobs. Keep the widened columns; narrowing is unnecessary for the old format and can lose
+data. Common does not convert jobs, alter queue tables or undo handler effects.
+
+## Oracle MySQL Event Sourcing identity migration
+
+On Oracle MySQL, the DBAL Event Store, publication cursor and projection checkpoint schemas require **8.4 or
+later**. MariaDB and other backends keep their existing comparisons. Four `VARCHAR(255)` columns use
+`utf8mb4_0900_bin`: `aggregate_name` and `aggregate_identifier` in `event_store_events`, `publication_name` in
+`publication_cursors`, and `projector_name` in `projection_checkpoints` (use your actual physical table names).
+The new collation distinguishes case, accents and trailing spaces. `utf8mb4_bin` is not equivalent.
+
+Before switching, stop event writers, publishers and projectors. Take and verify a backup that includes the
+position allocator and both progress tables. Check exact keys, stream versions and saved positions against
+trusted records and worker configuration; surviving rows cannot prove that the old collation never combined
+identities. If histories or progress may have been combined, keep the affected work stopped for operator
+reconciliation. Follow the [Event Sourcing preflight, DDL and verification steps](docs/event-sourcing.md#upgrade-mysql-stream-and-worker-identity-columns).
+`install()` creates missing tables; it does not change existing columns. Common does not split streams, replay
+events, rewrite history or reset progress for this upgrade.
+
+Before reopening writes, verify keys, indexes, versions and positions against the backup. MySQL DDL commits
+implicitly. Before new writes or progress, use the verified pre-change backup if you need to restore the old
+schema and data. After 2.0 has written data or advanced progress, do not switch back or restore blindly: a
+coarser comparison can merge identities or reject new rows, and restoring the backup can discard later work.
+Keep writers stopped until the application owner reconciles that data and any effects already delivered.
+
+## Durable Task snapshots and retries
+
+Version-one snapshots remain readable without a schema migration. New 2.0 writes preserve exact numeric values
+and types regardless of PHP's `serialize_precision`; digits already rounded away cannot be recovered. Rows and
+digests written with the default `serialize_precision=-1` keep their representation. With other old settings,
+an identical retry can conflict (for example, old `0.10000000000000001` versus new `0.1`), and a changed retry
+can look like a no-op (`1.2341` rounded to `1.23`, followed by a retry containing `1.23`). This affects creation
+and latest-transition retries, not just snapshot reads. See [Durable Task retry rules](docs/durable-tasks.md#state-concurrency-and-retries).
+
+Before switching, identify writers using non-default precision, reconcile in-flight retries against the original
+inputs and committed state, and back up retained rows. Do not round a retry to make an old digest match or assume
+an accepted no-op proves the original inputs were identical. Common does not regenerate old digests or restore
+lost digits. A rollback with unchanged rows and the original writer settings avoids introducing 2.0 digests to
+1.x. After 2.0 writes, v1.5.3 can read the same storage format, but non-default precision can round subsequent
+writes or change retry comparisons. Rehearse with the intended settings and reconcile retained work before
+resuming; replacing rows from a backup would discard changes since that backup.
 
 ## MCP
 
@@ -116,7 +182,7 @@ This also applies to the MCP properties above: generic public-property enumerati
 
 ## Repositories and Doctrine
 
-Both constructors below remain public with the same parameter names. Test your current inputs with the `strict()` factories on v1.5.1 before upgrading. In 2.0 invalid values raise `Fight\Common\Domain\Exception\DomainException` through either construction path. PHP still enforces argument types. Do not treat a validation failure as permission to run an unbounded query.
+Both constructors below remain public with the same parameter names. Test your current inputs with the `strict()` factories on v1.5.3 before upgrading. In 2.0 invalid values raise `Fight\Common\Domain\Exception\DomainException` through either construction path. PHP still enforces argument types. Do not treat a validation failure as permission to run an unbounded query.
 
 ### Pagination
 
