@@ -76,4 +76,16 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00301](00301-TASK.md) | Cache shared container results even when null | ready-for-agent | — |
 | [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | ready-for-agent | — |
 | [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | ready-for-agent | — |
+| [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | ready-for-agent | — |
+| [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | ready-for-agent | — |
+| [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | ready-for-agent | — |
+| [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | ready-for-agent | — |
+| [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
+| [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | ready-for-agent | — |
+| [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | ready-for-agent | — |
+| [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | ready-for-agent | — |
+| [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | ready-for-agent | — |
+| [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | ready-for-agent | — |
+| [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | ready-for-agent | — |
+| [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | ready-for-agent | — |
 <!-- /planning:records -->

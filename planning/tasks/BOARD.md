@@ -65,6 +65,18 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 23 | [TASK-00301](00301-TASK.md) | Cache shared container results even when null | — (standalone bug) | ready-for-agent | — | — |
 | 24 | [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | — (standalone bug) | ready-for-agent | — | — |
 | 25 | [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | — (standalone bug) | ready-for-agent | — | — |
+| 26 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | — (standalone bug) | ready-for-agent | — | — |
+| 27 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | — (standalone bug) | ready-for-agent | — | — |
+| 28 | [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | — (standalone bug) | ready-for-agent | — | — |
+| 29 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | — (standalone bug) | ready-for-agent | — | — |
+| 30 | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | — (standalone bug) | ready-for-agent | — | — |
+| 31 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | — (standalone bug) | ready-for-agent | — | — |
+| 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | ready-for-agent | — | — |
+| 33 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | — (standalone bug) | ready-for-agent | — | — |
+| 34 | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | — (standalone bug) | ready-for-agent | — | — |
+| 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | ready-for-agent | — | — |
+| 36 | [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | — (standalone bug) | ready-for-agent | — | — |
+| 37 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
