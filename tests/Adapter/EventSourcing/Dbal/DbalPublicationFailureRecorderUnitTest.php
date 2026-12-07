@@ -74,6 +74,7 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
         $connection->shouldReceive('transactional')->once()->andThrow($this->uniqueConstraintViolation());
         $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
         $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(0);
         $connection->shouldReceive('fetchOne')->once()->withArgs(
             static fn (string $sql, array $key): bool => ['orders.subscribers', 23] === $key,
         )->andReturn('orders.subscribers');
@@ -88,7 +89,10 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
         $connection->shouldReceive('transactional')->once()->andThrow($storageFailure);
         $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
         $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
-        $connection->shouldReceive('fetchOne')->once()->andReturn(false);
+        $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(0);
+        $connection->shouldReceive('fetchOne')->once()->withArgs(
+            static fn (string $sql, array $key): bool => ['orders.subscribers', 23] === $key,
+        )->andReturn(false);
 
         try {
             (new DbalPublicationFailureRecorder($connection))->record($this->failure());
@@ -104,6 +108,24 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
         $connection->shouldReceive('transactional')->once()->andThrow($this->uniqueConstraintViolation());
         $connection->shouldReceive('isTransactionActive')->once()->andReturn(true);
         $connection->shouldNotReceive('fetchOne');
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        (new DbalPublicationFailureRecorder($connection))->record($this->failure());
+    }
+
+    /**
+     * Rejects retry proof under SQLite's dirty-read setting
+     */
+    public function test_that_record_rejects_retry_proof_with_sqlite_dirty_reads_enabled(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('transactional')->once()->andThrow($this->uniqueConstraintViolation());
+        $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(1);
+        $connection->shouldNotReceive('fetchOne')->withArgs(
+            static fn (string $sql, array $key): bool => ['orders.subscribers', 23] === $key,
+        );
 
         $this->expectException(UniqueConstraintViolationException::class);
         (new DbalPublicationFailureRecorder($connection))->record($this->failure());
