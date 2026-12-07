@@ -25,7 +25,6 @@ $fixture->policy = static function ($filter, $uri, $notice) use ($directory, $sc
 $fixture->promptPolicy = static function () use ($directory, $scope): bool { clearstatcache(); return !file_exists($directory.'/hide-prompts-'.$scope); };
 $fixture->queryPolicy = static function () use ($directory): void {
     clearstatcache();
-    if (file_exists($directory.'/source-failure')) { throw new RuntimeException('PRIVATE SOURCE SENTINEL'); }
     if (file_exists($directory.'/pause-source')) {
         file_put_contents($directory.'/source-paused', 'yes');
         $deadline = microtime(true) + 3;
@@ -34,6 +33,8 @@ $fixture->queryPolicy = static function () use ($directory): void {
             usleep(10000); clearstatcache();
         }
     }
+    // A paused read observes a source failure introduced before its release.
+    if (file_exists($directory.'/source-failure')) { throw new RuntimeException('PRIVATE SOURCE SENTINEL'); }
 };
 $emitter = new McpResponseEmitter();
 $response = $fixture->endpoint->handle(ServerRequest::fromGlobals());
