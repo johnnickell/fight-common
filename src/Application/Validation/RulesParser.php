@@ -270,6 +270,12 @@ final class RulesParser
             $matchString .= sprintf('|%s', $part->toString());
         }
 
+        // Bare rules can follow the outer closing bracket, but pipes inside it belong to the regex.
+        $matchEnd = strrpos($matchString, ']');
+        if ($matchEnd !== false && substr($matchString, $matchEnd + 1, 1) === '|') {
+            $matchString = substr($matchString, 0, $matchEnd + 1);
+        }
+
         return [str_replace($matchString, '', $rulesString), $matchString];
     }
 }

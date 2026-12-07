@@ -276,15 +276,14 @@ class RulesParserTest extends UnitTestCase
         self::assertSame('Role must be one of [admin,user,guest]', $result['role'][0]['error']);
     }
 
-    public function test_that_match_rule_with_pipe_delimited_rules_parses_all_rules(): void
+    public function test_that_match_rule_preserves_alternation_and_following_bare_and_bracketed_rules(): void
     {
         $result = RulesParser::parse([
-            ['field' => 'slug', 'label' => 'Slug', 'rules' => 'match[/[a-z0-9-]+/]|required'],
+            ['field' => 'slug', 'label' => 'Slug', 'rules' => 'match[/^([a-z]|red|blue)$/]|required|min_length[3]'],
         ]);
 
-        self::assertCount(1, $result['slug']);
-        self::assertSame('Match', $result['slug'][0]['type']);
-        self::assertSame(['/[a-z0-9-]+/'], $result['slug'][0]['args']);
+        self::assertSame(['Required', 'MinLength', 'Match'], array_column($result['slug'], 'type'));
+        self::assertSame([[], ['3'], ['/^([a-z]|red|blue)$/']], array_column($result['slug'], 'args'));
     }
 
     public function test_that_match_rule_with_known_bracketed_rule_parses_separately(): void

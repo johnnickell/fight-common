@@ -363,6 +363,19 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
+    public function test_that_validate_rejects_a_missing_field_when_required_follows_match(): void
+    {
+        $validationService = new ValidationService();
+        $rules = [['field' => 'color', 'label' => 'Color', 'rules' => 'match[/^(red|blue)$/]|required']];
+
+        try {
+            $validationService->validate([], $rules);
+            self::fail('Expected the missing color to be rejected');
+        } catch (ValidationException $failure) {
+            self::assertSame(['color' => ['Color is required']], $failure->getErrors());
+        }
+    }
+
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void
     {
         $coordinator = new ValidationCoordinator();
