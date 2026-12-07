@@ -41,7 +41,10 @@ service is `php`. On a cache miss, `./bin/build` runs `./bin/quality`, a host wr
 lanes: Unit and exact coverage in one; Integration then Functional in the other. Only the second lane uses
 MySQL and PostgreSQL. The lanes have separate temporary directories and PHPUnit caches, and only Unit writes
 coverage. The build waits for both exits, reports each lane's result and fails if either fails or takes more
-than 20 minutes. `./bin/quality --serial` runs the same PHP checks and suites without overlap for diagnosis;
+than 20 minutes. The Linux supervisors in the PHP image adopt orphaned fixture processes, including those that
+change sessions. On a lane timeout or supervisor HUP, INT, or TERM, they stop and reap owned descendants before
+returning; the outer supervisor removes run scratch after all descendants exit.
+`./bin/quality --serial` runs the same PHP checks and suites without overlap for diagnosis;
 it is not a full build receipt. The full gate builds the selected docs image during preparation, then uses it
 for all five validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
 image. Offline planning and receipt verification still run on their existing paths.
