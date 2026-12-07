@@ -277,7 +277,7 @@ final class RulesParser
                 return $delimiterOffset + 1 + strlen($ruleTail[0]);
             }
 
-            if (!static::hasBracketedSuccessorStart($rulesString, $argumentOffset, $patternEnd)) {
+            if (!static::hasBracketedSuccessorStart($rulesString, $argumentOffset, $delimiterOffset, $patternEnd)) {
                 return $patternEnd + strlen($tail);
             }
 
@@ -291,10 +291,43 @@ final class RulesParser
             }
         }
 
-        // Keep a closed rule for the validator to report, without mistaking its opening pipe for a separator.
-        $tailOffset = ($rulesString[$delimiterOffset] ?? '') === '|' ? $delimiterOffset + 1 : $argumentOffset;
+        // Without a usable regex end, look for the rule's own bracket, not the first pipe in its argument.
+        $delimiter = $rulesString[$delimiterOffset] ?? '';
+        $tailOffset = $delimiter === '|' ? $delimiterOffset + 1 : $argumentOffset;
+        $looseEnd = null;
         if (preg_match($tailPattern, $rulesString, $matchTail, 0, $tailOffset) === 1) {
-            return $tailOffset + strlen($matchTail[0]);
+            $looseEnd = $tailOffset + strlen($matchTail[0]);
+            // Keep the earlier split if a closing bracket can also introduce another bracketed rule.
+            if (preg_match('/\G\|(?:\w*\|)*+\w+\[/', $rulesString, offset: $looseEnd) === 1) {
+                return $looseEnd;
+            }
+        }
+
+        if ($delimiter === '' || $delimiter === '\\' || ctype_alnum($delimiter)) {
+            return $looseEnd;
+        }
+
+        return static::findMatchArgumentEnd($rulesString, $delimiterOffset + 1) ?? $looseEnd;
+    }
+
+    /**
+     * Finds the rule bracket without treating regex escapes or complete character classes as rule text
+     */
+    private static function findMatchArgumentEnd(string $rulesString, int $bodyOffset): ?int
+    {
+        $argumentPattern = <<<'REGEX'
+            ~\G
+            (?:
+                \\.                                  # escaped character
+                | \[ \^?+ \]?+                       # complete character class
+                  (?: \\. | \[:[a-z]+:\] | [^\\\]] )*+ \]
+                | (?! \]\s*(?:\||\z) ) [^\\]         # ordinary text, including pipes
+            )*+
+            \]\s*(?=\||\z)
+            ~xs
+            REGEX;
+        if (preg_match($argumentPattern, $rulesString, $matchTail, 0, $bodyOffset) === 1) {
+            return $bodyOffset + strlen($matchTail[0]);
         }
 
         return null;
@@ -336,14 +369,24 @@ final class RulesParser
     /**
      * Checks whether the delimiter could belong to the arguments of a following rule
      */
-    private static function hasBracketedSuccessorStart(string $rulesString, int $start, int $end): bool
-    {
-        $beforePatternEnd = substr($rulesString, $start, $end - $start - 1);
+    private static function hasBracketedSuccessorStart(
+        string $rulesString,
+        int $argumentOffset,
+        int $delimiterOffset,
+        int $patternEnd
+    ): bool {
+        $beforePatternEnd = substr($rulesString, $argumentOffset, $patternEnd - $argumentOffset - 1);
 
         // Cross complete rules without balancing brackets: list values can contain literal brackets.
-        $successorPattern = '/\A[^|]*\]\s*\|(?:\w*\||\w+\[[^|]*\]\s*\|)*+\w+\[[^|]*\z/';
+        $successor = '\|(?:\w*\||\w+\[[^|]*\]\s*\|)*+\w+\[[^|]*\z';
+        if (preg_match('/\A[^|]*\]\s*'.$successor.'/', $beforePatternEnd) === 1) {
+            return true;
+        }
 
-        return preg_match($successorPattern, $beforePatternEnd) === 1;
+        // An internal pipe can precede the real bracket even when a later rule contains the delimiter.
+        $argumentEnd = static::findMatchArgumentEnd($beforePatternEnd, $delimiterOffset - $argumentOffset + 1);
+
+        return $argumentEnd !== null && preg_match('/\G'.$successor.'/', $beforePatternEnd, offset: $argumentEnd) === 1;
     }
 
     /**

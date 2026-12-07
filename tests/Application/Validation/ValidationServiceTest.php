@@ -534,20 +534,63 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
-    #[TestWith(['match[|x]', ['value' => 'u'], ['Value must match the regular expression "|x"'], true])]
+    #[TestWith(['match[|x]', ['value' => 'u'], ['Value must match the regular expression "|x"'], '|'])]
     #[TestWith([
         'match[|x]|required|min_length[3]',
         ['value' => 'u'],
         ['Value must contain no less than 3 characters', 'Value must match the regular expression "|x"'],
-        true
+        '|'
     ])]
-    #[TestWith(['required|min_length[3]|match[|x]', [], ['Value is required'], false])]
-    #[TestWith(['match[|x]|required|min_length[3]', [], ['Value is required'], false])]
-    public function test_that_validate_preserves_errors_for_a_malformed_pipe_delimited_match(
+    #[TestWith(['required|min_length[3]|match[|x]', [], ['Value is required'], null])]
+    #[TestWith(['match[|x]|required|min_length[3]', [], ['Value is required'], null])]
+    #[TestWith([
+        'match[/^(red|blue)$]|min_length[3]',
+        ['value' => 'u'],
+        ['Value must contain no less than 3 characters', 'Value must match the regular expression "/^(red|blue)$"'],
+        '/'
+    ])]
+    #[TestWith(['required|min_length[3]|match[/^(red|blue)$]', [], ['Value is required'], null])]
+    #[TestWith([
+        'match[/^(red|blue)$]|min_length[3]|match[/red/]',
+        ['value' => 'u'],
+        [
+            'Value must contain no less than 3 characters',
+            'Value must match the regular expression "/red/"',
+            'Value must match the regular expression "/^(red|blue)$"'
+        ],
+        '/'
+    ])]
+    #[TestWith([
+        'match[/^(red|blue)$]|min_length[3]|in_list[/y[,z]|required',
+        ['value' => 'u'],
+        [
+            'Value must contain no less than 3 characters',
+            'Value must be one of [/y[,z]',
+            'Value must match the regular expression "/^(red|blue)$"'
+        ],
+        '/'
+    ])]
+    #[TestWith(['match[/[x]|required', [], ['Value is required'], null])]
+    #[TestWith(['match[/^[a-z]|blue$]|required', [], ['Value is required'], null])]
+    #[TestWith(['match[/[|]]|required', ['value' => 'u'], ['Value must match the regular expression "/[|]"'], '/'])]
+    #[TestWith([
+        'match[/^[[:digit:]|]|blue$]|not_blank',
+        ['value' => ''],
+        ['Value cannot be blank', 'Value must match the regular expression "/^[[:digit:]|]|blue$"'],
+        '/'
+    ])]
+    #[TestWith(['match[/red\\]|blue]', ['value' => 'u'], ['Value must match the regular expression "/red\\]|blue"'], '/'])]
+    #[TestWith([
+        'match[/red\\|blue]]|min_length[3]',
+        ['value' => 'u'],
+        ['Value must contain no less than 3 characters', 'Value must match the regular expression "/red\\|blue]"'],
+        '/'
+    ])]
+    public function test_that_validate_preserves_errors_for_a_match_missing_its_regex_delimiter(
         string $rules,
         array $input,
         array $errors,
-        bool $expectsRegexWarning
+        ?string $missingDelimiter
     ): void {
         $warnings = [];
         set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
@@ -565,7 +608,10 @@ class ValidationServiceTest extends UnitTestCase
             restore_error_handler();
         }
 
-        self::assertSame($expectsRegexWarning ? [[E_WARNING, "preg_match(): No ending delimiter '|' found"]] : [], $warnings);
+        self::assertSame(
+            $missingDelimiter === null ? [] : [[E_WARNING, "preg_match(): No ending delimiter '$missingDelimiter' found"]],
+            $warnings
+        );
     }
 
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void

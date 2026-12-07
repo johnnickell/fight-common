@@ -322,6 +322,11 @@ class RulesParserTest extends UnitTestCase
 
     #[TestWith(['match[/x]|in_list[/y,z]|required', ['InList', 'Required', 'Match'], [['/y', 'z'], [], ['/x']]])]
     #[TestWith(['match[/[x]|in_list[/y,z]|required', ['InList', 'Required', 'Match'], [['/y', 'z'], [], ['/[x']]])]
+    #[TestWith([
+        'match[/[x]|required|in_list[items[z],z]',
+        ['Required', 'InList', 'Match'],
+        [[], ['items[z]', 'z'], ['/[x']]
+    ])]
     #[TestWith(['match[[x]|in_list[/y,z]|required', ['InList', 'Required', 'Match'], [['/y', 'z'], [], ['[x']]])]
     #[TestWith(['match[/x]||required|in_list[match[/y/],z]', ['Required', 'InList', 'Match'], [[], ['match[/y/]', 'z'], ['/x']]])]
     #[TestWith(['match[/x]|match[/^(red|blue)$/]', ['Match', 'Match'], [['/^(red|blue)$/'], ['/x']]])]
@@ -371,6 +376,17 @@ class RulesParserTest extends UnitTestCase
 
         self::assertSame(['Required', 'Match'], array_column($result['value'], 'type'));
         self::assertSame([[], ['/^(red|blue)$/i', 'extra[']], array_column($result['value'], 'args'));
+    }
+
+    public function test_that_match_keeps_a_compiling_pattern_when_the_boundary_is_ambiguous(): void
+    {
+        $pattern = '/^(red|blue)$]|min_length[3]|in_list[a]/';
+        $result = RulesParser::parse([
+            ['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']'],
+        ]);
+
+        self::assertSame(['Match'], array_column($result['value'], 'type'));
+        self::assertSame([[$pattern]], array_column($result['value'], 'args'));
     }
 
     #[TestWith(['not_delimited'])]
