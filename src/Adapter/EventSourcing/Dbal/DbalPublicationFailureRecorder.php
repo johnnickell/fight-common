@@ -66,7 +66,7 @@ final readonly class DbalPublicationFailureRecorder implements PublicationFailur
     }
 
     /**
-     * Checks for the selected failure and its first handler snapshot after rollback
+     * Checks for the selected failure and a matching handler snapshot after rollback
      */
     private function hasRecordedDiagnostics(EventPublicationFailure $failure): bool
     {
@@ -77,10 +77,12 @@ final readonly class DbalPublicationFailureRecorder implements PublicationFailur
         return $failure->publicationName() === $this->connection->fetchOne(
             <<<SQL
             SELECT failure.publication_name FROM $failureTable failure
-            INNER JOIN $handlerFailureTable handler
-                ON handler.publication_name = failure.publication_name
-                AND handler.global_position = failure.global_position AND handler.handler_position = 0
             WHERE failure.publication_name = ? AND failure.global_position = ?
+                AND EXISTS (
+                    SELECT 1 FROM $handlerFailureTable handler
+                    WHERE handler.publication_name = failure.publication_name
+                        AND handler.global_position = failure.global_position
+                )
             SQL,
             [$failure->publicationName(), $failure->globalPosition()]
         );
