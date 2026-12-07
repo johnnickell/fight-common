@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | in-progress | — |
+| Ready Frontier | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,15 +34,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 7 | [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 3 | [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | ready-for-agent | — | — |
-| 6 | [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | — (standalone bug) | ready-for-agent | — | — |
@@ -114,6 +112,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 2 | [TASK-00280](00280-TASK.md) | Carry forward the release certification checkout safeguards | — (standalone bug) | done | — | [PR #413](https://github.com/johnnickell/fight-common/pull/413) |
 | 3 | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | — (standalone chore) | done | — | [PR #346](https://github.com/johnnickell/fight-common/pull/346) |
 | 3 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | — (standalone bug) | done | — | [PR #385](https://github.com/johnnickell/fight-common/pull/385) |
+| 3 | [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | — (standalone chore) | done | — | [PR #414](https://github.com/johnnickell/fight-common/pull/414) |
 | 4 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | — (standalone bug) | done | — | [PR #348](https://github.com/johnnickell/fight-common/pull/348) |
 | 4 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | — (standalone bug) | done | — | [PR #386](https://github.com/johnnickell/fight-common/pull/386) |
 | 4 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | — (standalone bug) | done | — | [PR #412](https://github.com/johnnickell/fight-common/pull/412) |
@@ -121,8 +120,10 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 5 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | — (standalone bug) | done | — | [PR #388](https://github.com/johnnickell/fight-common/pull/388) |
 | 6 | [TASK-00239](00239-TASK.md) | Prepare Common v1.3.1 | — (standalone bug) | done | — | [PR #352](https://github.com/johnnickell/fight-common/pull/352) |
 | 6 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | — (standalone bug) | done | — | [PR #387](https://github.com/johnnickell/fight-common/pull/387) |
+| 6 | [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | — (standalone bug) | done | — | [PR #416](https://github.com/johnnickell/fight-common/pull/416) |
 | 7 | [TASK-00240](00240-TASK.md) | Prepare Common v1.4.3 | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-common/pull/359) |
 | 7 | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | — (standalone bug) | done | — | [PR #391](https://github.com/johnnickell/fight-common/pull/391) |
+| 7 | [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | — (standalone bug) | done | — | — |
 | 8 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | — (standalone bug) | done | — | [PR #363](https://github.com/johnnickell/fight-common/pull/363) |
 | 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | done | — | [PR #390](https://github.com/johnnickell/fight-common/pull/390) |
 | 9 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | — (standalone bug) | done | — | [PR #389](https://github.com/johnnickell/fight-common/pull/389) |

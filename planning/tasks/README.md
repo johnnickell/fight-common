@@ -53,11 +53,11 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | done | — |
 | [TASK-00279](00279-TASK.md) | Shorten the full build by running independent tests in parallel and reducing repeated journeys | done | — |
 | [TASK-00280](00280-TASK.md) | Carry forward the release certification checkout safeguards | done | — |
-| [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | ready-for-agent | — |
+| [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | done | — |
 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | done | — |
 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | ready-for-agent | — |
-| [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | ready-for-agent | — |
-| [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | in-progress | — |
+| [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | done | — |
+| [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | done | — |
 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | ready-for-agent | — |
 | [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | ready-for-agent | — |
 | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | ready-for-agent | — |

@@ -1,6 +1,6 @@
 # v2.0 deprecated contract removal inventory
 
-Baseline: [v1.5.1](https://github.com/johnnickell/fight-common/tree/v1.5.1) (`c73690164a9f112dbf14d774c56a7c01519b88aa`). The released tags below contain the original deprecations (including v1.5.0 notices still worded as planned). No consumer data migration or release is performed here.
+Baseline: [v1.5.3](https://github.com/johnnickell/fight-common/tree/v1.5.3) (`86f304a674a8f8a1791b4a2ed739eb9733b0b5fc`). The v1.5.2 and v1.5.3 patches did not change the declarations, properties or constants in this inventory. The released tags below contain the original deprecations (including v1.5.0 notices still worded as planned). For storage changes outside these removals, see the [upgrade guide](https://github.com/johnnickell/fight-common/blob/develop/UPGRADE.md).
 
 ## MCP foundation declaration moves
 
@@ -162,7 +162,7 @@ Baseline: [v1.5.1](https://github.com/johnnickell/fight-common/tree/v1.5.1) (`c7
 Packagist source references agree with the released commits `a2cd615d9b5064c9c30e994655536176249cd73b` (v1.2.0),
 `87b9580c072f3149d574e09865daa79620c92118` (v1.4.0), and `06fb5cd3720af9cf8295198f74040d95b64c5155` (v1.5.0).
 [ADR 0011](https://github.com/johnnickell/fight-common/blob/develop/planning/adr/0011-non-structural-compatibility-policy.md)
-requires one actually released minor; v1.5.1 is the comparison baseline, not a second required deprecation window.
+requires one actually released minor; v1.5.3 is the comparison baseline, not a second required deprecation window.
 
 - MCP canonical names now own the actual declarations. New native frames use the canonical class and private
   property scopes. Retain explicit array/JSON protocol formats; don't deserialize old native frames against the new
@@ -176,9 +176,9 @@ requires one actually released minor; v1.5.1 is the comparison baseline, not a s
   configure redacting diagnostics, and keep the separate validation subscriber where used. In Laravel, keep the
   response provider and bind the safe exception handler if you were using the old exception path. Recheck negotiated
   JSON/HTML, status and redaction.
-- Do not alter DBAL type names or table data as part of this library upgrade. Selection-based table names come
-  from the same selection passed to the schema and repositories. Moving a live table requires a separate consumer
-  operation and recovery plan; this package upgrade moves no data.
+- These removals do not require changing registered Doctrine type names or moving tables or data. Selection-based
+  table names come from the same selection passed to the schema and repositories. The queue and Event Sourcing
+  column changes in the upgrade guide are separate, consumer-owned operations; Common does not run them.
 
 ## Representative consumer checks
 
