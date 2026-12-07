@@ -44,35 +44,46 @@ def drain_on_interrupt():
             signal.signal(sig, handler)
 
 
-def quality(arguments):
-    return phase('php', 'quality', ['php', 'scripts/quality.php', *arguments])
-
-
-def phase(location, name, command):
-    # A Docker exit or transport error is not proof that its command exited.
-    with PENDING.open('x') as pending:
+def docker_phase(root, name, command, *, env=None, container_completion=False, timeout=None):
+    # Arm only at dispatch. A client exit or transport error is not proof that Docker work stopped.
+    marker = root / PENDING
+    with marker.open('x') as pending:
         pending.write(name + '\n')
-    if location == 'php':
-        command = ['./bin/exec', 'quality-supervisor', '0', '--complete', str(PENDING), *command]
-    status = subprocess.run(command, start_new_session=True).returncode
-    if location == 'host' and status == 0:
-        PENDING.unlink()
+    try:
+        client = subprocess.Popen(command, cwd=root, env=env, start_new_session=True)
+    except OSError:
+        marker.unlink()  # exec failed: no client could submit work.
+        raise
+    try:
+        status = client.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        client.kill()
+        client.wait()
+        raise  # The daemon may still be working.
     if status == 0:
-        require(not PENDING.exists(), 'Missing Docker completion; see var/build.pending')
+        if not container_completion:
+            marker.unlink()
+        require(not marker.exists(), 'Missing Docker completion; see var/build.pending')
+    return exit_status(status)
+
+
+def exit_status(status):
     return status if status >= 0 else 128 - status
 
 
 def main(arguments):
     action, *rest = arguments
+    root = Path.cwd()
     if action == 'quality':
-        with admission(Path.cwd()), drain_on_interrupt() as checkpoint:
-            status = quality(rest)
+        with admission(root) as lock_fd, drain_on_interrupt() as checkpoint:
+            status = subprocess.run(['./bin/runtime', '--build-phase', 'quality', 'docker', 'compose',
+                                     'exec', '-T', 'php', 'php', 'scripts/quality.php', *rest],
+                                    start_new_session=True, pass_fds=(lock_fd,)).returncode
             checkpoint()
-            return status
-    # Private calls from the admitted .build-prepare and .build-full scripts.
-    location, name, *command = rest
-    require(action == 'phase' and location in ('host', 'php', 'docs') and command, 'Invalid build phase')
-    return phase(location, name, command)
+            return exit_status(status)
+    # Private call from bin/docs after resolving the image name.
+    require(action == 'docs-image' and rest, 'Invalid build phase')
+    return docker_phase(root, action, rest)
 
 
 if __name__ == '__main__':

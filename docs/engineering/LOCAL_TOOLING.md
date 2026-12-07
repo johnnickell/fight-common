@@ -68,14 +68,16 @@ identities and generated artifacts, plus unchanged original evidence. Ordinary p
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
 evidence cannot qualify a hit. `./bin/build` and `./bin/quality` share a checkout lock, taken before
-preparation can change containers, dependencies, or reports. Ctrl-C stops the build at the end of
-its current preparation or gate step. The step runs outside the terminal's process group so the
-Docker client can finish; a retry refuses the lock instead of running alongside it.
+preparation can change containers, dependencies, or reports. During preparation or the full gate,
+Ctrl-C waits for the entire current preparation or gate script to return, including any later commands
+in that script. The scripts run outside the terminal's process group; a retry refuses the lock while
+the first command drains. A standalone Quality run waits for its PHP command to return.
 
-If a Docker client itself disconnects, `var/build.pending` names the step that may still be running.
-The PHP supervisor clears it after reaping the command and its descendants; the docs container clears
-it after validation exits. If Docker never started the command, the container stopped unexpectedly, or
-image/service preparation failed, the hold may remain. Do not delete it to force a retry: first confirm
+`var/build.pending` is written just before launching a Docker client that can change checkout resources.
+A missing/stopped PHP service or a preparation preflight failure does not leave a hold. If the client
+itself disconnects, the PHP supervisor clears the hold only after reaping the command and its descendants;
+the docs container clears it after validation exits. If Docker never confirms completion, including an
+uncertain image or service operation, the hold may remain. Do not delete it to force a retry: first confirm
 that the named step and any Docker operations it started are no longer running in this checkout's
 project. If necessary, use the documented checkout-scoped teardown with separate authority, then remove
 the hold and retry. These protections cover builds and quality runs, not manual Compose, Composer or
