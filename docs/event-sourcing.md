@@ -115,10 +115,15 @@ reloaded aggregate has the restored version and no pending events.
 
 An append is an exact retry only when the same message IDs occupy the intended
 consecutive stream positions immediately after the supplied expected version.
-That retry succeeds without writing again or comparing payload or metadata
-content. If any ID is partial, misplaced, reordered, or owned by another stream,
-the append fails closed. A stale expected version also fails closed when none of
-the requested IDs establish an exact retry.
+That retry succeeds without writing again, mapping the batch, or comparing
+payload or metadata content. A partial match, a misplaced or reordered ID, an ID
+owned by another stream, or a stale expected version without an exact retry
+raises `OptimisticConcurrencyException` before mapping. If mapping a new batch
+fails, no events are appended and the position allocator does not advance.
+
+On MySQL, append checks current rows while holding the position allocator lock,
+even if the caller's transaction has an older snapshot. This does not change
+what `readStream()` sees or finish the caller's transaction.
 
 Both stream and global reads use the store's complete `EventMapper`. They retain
 the persisted schema version, apply the complete sequential upcaster chain in

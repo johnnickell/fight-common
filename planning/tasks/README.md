@@ -59,7 +59,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | done | — |
 | [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | ready-for-agent | — |
 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | ready-for-agent | — |
-| [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | ready-for-agent | — |
+| [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | in-progress | — |
 | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | ready-for-agent | — |
 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | ready-for-agent | — |
 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | ready-for-agent | — |

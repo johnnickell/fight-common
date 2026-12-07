@@ -14,6 +14,7 @@ use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStoreSchema;
 use Fight\Common\Domain\EventSourcing\EventMapper;
 use Fight\Common\Domain\EventSourcing\EventStore;
+use Fight\Common\Domain\EventSourcing\Exception\EventMappingException;
 use Fight\Common\Domain\EventSourcing\Exception\OptimisticConcurrencyException;
 use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
@@ -22,6 +23,7 @@ use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceEventMappingProvider;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceHistoricalEventRecord;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceOrderPlaced;
+use Fight\Test\Common\TestCase\EventSourcing\ConformanceUnmappedEvent;
 use Fight\Test\Common\TestCase\EventSourcing\EventStoreConformanceTestCase;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
@@ -148,6 +150,89 @@ final class MysqlDbalEventStoreTest extends EventStoreConformanceTestCase
                 [...$eventStore->readAllAfter(0, 10)],
             ),
         );
+    }
+
+    #[TestWith([true, true], 'exact retry with mapping available')]
+    #[TestWith([true, false], 'exact retry without mapping')]
+    #[TestWith([false, true], 'different ID with mapping available')]
+    #[TestWith([false, false], 'different ID without mapping')]
+    public function test_that_append_classifies_current_rows_despite_a_stale_snapshot(
+        bool $exactRetry,
+        bool $mappingAvailable,
+    ): void {
+        $writerConnection = $this->resetDatabase();
+        $callerConnection = $this->createConnection();
+        $callerConnection->setTransactionIsolation(TransactionIsolationLevel::REPEATABLE_READ);
+        $eventMapper = new EventMapper([new ConformanceEventMappingProvider()]);
+        $writerStore = new DbalEventStore($writerConnection, $eventMapper);
+        $callerStore = new DbalEventStore($callerConnection, $mappingAvailable ? $eventMapper : new EventMapper([]));
+        $streamId = new StreamId('order', 'order-42');
+        $committedMessage = EventMessage::create(new ConformanceOrderPlaced('committed'));
+        $differentMessage = EventMessage::create(new ConformanceOrderPlaced('different'));
+
+        $callerConnection->beginTransaction();
+        try {
+            self::assertSame([], [...$callerStore->readStream($streamId)]);
+            $writerStore->append($streamId, 0, [$committedMessage]);
+            self::assertCount(1, [...$writerStore->readStream($streamId)]);
+            self::assertSame([], [...$callerStore->readStream($streamId)]);
+
+            try {
+                $callerStore->append($streamId, 0, [$exactRetry ? $committedMessage : $differentMessage]);
+                self::assertTrue($exactRetry, 'A different ID at stale version zero must conflict.');
+            } catch (OptimisticConcurrencyException $exception) {
+                self::assertFalse($exactRetry, 'The same ID at its intended position must be a retry.');
+                self::assertSame(0, $exception->expectedVersion());
+                self::assertSame(1, $exception->actualVersion());
+            }
+            self::assertSame(1, $callerConnection->getTransactionNestingLevel());
+            self::assertSame([], [...$callerStore->readStream($streamId)]);
+            self::assertSame([(string) $committedMessage->id()], array_map(
+                static fn ($event): string => (string) $event->message()->id(),
+                [...$writerStore->readAllAfter(0, 10)],
+            ));
+        } finally {
+            if ($callerConnection->isTransactionActive()) {
+                $callerConnection->rollBack();
+            }
+        }
+
+        $writerStore->append($streamId, 1, [$differentMessage]);
+        self::assertSame([1, 2], array_map(
+            static fn ($event): int => $event->globalPosition(),
+            [...$writerStore->readAllAfter(0, 10)],
+        ));
+    }
+
+    public function test_that_an_unmappable_new_batch_leaves_event_rows_and_the_allocator_unchanged(): void
+    {
+        $connection = $this->resetDatabase();
+        $eventStore = new DbalEventStore($connection, new EventMapper([new ConformanceEventMappingProvider()]));
+        $streamId = new StreamId('order', 'order-42');
+        $eventStore->append($streamId, 0, [EventMessage::create(new ConformanceOrderPlaced('committed'))]);
+        $nextMessage = EventMessage::create(new ConformanceOrderPlaced('next'));
+        $beforeRows = $connection->fetchAllAssociative('SELECT * FROM event_store_events');
+
+        try {
+            $eventStore->append($streamId, 1, [
+                $nextMessage,
+                EventMessage::create(new ConformanceUnmappedEvent('unmapped')),
+            ]);
+            self::fail('An unmappable new event must reject the whole batch.');
+        } catch (EventMappingException $exception) {
+            self::assertStringContainsString(ConformanceUnmappedEvent::class, $exception->getMessage());
+        }
+
+        self::assertFalse($connection->isTransactionActive());
+        self::assertSame($beforeRows, $connection->fetchAllAssociative('SELECT * FROM event_store_events'));
+        self::assertSame(1, (int) $connection->fetchOne(
+            'SELECT position FROM event_store_global_position WHERE singleton = 1',
+        ));
+        $eventStore->append($streamId, 1, [$nextMessage]);
+        self::assertSame([1, 2], array_map(
+            static fn ($event): int => $event->globalPosition(),
+            [...$eventStore->readAllAfter(0, 10)],
+        ));
     }
 
     #[TestWith([true], 'DBAL configuration')]
