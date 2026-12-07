@@ -13,8 +13,11 @@ The only release command is:
 ./bin/release certify <version>
 ```
 
-Certification requires a clean checkout and binds its evidence to the exact `HEAD` commit. It creates one Git
-archive using only attributes committed in that candidate, not local repository, user, or system attributes.
+Git must confirm a clean checkout and verify `HEAD` as a commit at intake and immediately before finalizing
+the handoff. If a check fails or the final `HEAD` differs from the recorded commit, the command stops without
+finalizing the handoff. These checks are snapshots: they do not lock the checkout or detect changes reverted
+between checks. Certification creates one Git archive from the recorded commit using only attributes committed
+in that candidate, not local repository, user, or system attributes.
 If the isolated export fails, certification stops before the product gate or packaging. The certifier extracts
 the same archive into separate product and package staging directories. In the product export it runs the
 complete product gate once with `./bin/build --force`. The build's ordinary `composer update`

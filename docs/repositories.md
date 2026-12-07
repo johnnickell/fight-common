@@ -272,7 +272,7 @@ Discard the closed boundary, reconcile using a fresh connection and apply the ow
 reopening a connection does not reopen this unit of work. Causes/traces are not public-safe output.
 
 These two new final declarations are public and constructible/callable, not consumer extension or implementation
-points. Existing ORM and framework contracts are unchanged. Execution uses its own
+points. Execution uses its own
 [serialization/failure seam](https://johnnickell.github.io/fight-common/execution-observations/#retry-and-transaction-guarantees) around these generic mechanics;
 passing a bare generic boundary to execution does not supply that lock or permit its repository writes.
 
@@ -283,6 +283,11 @@ passing a bare generic boundary to execution does not supply that lock or permit
 `Fight\Common\Adapter\Persistence\Doctrine\DoctrineTransactionalUnitOfWork`
 
 The Doctrine ORM adapter wraps `EntityManagerInterface` and implements only `TransactionalUnitOfWork`.
+Use a connection with auto-commit enabled and no active transaction. The adapter rejects either an active
+transaction or disabled auto-commit with `LogicException` before invoking the callback, without changing
+connection settings, opening a lazy connection, or committing or rolling back caller work. Otherwise, Doctrine
+flushes and commits before returning the callback result. If the callback throws, Doctrine rolls back and
+closes the EntityManager.
 
 ```php-inline
 use Fight\Common\Adapter\Persistence\Doctrine\DoctrineTransactionalUnitOfWork;

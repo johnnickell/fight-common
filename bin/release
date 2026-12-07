@@ -23,6 +23,31 @@ sha256_file() {
     fi
 }
 
+require_clean_checkout() {
+    local phase="$1"
+    local checkout_status
+
+    if ! checkout_status="$("${GIT_BIN}" status --porcelain --untracked-files=all)"; then
+        echo "bin/release: cannot check Git status ${phase}; fix the Git error and retry." >&2
+        return 1
+    fi
+    if [[ -n "${checkout_status}" ]]; then
+        echo "bin/release: checkout is dirty ${phase}; use a clean checkout and retry." >&2
+        return 1
+    fi
+}
+
+verified_head() {
+    local phase="$1"
+    local commit
+
+    if ! commit="$("${GIT_BIN}" rev-parse --verify 'HEAD^{commit}')" || [[ ! "${commit}" =~ ^[a-f0-9]{40}$ ]]; then
+        echo "bin/release: cannot verify HEAD as a commit ${phase}; check the checkout and retry." >&2
+        return 1
+    fi
+    printf '%s\n' "${commit}"
+}
+
 validate_changelog_version() {
     local version="$1"
     local escaped_version="${version//./\\.}"
@@ -152,18 +177,9 @@ if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 cd "${ROOT_DIR}"
-if [[ -n "$("${GIT_BIN}" status --porcelain --untracked-files=all)" ]]; then
-    echo 'bin/release: certification requires a clean checkout.' >&2
-    exit 3
-fi
-
+require_clean_checkout 'before certification' || exit 3
 validate_changelog_version "${VERSION}"
-
-COMMIT="$("${GIT_BIN}" rev-parse --verify HEAD)"
-if [[ ! "${COMMIT}" =~ ^[a-f0-9]{40}$ ]]; then
-    echo 'bin/release: the exact candidate commit is unavailable.' >&2
-    exit 3
-fi
+COMMIT="$(verified_head 'before certification')" || exit 3
 HANDOFF_DIR="${ROOT_DIR}/.runs/handoffs/release-${VERSION}-${COMMIT}"
 if [[ -e "${HANDOFF_DIR}" ]]; then
     echo "bin/release: certification handoff already exists: ${HANDOFF_DIR}" >&2
@@ -313,5 +329,12 @@ cp "${WORKSPACE}/build-project.tsv" "${WORKSPACE}/product-gate.log" "${BUILD_ROO
         /handoff/certification.json
 
 mkdir -p "$(dirname "${HANDOFF_DIR}")"
+require_clean_checkout 'before finalizing the certification handoff' || exit 4
+CURRENT_COMMIT="$(verified_head 'before finalizing the certification handoff')" || exit 4
+if [[ "${CURRENT_COMMIT}" != "${COMMIT}" ]]; then
+    printf 'bin/release: HEAD changed during certification (expected %s, found %s); restore the candidate checkout and retry.\n' \
+        "${COMMIT}" "${CURRENT_COMMIT}" >&2
+    exit 4
+fi
 mv "${STAGED_HANDOFF}" "${HANDOFF_DIR}"
 printf 'Certified %s at %s\nEvidence: %s/certification.json\n' "${VERSION}" "${COMMIT}" "${HANDOFF_DIR}"
