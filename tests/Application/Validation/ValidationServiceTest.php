@@ -409,6 +409,79 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
+    public function test_that_validate_accepts_a_value_matching_both_patterns(): void
+    {
+        $input = ['value' => 'red'];
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/red/]|match[/^(red|blue)$/]|required']];
+
+        self::assertSame($input, (new ValidationService())->validate($input, $rules)->toArray());
+    }
+
+    #[TestWith([[], ['Value is required']])]
+    #[TestWith([['value' => 'redder'], ['Value must match the regular expression "/^(red|blue)$/"']])]
+    #[TestWith([['value' => 'blue'], ['Value must match the regular expression "/red/"']])]
+    public function test_that_validate_reports_errors_for_repeated_match_rules(array $input, array $errors): void
+    {
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/red/]|match[/^(red|blue)$/]|required']];
+
+        try {
+            (new ValidationService())->validate($input, $rules);
+            self::fail('Expected the value to fail validation');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => $errors], $failure->getErrors());
+        }
+    }
+
+    public function test_that_validate_preserves_the_order_of_multiple_match_and_length_errors(): void
+    {
+        $rules = [[
+            'field' => 'value', 'label' => 'Value',
+            'rules' => 'match[/first/]|min_length[10]|match[/second/]|max_length[2]'
+        ]];
+
+        try {
+            (new ValidationService())->validate(['value' => 'no!'], $rules);
+            self::fail('Expected ordered length and pattern errors');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => [
+                'Value must contain no less than 10 characters',
+                'Value must match the regular expression "/second/"',
+                'Value must contain no more than 2 characters',
+                'Value must match the regular expression "/first/"'
+            ]], $failure->getErrors());
+        }
+    }
+
+    #[TestWith(['/y'])]
+    #[TestWith(['/y/'])]
+    public function test_that_validate_reports_list_and_match_errors_for_a_malformed_pattern(string $listValue): void
+    {
+        $rules = [[
+            'field' => 'value', 'label' => 'Value',
+            'rules' => 'match[/x]|in_list['.$listValue.',z]|required'
+        ]];
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = [$severity, $message];
+
+            return true;
+        }, E_WARNING);
+
+        try {
+            (new ValidationService())->validate(['value' => 'u'], $rules);
+            self::fail('Expected separate list and pattern errors');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => [
+                'Value must be one of ['.$listValue.',z]',
+                'Value must match the regular expression "/x"'
+            ]], $failure->getErrors());
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([[E_WARNING, "preg_match(): No ending delimiter '/' found"]], $warnings);
+    }
+
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void
     {
         $coordinator = new ValidationCoordinator();

@@ -53,21 +53,7 @@ final class RulesParser
 
             $output[$fieldName] ??= [];
 
-            $matchString = null;
-            if (StringObject::create($rule['rules'])->contains('match[')) {
-                [$rulesString, $matchString] = static::extractMatchString(
-                    $rule['rules']
-                );
-                $rule['rules'] = $rulesString;
-            }
-
-            $validations = explode('|', $rule['rules']);
-
-            if ($matchString !== null) {
-                $validations[] = $matchString;
-            }
-
-            foreach ($validations as $validation) {
+            foreach (static::splitValidations($rule['rules']) as $validation) {
                 if (empty($validation)) {
                     continue;
                 }
@@ -233,30 +219,63 @@ final class RulesParser
     }
 
     /**
-     * Extracts the match rule so it can still run after the other rules
+     * Returns validation rules with regex alternation intact
      *
-     * @return array{string, ?string}
+     * @return list<string>
      */
-    private static function extractMatchString(string $rulesString): array
+    private static function splitValidations(string $rulesString): array
     {
-        if (preg_match('/(?:^|\|)\Kmatch\[/', $rulesString, $matchStart, PREG_OFFSET_CAPTURE) !== 1) {
-            return [$rulesString, null];
+        $validations = [];
+        $firstMatch = null;
+        $matchPrefix = 'match[';
+        $rulesLength = strlen($rulesString);
+        for ($offset = 0; $offset < $rulesLength; $offset = $endOffset + 1) {
+            if (substr($rulesString, $offset, strlen($matchPrefix)) === $matchPrefix) {
+                $matchEnd = static::findMatchEnd($rulesString, $offset + strlen($matchPrefix));
+                if ($matchEnd !== null) {
+                    $endOffset = $matchEnd;
+                    $validation = substr($rulesString, $offset, $endOffset - $offset);
+                    // Keep the established order: defer only the first match, not the later ones.
+                    if ($firstMatch === null) {
+                        $firstMatch = $validation;
+                    } else {
+                        $validations[] = $validation;
+                    }
+
+                    continue;
+                }
+            }
+
+            $separator = strpos($rulesString, '|', $offset);
+            $endOffset = $separator === false ? $rulesLength : $separator;
+            $validations[] = substr($rulesString, $offset, $endOffset - $offset);
         }
 
-        [$matchPrefix, $matchStartOffset] = $matchStart[0];
-        $argumentOffset = $matchStartOffset + strlen($matchPrefix);
+        if ($firstMatch !== null) {
+            $validations[] = $firstMatch;
+        }
+
+        return $validations;
+    }
+
+    /**
+     * Finds the offset just after a match rule
+     */
+    private static function findMatchEnd(string $rulesString, int $argumentOffset): ?int
+    {
         $delimiterOffset = $argumentOffset + strspn($rulesString, " \t\n\r\f\v", $argumentOffset);
-        $patternEndOffset = static::findPatternEnd($rulesString, $delimiterOffset) ?? $argumentOffset;
-        if (preg_match('/\G[^|]*\]\s*(?=\||\z)/', $rulesString, $matchTail, 0, $patternEndOffset) !== 1) {
-            return [$rulesString, null];
+        $patternEnd = static::findPatternEnd($rulesString, $delimiterOffset);
+        $tailPattern = '/\G[^|]*\]\s*(?=\||\z)/';
+        if ($patternEnd !== null && preg_match($tailPattern, $rulesString, $matchTail, 0, $patternEnd) === 1) {
+            return $patternEnd + strlen($matchTail[0]);
         }
 
-        $matchLength = $patternEndOffset + strlen($matchTail[0]) - $matchStartOffset;
+        // Keep a closed rule with a malformed regex for the validator to report.
+        if (preg_match($tailPattern, $rulesString, $matchTail, 0, $argumentOffset) === 1) {
+            return $argumentOffset + strlen($matchTail[0]);
+        }
 
-        return [
-            substr_replace($rulesString, '', $matchStartOffset, $matchLength),
-            substr($rulesString, $matchStartOffset, $matchLength)
-        ];
+        return null;
     }
 
     /**
@@ -271,20 +290,43 @@ final class RulesParser
 
         $closingDelimiter = ['(' => ')', '[' => ']', '{' => '}', '<' => '>'][$openingDelimiter] ?? $openingDelimiter;
         $depth = 1;
+        $successorEnd = 0;
         $rulesLength = strlen($rulesString);
         for ($offset = $delimiterOffset + 1; $offset < $rulesLength; $offset++) {
             $character = $rulesString[$offset];
             if ($character === '\\') {
                 $offset++;
-            } elseif ($character === $closingDelimiter) {
+
+                continue;
+            }
+
+            if ($character === $closingDelimiter) {
                 if (--$depth === 0) {
-                    return $offset + 1;
+                    // A missing regex delimiter must not borrow one from a following rule's arguments.
+                    return $offset < $successorEnd ? null : $offset + 1;
                 }
             } elseif ($character === $openingDelimiter) {
                 $depth++;
             }
+
+            if ($character === ']') {
+                $successorEnd = static::findBracketedSuccessorEnd($rulesString, $offset) ?? $successorEnd;
+            }
         }
 
         return null;
+    }
+
+    /**
+     * Finds the end of a complete bracketed rule after a possible match boundary
+     */
+    private static function findBracketedSuccessorEnd(string $rulesString, int $offset): ?int
+    {
+        $successorPattern = '/\G\]\s*\|(?:\w*\|)*+\w+(?<args>\[(?:[^][]++|(?&args))*+\])\s*(?=\||\z)/';
+        if (preg_match($successorPattern, $rulesString, $successor, 0, $offset) !== 1) {
+            return null;
+        }
+
+        return $offset + strlen($successor[0]);
     }
 }
