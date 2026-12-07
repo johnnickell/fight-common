@@ -614,6 +614,47 @@ class ValidationServiceTest extends UnitTestCase
         );
     }
 
+    #[TestWith([
+        'match[red|blue]|min_length[3]',
+        ['value' => 'u'],
+        ['Value must contain no less than 3 characters', 'Value must match the regular expression "red|blue"']
+    ])]
+    #[TestWith(['required|min_length[3]|match[red|blue]', [], ['Value is required']])]
+    #[TestWith(['match[7|blue]|required', [], ['Value is required']])]
+    #[TestWith(['match[7|blue]|required', ['value' => 'u'], ['Value must match the regular expression "7|blue"']])]
+    #[TestWith(['match[\\red|blue]', ['value' => 'u'], ['Value must match the regular expression "\\red|blue"']])]
+    #[TestWith([
+        'match[red[a-z]|blue]|min_length[3]',
+        ['value' => 'u'],
+        ['Value must contain no less than 3 characters', 'Value must match the regular expression "red[a-z]|blue"']
+    ])]
+    public function test_that_validate_preserves_errors_for_a_match_with_an_invalid_opening_delimiter(
+        string $rules,
+        array $input,
+        array $errors
+    ): void {
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = [$severity, $message];
+
+            return true;
+        }, E_WARNING);
+
+        try {
+            (new ValidationService())->validate($input, [['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
+            self::fail('Expected structured field errors');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => $errors], $failure->getErrors());
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame($input === [] ? [] : [[
+            E_WARNING,
+            'preg_match(): Delimiter must not be alphanumeric, backslash, or NUL byte'
+        ]], $warnings);
+    }
+
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void
     {
         $coordinator = new ValidationCoordinator();

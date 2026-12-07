@@ -303,7 +303,7 @@ final class RulesParser
             }
         }
 
-        if ($delimiter === '' || $delimiter === '\\' || ctype_alnum($delimiter)) {
+        if ($delimiter === '') {
             return $looseEnd;
         }
 
