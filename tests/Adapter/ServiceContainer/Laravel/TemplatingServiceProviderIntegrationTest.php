@@ -15,7 +15,9 @@ use Fight\Common\Application\Cache\Cache;
 use Fight\Common\Application\Cache\MutableCache;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Routing\UrlGenerator;
+use Fight\Common\Application\Templating\Exception\TemplateNotFoundException;
 use Fight\Common\Application\Templating\TemplateEngine;
+use Fight\Common\Application\Templating\TemplateHelper;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Filesystem\Filesystem;
@@ -23,8 +25,10 @@ use Illuminate\Foundation\Application;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\Engines\CompilerEngine;
 use Illuminate\View\Engines\EngineResolver;
-use Illuminate\View\FileViewFinder;
+use Illuminate\View\Engines\PhpEngine;
 use Illuminate\View\Factory;
+use Illuminate\View\FileViewFinder;
+use Illuminate\View\View;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 #[CoversNothing]
@@ -84,10 +88,78 @@ final class TemplatingServiceProviderIntegrationTest extends UnitTestCase
         self::assertInstanceOf(LaravelBladeTemplateEngine::class, $application->make(TemplateEngine::class));
     }
 
-    private function viewFactory(): Factory
+    public function test_that_blade_renders_the_configured_file_without_changing_laravel_view_order(): void
+    {
+        $otherViewsDirectory = $this->compiledTemplatesDirectory.'/other-views';
+        self::assertTrue(mkdir($otherViewsDirectory));
+        self::assertIsInt(file_put_contents($otherViewsDirectory.'/greeting.blade.php', 'Laravel greeting'));
+        self::assertIsInt(file_put_contents($otherViewsDirectory.'/other.blade.php', 'Another Laravel view'));
+        self::assertIsInt(file_put_contents(
+            $this->templatesDirectory.'/greeting.blade.php',
+            'Fight greeting: {{ $name }} ({{ $fight_helper->getName() }})'
+        ));
+
+        $viewFactory = $this->viewFactory($otherViewsDirectory, $this->templatesDirectory);
+        $application = new Application(__DIR__);
+        $application->instance('view', $viewFactory);
+        $application->instance('fight.templates_path', $this->templatesDirectory);
+        $application->register(TemplatingServiceProvider::class);
+        $application->boot();
+
+        $engine = $application->make(TemplateEngine::class);
+        $helper = $this->mock(TemplateHelper::class);
+        $helper->allows('getName')->andReturn('fight_helper');
+        $engine->addHelper($helper);
+
+        self::assertSame('Fight greeting: Ada (fight_helper)', $engine->render('greeting.blade.php', ['name' => 'Ada']));
+        self::assertSame('Laravel greeting', $viewFactory->make('greeting')->render());
+        self::assertSame('Another Laravel view', $viewFactory->make('other')->render());
+        self::assertFalse($engine->exists('other.blade.php'));
+        $this->expectException(TemplateNotFoundException::class);
+        $engine->render('other.blade.php');
+    }
+
+    public function test_that_blade_preserves_view_construction_by_the_injected_factory(): void
+    {
+        $templatePath = $this->templatesDirectory.'/greeting.blade.php';
+        self::assertIsInt(file_put_contents($templatePath, '{{ $greeting }} {{ $name }}'));
+
+        $defaultFactory = $this->viewFactory();
+        $viewFactory = new class (
+            $defaultFactory->getEngineResolver(),
+            $defaultFactory->getFinder(),
+            $defaultFactory->getDispatcher()
+        ) extends Factory {
+            protected function viewInstance($view, $path, $data): View
+            {
+                $data['greeting'] = 'From factory';
+
+                return parent::viewInstance($view, $path, $data);
+            }
+        };
+        $engine = new LaravelBladeTemplateEngine($viewFactory, $this->templatesDirectory);
+        $data = ['greeting' => 'Fallback', 'name' => 'Ada'];
+
+        self::assertSame('From factory Ada', $viewFactory->file($templatePath, $data)->render());
+        self::assertSame('From factory Ada', $engine->render('greeting.blade.php', $data));
+    }
+
+    public function test_that_blade_compiles_an_alias_for_a_file_in_the_same_root(): void
+    {
+        self::assertTrue(mkdir($this->templatesDirectory.'/pages'));
+        self::assertIsInt(file_put_contents($this->templatesDirectory.'/shared.php', 'Hello {{ $name }}'));
+        self::assertTrue(symlink('../shared.php', $this->templatesDirectory.'/pages/greeting.blade.php'));
+        $engine = new LaravelBladeTemplateEngine($this->viewFactory(), $this->templatesDirectory);
+
+        self::assertTrue($engine->exists('pages/greeting.blade.php'));
+        self::assertSame('Hello Ada', $engine->render('pages/greeting.blade.php', ['name' => 'Ada']));
+    }
+
+    private function viewFactory(string ...$viewPaths): Factory
     {
         $filesystem = new Filesystem();
         $resolver = new EngineResolver();
+        $resolver->register('php', static fn (): PhpEngine => new PhpEngine($filesystem));
         $resolver->register(
             'blade',
             fn (): CompilerEngine => new CompilerEngine(new BladeCompiler($filesystem, $this->compiledTemplatesDirectory))
@@ -95,7 +167,7 @@ final class TemplatingServiceProviderIntegrationTest extends UnitTestCase
 
         return new Factory(
             $resolver,
-            new FileViewFinder($filesystem, [$this->templatesDirectory]),
+            new FileViewFinder($filesystem, $viewPaths ?: [$this->templatesDirectory]),
             new Dispatcher()
         );
     }
