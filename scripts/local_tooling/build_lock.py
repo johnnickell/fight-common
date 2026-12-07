@@ -75,6 +75,9 @@ def main(arguments):
     action, *rest = arguments
     root = Path.cwd()
     if action == 'quality':
+        if rest not in ([], ['--serial']):
+            print('Usage: ./bin/quality [--serial] (run from the desired checkout)', file=sys.stderr)
+            return 2
         with admission(root) as lock_fd, drain_on_interrupt() as checkpoint:
             status = subprocess.run(['./bin/runtime', '--build-phase', 'quality', 'docker', 'compose',
                                      'exec', '-T', 'php', 'php', 'scripts/quality.php', *rest],

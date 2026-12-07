@@ -44,8 +44,8 @@ coverage. The build waits for both exits, reports each lane's result and fails i
 than 20 minutes. The Linux supervisors in the PHP image adopt orphaned fixture processes, including those that
 change sessions. On a lane timeout or supervisor HUP, INT, or TERM, they stop and reap owned descendants before
 returning; the outer supervisor removes run scratch after all descendants exit.
-`./bin/quality --serial` runs the same PHP checks and suites without overlap for diagnosis;
-it is not a full build receipt. The full gate builds the selected docs image during preparation, then uses it
+Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
+and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate builds the selected docs image during preparation, then uses it
 for all five validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
 image. Offline planning and receipt verification still run on their existing paths.
 See the [Python tooling inventory](PYTHON_INVENTORY.md) for the remaining host and docs helpers.
@@ -74,7 +74,8 @@ in that script. The scripts run outside the terminal's process group; a retry re
 the first command drains. A standalone Quality run waits for its PHP command to return.
 
 `var/build.pending` is written just before launching a Docker client that can change checkout resources.
-A missing/stopped PHP service or a preparation preflight failure does not leave a hold. If the client
+A missing/stopped PHP service, an older PHP image without the required supervisor, or another preflight
+failure does not leave a hold. Use `./bin/build` to prepare or upgrade the service. If the client
 itself disconnects, the PHP supervisor clears the hold only after reaping the command and its descendants;
 the docs container clears it after validation exits. If Docker never confirms completion, including an
 uncertain image or service operation, the hold may remain. Do not delete it to force a retry: first confirm

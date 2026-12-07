@@ -217,6 +217,9 @@ def main(root):
             'quality': args.action == 'docker' and argv[:6] == ['compose', 'exec', '-T', 'php', 'php', 'scripts/quality.php'],
         }
         require(valid_phases.get(phase), 'Invalid runtime build phase')
+        require(args.worktree is None or Path(args.worktree).resolve() == root,
+                'Build phases must use the admitted checkout')
+        args.worktree = str(root)
     if args.action == 'image-name':
         require(len(argv) == 1 and argv[0].replace('-', '').isalnum(), 'Expected one image role')
         print(selected(root, args.worktree)[2] + '-' + argv[0])
@@ -295,7 +298,13 @@ def main(root):
         # Query before arming: an absent/stopped service cannot own a new exec.
         running = run([*command, 'ps', '--status', 'running', '--quiet', 'php'], checkout, capture=True, env=env)
         require(running, 'service "php" is not running; use ./bin/build to prepare this checkout')
-        return docker_phase(checkout, phase, [*command, *argv[1:4], 'quality-supervisor', '0',
+        # This probe can only inspect the helper; a failed probe never dispatches the writer.
+        exec_php = [*command, *argv[1:4]]
+        helper = subprocess.run([*exec_php, '/bin/sh', '-c', 'test -x "$(command -v quality-supervisor)"'],
+                                cwd=checkout, env=env, capture_output=True, timeout=30)
+        require(helper.returncode == 0,
+                'Cannot verify quality-supervisor in the PHP service; use ./bin/build to prepare this checkout')
+        return docker_phase(checkout, phase, [*exec_php, 'quality-supervisor', '0',
                                                '--complete', str(PENDING), *argv[4:]],
                             env=env, container_completion=True)
     else:
