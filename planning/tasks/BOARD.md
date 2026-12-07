@@ -41,7 +41,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00279](00279-TASK.md) | Shorten the full build by running independent tests in parallel and reducing repeated journeys | — (standalone chore) | ready-for-agent | — | — |
-| 2 | [TASK-00280](00280-TASK.md) | Carry forward the release certification checkout safeguards | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | — (standalone bug) | ready-for-agent | — | — |
 | 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | ready-for-agent | — | — |
@@ -114,6 +113,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 1 | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | — (standalone bug) | done | — | [PR #384](https://github.com/johnnickell/fight-common/pull/384) |
 | 2 | [TASK-00234](00234-TASK.md) | Align signed request body integrity checks in Common | — (standalone bug) | done | — | [PR #343](https://github.com/johnnickell/fight-common/pull/343) |
 | 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-common/pull/383) |
+| 2 | [TASK-00280](00280-TASK.md) | Carry forward the release certification checkout safeguards | — (standalone bug) | done | — | [PR #413](https://github.com/johnnickell/fight-common/pull/413) |
 | 3 | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | — (standalone chore) | done | — | [PR #346](https://github.com/johnnickell/fight-common/pull/346) |
 | 3 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | — (standalone bug) | done | — | [PR #385](https://github.com/johnnickell/fight-common/pull/385) |
 | 4 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | — (standalone bug) | done | — | [PR #348](https://github.com/johnnickell/fight-common/pull/348) |
