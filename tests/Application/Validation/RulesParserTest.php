@@ -332,6 +332,16 @@ class RulesParserTest extends UnitTestCase
     #[TestWith(['match[/x]|match[/^(red|blue)$/]', ['Match', 'Match'], [['/^(red|blue)$/'], ['/x']]])]
     #[TestWith(['match[|x]|min_length[3]', ['MinLength', 'Match'], [['3'], ['|x']]])]
     #[TestWith(['match[ |x ]|required|min_length[3]', ['Required', 'MinLength', 'Match'], [[], ['3'], ['|x']]])]
+    #[TestWith([
+        'match[/^(red|blue)\\]|required|in_list[z,/]|max_length[6]',
+        ['Required', 'InList', 'MaxLength', 'Match'],
+        [[], ['z', '/'], ['6'], ['/^(red|blue)\\']]
+    ])]
+    #[TestWith([
+        'match[/red\\]|blue]|in_list[z,/]|max_length[6]',
+        ['InList', 'MaxLength', 'Match'],
+        [['z', '/'], ['6'], ['/red\\]|blue']]
+    ])]
     public function test_that_a_malformed_match_rule_keeps_its_neighbors(
         string $rules,
         array $types,
@@ -378,9 +388,10 @@ class RulesParserTest extends UnitTestCase
         self::assertSame([[], ['/^(red|blue)$/i', 'extra[']], array_column($result['value'], 'args'));
     }
 
-    public function test_that_match_keeps_a_compiling_pattern_when_the_boundary_is_ambiguous(): void
+    #[TestWith(['/^(red|blue)$]|min_length[3]|in_list[a]/'])]
+    #[TestWith(['/^(red|blue)\\]|in_list[z]/'])]
+    public function test_that_match_keeps_a_compiling_pattern_when_the_boundary_is_ambiguous(string $pattern): void
     {
-        $pattern = '/^(red|blue)$]|min_length[3]|in_list[a]/';
         $result = RulesParser::parse([
             ['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']'],
         ]);

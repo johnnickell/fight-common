@@ -600,6 +600,36 @@ class ValidationServiceTest extends UnitTestCase
         ['Value must contain no less than 3 characters', 'Value must match the regular expression "/^(red\\]|blue)$/"'],
         null
     ])]
+    #[TestWith(['match[/^(red|blue)\\]|required|in_list[z,/]', [], ['Value is required'], null])]
+    #[TestWith([
+        'match[/^(red|blue)\\]|min_length[3]|in_list[z,/]',
+        ['value' => 'u'],
+        [
+            'Value must contain no less than 3 characters',
+            'Value must be one of [z,/]',
+            'Value must match the regular expression "/^(red|blue)\\"'
+        ],
+        '/'
+    ])]
+    #[TestWith([
+        'match[/^(red|blue)\\]|min_length[3]|in_list[z,y]',
+        ['value' => 'u'],
+        [
+            'Value must contain no less than 3 characters',
+            'Value must be one of [z,y]',
+            'Value must match the regular expression "/^(red|blue)\\"'
+        ],
+        '/'
+    ])]
+    #[TestWith([
+        'match[/^(red|blue)\\]|in_list[z]/]|min_length[3]|required',
+        ['value' => 'u'],
+        [
+            'Value must contain no less than 3 characters',
+            'Value must match the regular expression "/^(red|blue)\\]|in_list[z]/"'
+        ],
+        null
+    ])]
     public function test_that_validate_preserves_errors_at_match_argument_boundaries(
         string $rules,
         array $input,

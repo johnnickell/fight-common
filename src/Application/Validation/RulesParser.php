@@ -277,7 +277,13 @@ final class RulesParser
                 return $delimiterOffset + 1 + strlen($ruleTail[0]);
             }
 
-            if (!static::hasBracketedSuccessorStart($rulesString, $argumentOffset, $delimiterOffset, $patternEnd)) {
+            $successorBoundary = static::findBracketedSuccessorBoundary(
+                $rulesString,
+                $argumentOffset,
+                $delimiterOffset,
+                $patternEnd
+            );
+            if ($successorBoundary === null) {
                 return $patternEnd + strlen($tail);
             }
 
@@ -289,6 +295,8 @@ final class RulesParser
                     return $patternEnd + strlen($tail);
                 }
             }
+
+            return $successorBoundary;
         }
 
         // Without a usable regex end, look for the rule's own bracket, not the first pipe in its argument.
@@ -376,26 +384,35 @@ final class RulesParser
     }
 
     /**
-     * Checks whether the delimiter could belong to the arguments of a following rule
+     * Finds a rule boundary when the delimiter could belong to a following rule
      */
-    private static function hasBracketedSuccessorStart(
+    private static function findBracketedSuccessorBoundary(
         string $rulesString,
         int $argumentOffset,
         int $delimiterOffset,
         int $patternEnd
-    ): bool {
+    ): ?int {
         $beforePatternEnd = substr($rulesString, $argumentOffset, $patternEnd - $argumentOffset - 1);
 
         // Cross complete rules without balancing brackets: list values can contain literal brackets.
         $successor = '\|(?:\w*\||\w+\[[^|]*\]\s*\|)*+\w+\[[^|]*\z';
-        if (preg_match('/\A[^|]*\]\s*'.$successor.'/', $beforePatternEnd) === 1) {
-            return true;
+        if (preg_match('/\A[^|]*\]\s*(?='.$successor.')/', $beforePatternEnd, $argumentTail) === 1) {
+            return $argumentOffset + strlen($argumentTail[0]);
         }
 
-        // An internal pipe can precede the real bracket even when a later rule contains the delimiter.
-        $argumentEnd = static::findMatchArgumentEnd($beforePatternEnd, $delimiterOffset - $argumentOffset + 1);
+        $bodyOffset = $delimiterOffset - $argumentOffset + 1;
+        // Prefer an unescaped bracket; a lone backslash can instead be the last byte of a malformed argument.
+        foreach ([false, true] as $allowTrailingEscape) {
+            $argumentEnd = static::findMatchArgumentEnd($beforePatternEnd, $bodyOffset, $allowTrailingEscape);
+            if (
+                $argumentEnd !== null
+                && preg_match('/\G'.$successor.'/', $beforePatternEnd, offset: $argumentEnd) === 1
+            ) {
+                return $argumentOffset + $argumentEnd;
+            }
+        }
 
-        return $argumentEnd !== null && preg_match('/\G'.$successor.'/', $beforePatternEnd, offset: $argumentEnd) === 1;
+        return null;
     }
 
     /**
