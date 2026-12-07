@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | ready-for-agent | — |
+| Active Work | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 10 | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
@@ -43,7 +43,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | — (standalone bug) | ready-for-agent | — | — |
-| 10 | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | — (standalone bug) | ready-for-agent | — | — |
 | 11 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | — (standalone bug) | ready-for-agent | — | — |
 | 12 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | — (standalone bug) | ready-for-agent | — | — |
 | 13 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | — (standalone bug) | ready-for-agent | — | — |

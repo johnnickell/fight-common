@@ -72,10 +72,41 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
     {
         $connection = $this->mock(Connection::class);
         $connection->shouldReceive('transactional')->once()->andThrow($this->uniqueConstraintViolation());
+        $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('fetchOne')->once()->withArgs(
+            static fn (string $sql, array $key): bool => ['orders.subscribers', 23] === $key,
+        )->andReturn('orders.subscribers');
 
         (new DbalPublicationFailureRecorder($connection))->record($this->failure());
+    }
 
-        self::assertTrue(true);
+    public function test_that_record_propagates_the_unique_violation_without_recorded_diagnostics(): void
+    {
+        $storageFailure = $this->uniqueConstraintViolation();
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('transactional')->once()->andThrow($storageFailure);
+        $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('fetchOne')->once()->andReturn(false);
+
+        try {
+            (new DbalPublicationFailureRecorder($connection))->record($this->failure());
+            self::fail('Expected the original storage failure.');
+        } catch (UniqueConstraintViolationException $propagatedFailure) {
+            self::assertSame($storageFailure, $propagatedFailure);
+        }
+    }
+
+    public function test_that_record_does_not_use_uncommitted_diagnostics_to_acknowledge_a_retry(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('transactional')->once()->andThrow($this->uniqueConstraintViolation());
+        $connection->shouldReceive('isTransactionActive')->once()->andReturn(true);
+        $connection->shouldNotReceive('fetchOne');
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        (new DbalPublicationFailureRecorder($connection))->record($this->failure());
     }
 
     private function failure(): EventPublicationFailure

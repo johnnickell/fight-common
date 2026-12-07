@@ -6,6 +6,8 @@ namespace Fight\Test\Common\TestCase\EventSourcing;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStoreSchema;
@@ -338,8 +340,16 @@ abstract class DbalPublicationFailureRecorderConformanceTestCase extends Publica
         }
     }
 
-    public function test_that_configured_runner_advances_only_after_atomic_recording_and_retries(): void
+    public static function diagnosticStorageFailures(): iterable
     {
+        yield 'missing table' => [TableNotFoundException::class];
+        yield 'consumer uniqueness constraint' => [UniqueConstraintViolationException::class];
+    }
+
+    #[DataProvider('diagnosticStorageFailures')]
+    public function test_that_configured_runner_advances_only_after_atomic_recording_and_retries(
+        string $expectedException,
+    ): void {
         $connection = $this->createConnection();
         $this->clearPublicationTables($connection);
         $eventTables = new DbalEventStoreTables('runner_events', 'runner_position');
@@ -348,7 +358,9 @@ abstract class DbalPublicationFailureRecorderConformanceTestCase extends Publica
             $connection->executeStatement('DROP TABLE IF EXISTS '.$name);
         }
         $failureTables = new DbalPublicationFailureTables('Order', 'Group');
-        $handlerSql = $failureTables->handlerFailureTable()->quoted($connection->getDatabasePlatform());
+        $platform = $connection->getDatabasePlatform();
+        $parentSql = $failureTables->failureTable()->quoted($platform);
+        $handlerSql = $failureTables->handlerFailureTable()->quoted($platform);
         try {
             new DbalEventStoreSchema($eventTables)->install($connection);
             new DbalPublicationCursorStoreSchema($cursorTable)->install($connection);
@@ -366,23 +378,37 @@ abstract class DbalPublicationFailureRecorderConformanceTestCase extends Publica
                     throw new RuntimeException('Subscriber failed.');
                 },
             );
+            $eventDispatcher->addHandler(ClassName::underscore(PublicationFailedEventFixture::class),
+                static function (): never {
+                    throw new RuntimeException('Another subscriber failed.');
+                },
+            );
             $cursorStore = new DbalPublicationCursorStore($connection, $cursorTable);
             $publicationRunner = new EventPublicationRunner('configured', $eventStore, $eventDispatcher,
                 $cursorStore, new DbalPublicationFailureRecorder($connection, $failureTables),
             );
-            $connection->executeStatement('DROP TABLE '.$handlerSql);
+            if (UniqueConstraintViolationException::class === $expectedException) {
+                $connection->executeStatement('CREATE UNIQUE INDEX runner_handler_codes ON '.$handlerSql.' (exception_code)');
+            } else {
+                $connection->executeStatement('DROP TABLE '.$handlerSql);
+            }
             try {
                 $publicationRunner->run(100);
                 self::fail('Expected recorder storage failure to prevent advancement.');
-            } catch (Exception) {
+            } catch (Exception $storageFailure) {
+                self::assertInstanceOf($expectedException, $storageFailure);
                 self::assertSame(0, $cursorStore->load('configured'));
-                self::assertSame(0, $connection->fetchOne('SELECT COUNT(*) FROM '.$failureTables->failureTable()->quoted($connection->getDatabasePlatform())));
+                self::assertSame(0, $connection->fetchOne('SELECT COUNT(*) FROM '.$parentSql));
+                if ($storageFailure instanceof UniqueConstraintViolationException) {
+                    self::assertSame(0, $connection->fetchOne('SELECT COUNT(*) FROM '.$handlerSql));
+                    $connection->executeStatement('DROP TABLE '.$handlerSql);
+                }
             }
             $failureSchema->install($connection);
             $publicationRunner->run(100);
             self::assertSame(2, $attempts);
             self::assertSame(1, $cursorStore->load('configured'));
-            self::assertSame(1, $connection->fetchOne('SELECT COUNT(*) FROM '.$handlerSql));
+            self::assertSame(2, $connection->fetchOne('SELECT COUNT(*) FROM '.$handlerSql));
             $publicationRunner->run(100);
             self::assertSame(2, $attempts);
         } finally {
