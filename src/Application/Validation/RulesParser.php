@@ -330,8 +330,10 @@ final class RulesParser
     {
         $beforePatternEnd = substr($rulesString, $start, $end - $start - 1);
 
-        // Other rules accept literal brackets in their arguments. Only look for the rule prefix.
-        return preg_match('/\A[^|]*\]\s*\|(?:\w*\|)*+\w+\[[^|]*\z/', $beforePatternEnd) === 1;
+        // Cross complete rules without balancing brackets: list values can contain literal brackets.
+        $successorPattern = '/\A[^|]*\]\s*\|(?:\w*\||\w+\[[^|]*\]\s*\|)*+\w+\[[^|]*\z/';
+
+        return preg_match($successorPattern, $beforePatternEnd) === 1;
     }
 
     /**

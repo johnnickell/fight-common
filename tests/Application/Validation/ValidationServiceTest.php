@@ -387,6 +387,7 @@ class ValidationServiceTest extends UnitTestCase
 
     #[TestWith(['/^(red|email[0-9])$/', 'email3'])]
     #[TestWith(['/^(red|blue)$(?# ]|note[)/', 'red'])]
+    #[TestWith(['/^red$(?# ]|min_length[3]|note[)/', 'red'])]
     #[TestWith(['/^red$(?# ]|note[)/', 'red'])]
     #[TestWith(['#^(red\\#|blue)$#i', 'RED#'])]
     #[TestWith(['{^(r{1}|blue)$}i', 'R'])]
@@ -492,6 +493,41 @@ class ValidationServiceTest extends UnitTestCase
         }
 
         self::assertSame([[E_WARNING, "preg_match(): No ending delimiter '/' found"]], $warnings);
+    }
+
+    #[TestWith(['in_list[/y,z]|required', 'Value must be one of [/y,z]'])]
+    #[TestWith(['in_list[/y[,z]|required', 'Value must be one of [/y[,z]'])]
+    #[TestWith(['match[/red/]', 'Value must match the regular expression "/red/"'])]
+    public function test_that_validate_preserves_bracketed_rules_after_an_unterminated_match(
+        string $successorRules,
+        string $successorError
+    ): void {
+        $rules = [[
+            'field' => 'value', 'label' => 'Value',
+            'rules' => 'match[/x]|min_length[3]|'.$successorRules
+        ]];
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = [$severity, $message];
+
+            return true;
+        }, E_WARNING);
+
+        try {
+            (new ValidationService())->validate(['value' => 'u'], $rules);
+            self::fail('Expected separate length, successor and pattern errors');
+        } catch (ValidationException $failure) {
+            self::assertSame([
+                ['value' => [
+                    'Value must contain no less than 3 characters',
+                    $successorError,
+                    'Value must match the regular expression "/x"'
+                ]],
+                [[E_WARNING, "preg_match(): No ending delimiter '/' found"]]
+            ], [$failure->getErrors(), $warnings]);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void
