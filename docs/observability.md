@@ -170,7 +170,10 @@ myapp.query.failed:1|c|#type:App\Domain\Order\FindOrders,exception:App\Domain\Or
 
 ### Adding bus middleware
 
-Add `MetricsCommandFilter` and `MetricsQueryFilter` to your pipelines. They wrap `$next($message)` in a try/catch and emit on both success and failure paths.
+Add `MetricsCommandFilter` and `MetricsQueryFilter` to your pipelines. Each filter attempts an outcome counter
+and a latency measurement after the downstream call, whether it succeeds or throws. A collector exception or
+error does not prevent the other measurement or change the bus outcome: a successful command completes, a
+successful query returns its result, and a failing handler's original throwable propagates unchanged.
 
 ```php
 use Fight\Common\Adapter\Messaging\Command\MetricsCommandFilter;
