@@ -42,7 +42,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00279](00279-TASK.md) | Shorten the full build by running independent tests in parallel and reducing repeated journeys | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | — (standalone chore) | ready-for-agent | — | — |
-| 4 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | — (standalone bug) | ready-for-agent | — | — |
 | 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | — (standalone bug) | ready-for-agent | — | — |
@@ -118,6 +117,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 3 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | — (standalone bug) | done | — | [PR #385](https://github.com/johnnickell/fight-common/pull/385) |
 | 4 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | — (standalone bug) | done | — | [PR #348](https://github.com/johnnickell/fight-common/pull/348) |
 | 4 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | — (standalone bug) | done | — | [PR #386](https://github.com/johnnickell/fight-common/pull/386) |
+| 4 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | — (standalone bug) | done | — | [PR #412](https://github.com/johnnickell/fight-common/pull/412) |
 | 5 | [TASK-00238](00238-TASK.md) | Prepare Common v1.2.1 | — (standalone bug) | done | — | [PR #350](https://github.com/johnnickell/fight-common/pull/350) |
 | 5 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | — (standalone bug) | done | — | [PR #388](https://github.com/johnnickell/fight-common/pull/388) |
 | 6 | [TASK-00239](00239-TASK.md) | Prepare Common v1.3.1 | — (standalone bug) | done | — | [PR #352](https://github.com/johnnickell/fight-common/pull/352) |
