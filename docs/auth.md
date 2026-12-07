@@ -197,6 +197,11 @@ collapsed duplicates cannot be recovered by Common.
 | Unexpected validation or handoff failure | 500 | No challenge | Never |
 | Complete validation, scope comparison and handoff | Downstream | Downstream | Guarded endpoint |
 
+After token validation, scope comparison, and identity handoff succeed, `OAuthMiddleware` removes the
+consumed `Authorization` header from the forwarded request. Other request data and the downstream response
+are unchanged. Read the caller identity from the consumer's handoff, not from that header. This does not
+redact copies already captured by upstream proxies, middleware, logging, or tracing; configure redaction there.
+
 Every OAuth rejection body is empty with `Cache-Control: no-store`, never JSON-RPC or a selected-Tool result.
 Every 400/401/403 has one Bearer challenge with `resource_metadata`, all nonempty current-operation scopes and an
 optional safely escaped ASCII `realm`. Invalid URLs, unsafe realms or scope configuration fail at composition.
@@ -220,7 +225,8 @@ Other topology is consumer-owned and must keep scheme selection unambiguous. No 
 no Bearer path calls `HmacAuthenticator`, consumes an HMAC nonce or uses its key store. On an HMAC route the consumer
 retains its existing authenticator and nonce guarantees. Explicitly enforce the selected route's scheme: the
 legacy HMAC validator validates its established required headers and signature rather than choosing a scheme.
-`Authenticator`, `TokenDecoder`, `JwtDecoder`, HMAC signing and nonce behavior are unchanged.
+`Authenticator`, `TokenDecoder`, and `JwtDecoder` keep their existing validation behavior. HMAC signing and nonce
+behavior are unchanged.
 
 Direct unit tests cover configuration, extraction, independent claim checks, ordering, immutable values,
 challenges, adapter equivalence and diagnostics. `tests/Functional/OAuthMcpJourneyTest.php` exercises a real guarded
@@ -600,9 +606,9 @@ On construction, registers a `SignedWith` constraint. On `decode()`:
 3. Returns all claims via `$token->claims()->all()`
 4. Throws `TokenException` on parsing or signature failure
 
-`JwtDecoder` does **not** validate expiration, not-before, issuer, audience, subject, or token ID.
-The consuming authentication policy must validate every required claim and time constraint before
-trusting the returned array. Decoding is signature verification, not a complete login decision.
+`JwtDecoder` does **not** validate expiration, not-before, issuer, audience, token purpose, subject, or token ID.
+The consuming authentication policy must validate the required claims and time constraints before using claims
+as identity. In particular, a missing or expired `exp` fails authentication, even if signature verification succeeds.
 
 ```php-inline
 $tokenDecoder = new JwtDecoder($hexSecret, 'HS256');
@@ -785,24 +791,48 @@ if ($passwordValidator->needsRehash($storedHash)) {
 
 ### JWT — Issue and Validate a Token
 
+This example uses a consumer-defined `purpose` claim. The consumer owns the expected issuer, audience, and
+purpose, any additional required checks (such as `nbf`), and the mapping from authentication failure to a
+public response.
+
 ```php-inline
-use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
+use Fight\Common\Adapter\Auth\Security\JwtEncoder;
+use Fight\Common\Application\Auth\Exception\TokenException;
 
 $tokenEncoder = new JwtEncoder($hexSecret, 'HS256');
 $tokenDecoder = new JwtDecoder($hexSecret, 'HS256');
 
-// Issue
-$token = $tokenEncoder->encode(
-    ['sub' => 'user_456', 'role' => 'editor'],
-    new DateTimeImmutable('+2 hours')
-);
+// These values come from trusted application configuration, not the received token.
+$expectedIssuer = 'https://issuer.example';
+$expectedAudience = 'orders-api';
+$expectedPurpose = 'access';
 
-// Validate
+$issuedToken = $tokenEncoder->encode([
+    'sub' => 'user_456',
+    'iss' => $expectedIssuer,
+    'aud' => $expectedAudience,
+    'purpose' => $expectedPurpose,
+], new DateTimeImmutable('+2 hours'));
+
+// At the authentication boundary, verify the signature of the received token first.
 try {
-    $claims = $tokenDecoder->decode($token);
-    echo $claims['sub'];  // 'user_456'
-} catch (TokenException $e) {
-    // Expired, invalid signature, or malformed
+    $claims = $tokenDecoder->decode($receivedToken);
+} catch (TokenException) {
+    throw new RuntimeException('Authentication failed');
 }
+
+$expiresAt = $claims['exp'] ?? null;
+$audiences = $claims['aud'] ?? [];
+$subject = $claims['sub'] ?? null;
+if (!$expiresAt instanceof DateTimeImmutable || $expiresAt <= new DateTimeImmutable()
+    || ($claims['iss'] ?? null) !== $expectedIssuer
+    || !is_array($audiences) || !in_array($expectedAudience, $audiences, true)
+    || ($claims['purpose'] ?? null) !== $expectedPurpose
+    || !is_string($subject) || $subject === ''
+) {
+    throw new RuntimeException('Authentication failed');
+}
+
+// Only now may the application use $subject to resolve the caller's identity.
 ```
