@@ -5,7 +5,7 @@
 <!-- planning:epics -->
 | EPIC ID | Title | Target | Status |
 |---|---|---|---|
-| None | — | — | — |
+| [EPIC-00015](epics/00015-EPIC.md) | Migrate Fight Common tooling from Python to PHP | unassigned | ready-for-agent |
 <!-- /planning:epics -->
 
 ## Planning frontier
