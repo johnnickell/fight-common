@@ -14,4 +14,11 @@ $loader = new ClassLoader();
 $loader->setPsr4($toolingPrefix, $prefixes[$toolingPrefix] ?? []);
 $loader->register();
 
-exit(new QualityRunner()->run());
+$arguments = array_slice($argv ?? [], 1);
+$serial = $arguments === ['--serial'];
+if ($arguments !== [] && !$serial) {
+    fwrite(STDERR, 'Usage: ./bin/quality [--serial]'.PHP_EOL);
+    exit(2);
+}
+
+exit(new QualityRunner()->run($serial));

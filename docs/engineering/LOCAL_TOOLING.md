@@ -36,10 +36,17 @@ From the selected isolated checkout prepare dependencies/runtime with:
 ```
 
 `bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
-service is `php`. On a cache miss, `./bin/build` runs `./bin/quality`, a host wrapper for
-`php scripts/quality.php` in that service. The runner uses Composer dev autoload and stops at the first
-failing PHP check. The full gate builds the selected docs image during preparation, then uses it for all five
-validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
+service is `php`. On a cache miss, `./bin/build` runs the same `php scripts/quality.php` gate as
+`./bin/quality` in that service. Static checks run first and stop on failure. The test phase runs two
+lanes: Unit and exact coverage in one; Integration then Functional in the other. Only the second lane uses
+MySQL and PostgreSQL. The lanes have separate temporary directories and PHPUnit caches, and only Unit writes
+coverage. The build waits for both exits, reports each lane's result and fails if either fails or takes more
+than 20 minutes. The Linux supervisors in the PHP image adopt orphaned fixture processes, including those that
+change sessions. On a lane timeout or supervisor HUP, INT, or TERM, they stop and reap owned descendants before
+returning; the outer supervisor removes run scratch after all descendants exit.
+Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
+and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate builds the selected docs image during preparation, then uses it
+for all five validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
 image. Offline planning and receipt verification still run on their existing paths.
 See the [Python tooling inventory](PYTHON_INVENTORY.md) for the remaining host and docs helpers.
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
@@ -60,7 +67,22 @@ requires identical source, installed dependencies/lockfile, governing instructio
 identities and generated artifacts, plus unchanged original evidence. Ordinary planning record Markdown is
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
+evidence cannot qualify a hit. `./bin/build` and `./bin/quality` share a checkout lock, taken before
+preparation can change containers, dependencies, or reports. During preparation or the full gate,
+Ctrl-C waits for the entire current preparation or gate script to return, including any later commands
+in that script. The scripts run outside the terminal's process group; a retry refuses the lock while
+the first command drains. A standalone Quality run waits for its PHP command to return.
+
+`var/build.pending` is written just before launching a Docker client that can change checkout resources.
+A missing/stopped PHP service, an older PHP image without the required supervisor, or another preflight
+failure does not leave a hold. Use `./bin/build` to prepare or upgrade the service. If the client
+itself disconnects, the PHP supervisor clears the hold only after reaping the command and its descendants;
+the docs container clears it after validation exits. If Docker never confirms completion, including an
+uncertain image or service operation, the hold may remain. Do not delete it to force a retry: first confirm
+that the named step and any Docker operations it started are no longer running in this checkout's
+project. If necessary, use the documented checkout-scoped teardown with separate authority, then remove
+the hold and retry. These protections cover builds and quality runs, not manual Compose, Composer or
+focused test commands; do not run those against the same resources while a build is active.
 
 After planning, a normal build checks for reuse before preparation. A hit may query Docker and probe
 running services, but does not build images, start services, run Composer update, or rerun the gate.

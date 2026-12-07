@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-./bin/runtime up --worktree "$PWD"
+./bin/runtime --build-phase services up --worktree "$PWD"
 echo 'Build preparation: composer update --no-interaction --no-progress --prefer-dist'
-./bin/runtime docker compose exec -T php composer update --no-interaction --no-progress --prefer-dist
+./bin/runtime --build-phase composer docker compose exec -T php composer update --no-interaction --no-progress --prefer-dist
 ./bin/docs --prepare-image

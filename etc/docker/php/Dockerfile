@@ -79,3 +79,9 @@ RUN ln -s /usr/local/bin/git /usr/bin/git \
     && test "$(/usr/bin/git --version)" = 'git version 2.56.1' \
     && test "$(readlink /usr/bin/git)" = /usr/local/bin/git \
     && test -x "$(git --exec-path)/git-remote-https"
+
+# Bound test children that leave their original process groups without extra container privileges.
+COPY quality-supervisor.c /tmp/quality-supervisor.c
+RUN cc -std=c11 -O2 -Wall -Wextra -Werror /tmp/quality-supervisor.c -o /usr/local/bin/quality-supervisor \
+    && chmod 0755 /usr/local/bin/quality-supervisor \
+    && rm /tmp/quality-supervisor.c
