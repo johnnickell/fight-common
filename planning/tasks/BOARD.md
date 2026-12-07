@@ -115,7 +115,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-common/pull/383) |
 | 3 | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | — (standalone chore) | done | — | [PR #346](https://github.com/johnnickell/fight-common/pull/346) |
 | 3 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | — (standalone bug) | done | — | [PR #385](https://github.com/johnnickell/fight-common/pull/385) |
-| 3 | [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | — (standalone chore) | done | — | — |
+| 3 | [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | — (standalone chore) | done | — | [PR #414](https://github.com/johnnickell/fight-common/pull/414) |
 | 4 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | — (standalone bug) | done | — | [PR #348](https://github.com/johnnickell/fight-common/pull/348) |
 | 4 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | — (standalone bug) | done | — | [PR #386](https://github.com/johnnickell/fight-common/pull/386) |
 | 5 | [TASK-00238](00238-TASK.md) | Prepare Common v1.2.1 | — (standalone bug) | done | — | [PR #350](https://github.com/johnnickell/fight-common/pull/350) |
