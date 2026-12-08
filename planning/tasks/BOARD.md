@@ -125,7 +125,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 4 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | — (standalone bug) | done | — | [PR #412](https://github.com/johnnickell/fight-common/pull/412) |
 | 5 | [TASK-00238](00238-TASK.md) | Prepare Common v1.2.1 | — (standalone bug) | done | — | [PR #350](https://github.com/johnnickell/fight-common/pull/350) |
 | 5 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | — (standalone bug) | done | — | [PR #388](https://github.com/johnnickell/fight-common/pull/388) |
-| 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | done | — | — |
+| 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | done | — | [PR #423](https://github.com/johnnickell/fight-common/pull/423) |
 | 6 | [TASK-00239](00239-TASK.md) | Prepare Common v1.3.1 | — (standalone bug) | done | — | [PR #352](https://github.com/johnnickell/fight-common/pull/352) |
 | 6 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | — (standalone bug) | done | — | [PR #387](https://github.com/johnnickell/fight-common/pull/387) |
 | 6 | [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | — (standalone bug) | done | — | [PR #416](https://github.com/johnnickell/fight-common/pull/416) |
