@@ -7,6 +7,7 @@ namespace Fight\Common\Application\Mcp\Subscription;
 use Closure;
 use Fight\Common\Application\Mcp\McpDiagnostics;
 use Fight\Common\Application\Mcp\Notice\Data\NoticeRecoveryBatch;
+use Fight\Common\Application\Mcp\Protocol\McpTaskWireJson;
 use Fight\Common\Application\Mcp\Task\McpTasks;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Mcp\Notice\Notice;
@@ -263,7 +264,7 @@ final class McpSubscriptionExecution
                             if (
                                 $write($this->frame([
                                     'jsonrpc' => '2.0', 'method' => 'notifications/tasks', 'params' => $state
-                                ]))
+                                ], preserveTaskNumbers: true))
                             ) {
                                 $revisions[$taskId] = $revision;
                             }
@@ -526,9 +527,10 @@ final class McpSubscriptionExecution
      *
      * @param array<string, mixed> $message
      */
-    private function frame(array $message): string
+    private function frame(array $message, bool $preserveTaskNumbers = false): string
     {
-        $frame = 'data: '.json_encode($message, JSON_THROW_ON_ERROR)."\n\n";
+        $json = $preserveTaskNumbers ? McpTaskWireJson::encode($message) : json_encode($message, JSON_THROW_ON_ERROR);
+        $frame = 'data: '.$json."\n\n";
         if (strlen($frame) > $this->maxFrameBytes) {
             throw new RuntimeException('Live MCP frame exceeds bounds.');
         }
