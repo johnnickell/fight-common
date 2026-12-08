@@ -37,7 +37,7 @@ final class SymfonyProcessRunner implements ProcessRunner
     /**
      * Constructs SymfonyProcessRunner
      *
-     * @throws DomainException When delay is less than 1
+     * @throws DomainException When delay is less than 1 or maxConcurrent is negative
      */
     public function __construct(
         private readonly ?LoggerInterface $logger = null,
@@ -51,6 +51,10 @@ final class SymfonyProcessRunner implements ProcessRunner
             throw new DomainException(
                 sprintf('%s expects delay to be a natural number', __METHOD__)
             );
+        }
+
+        if ($maxConcurrent < 0) {
+            throw new DomainException(sprintf('%s: maxConcurrent must be non-negative', __METHOD__));
         }
 
         $this->delay = $delay;

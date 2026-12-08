@@ -175,7 +175,15 @@ match[/^[a-z0-9-]+$/]
 
 Multiple arguments are comma-separated inside the brackets. Whitespace around commas is stripped.
 
-The `match` rule is handled specially: the regex pattern may itself contain `[` and `]` without interfering with the parser.
+### Using `match`
+
+`match[/^[a-z0-9-]+$/]` accepts slugs such as `blue-42` and rejects values such as `Blue 42`.
+
+- The outer `[` and `]` enclose the rule argument. The two `/` characters open and close the PHP regex. Include both. The inner `[a-z0-9-]` is a character class, which lists allowed characters.
+- `^` and `$` are anchors: they mark where the match starts and ends. They do not replace the `/` delimiters. If the pattern needs a literal `/` with `/` delimiters, write `\/` in the pattern.
+- Test values that should match and values that should not. Also test the complete rule string if you combine `match` with rules such as `required` or `min_length`.
+
+A malformed `match` rule, such as one missing a closing regex delimiter, throws a `DomainException` for invalid configuration. A valid pattern that does not match a field value still produces a normal field validation error.
 
 ### Rule Reference
 

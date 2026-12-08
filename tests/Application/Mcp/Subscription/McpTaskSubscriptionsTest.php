@@ -416,15 +416,75 @@ final class McpTaskSubscriptionsTest extends UnitTestCase
         }
     }
 
+    #[DataProvider('finalGenericDecisions')]
+    public function test_that_mixed_acknowledgment_requires_current_generic_permission_inside_the_task_guard(bool $allowed): void
+    {
+        $fixture = $this->fixture(mixed: true);
+        $fixture->taskFixture->create();
+        $guardedHeartbeat = false;
+        $finalChecks = [];
+        $fixture->policy = static function (string $filter) use ($fixture, $allowed, &$guardedHeartbeat, &$finalChecks): bool {
+            if (!$fixture->guarded) {
+                return true;
+            }
+
+            $finalChecks[] = [$filter, $guardedHeartbeat];
+
+            return $allowed;
+        };
+        $subscriptionStore = $this->mock(McpSubscriptionStore::class);
+        $subscriptionStore->shouldReceive('open')->once();
+        $subscriptionStore->shouldReceive('heartbeat')->andReturnUsing(static function () use ($fixture, &$guardedHeartbeat): void {
+            $guardedHeartbeat = $fixture->guarded;
+        });
+        $subscriptionStore->shouldReceive('close')->once();
+        $filters = ['taskIds' => [TaskFixture::ID], 'toolsListChanged' => true];
+        $request = new McpRequestDecoder()->decode((string) TaskLiveFixture::request($filters)->getBody());
+        $execution = new McpSubscriptions(
+            $fixture->subscriptionFixture->queryBus,
+            $subscriptionStore,
+            $fixture,
+            NoticeSelection::create(['scope']),
+            taskCapability: $fixture->endpoint->taskCapability,
+            taskDisclosureGuard: $fixture
+        )->execution($request);
+        $frames = [];
+        $execution->run(static function (string $frame) use ($fixture, $execution, &$frames): void {
+            $frames[] = [$fixture->guarded, json_decode(substr($frame, 6), true, flags: JSON_THROW_ON_ERROR)];
+            $execution->cancel();
+        }, $fixture->endpoint);
+
+        self::assertSame([['toolsListChanged', true]], $finalChecks);
+        self::assertSame([[TaskFixture::ID]], $fixture->guardedStates);
+        self::assertSame($allowed ? [[true, [
+            'jsonrpc' => '2.0',
+            'method'  => 'notifications/subscriptions/acknowledged',
+            'params'  => ['_meta' => ['io.modelcontextprotocol/subscriptionId' => 7], 'notifications' => $filters]
+        ]]] : [], $frames);
+        self::assertCount($allowed ? 0 : 1, $fixture->endpoint->diagnostics);
+    }
+
+    public static function finalGenericDecisions(): iterable
+    {
+        yield 'current permission allows acknowledgment' => [true];
+        yield 'current permission denies acknowledgment and completion' => [false];
+    }
+
     public function test_that_cancellation_during_final_guard_and_each_post_source_tracking_boundary_suppresses_output(): void
     {
-        foreach (['opening-guard', 'task-guard', 'task-before', 'task-after'] as $phase) {
+        foreach (['opening-guard', 'opening-tracking', 'task-guard', 'task-before', 'task-after'] as $phase) {
             $fixture = $this->fixture(); $fixture->taskFixture->create(); $execution = null; $heartbeats = 0; $guards = 0;
             $subscriptionStore = $this->mock(McpSubscriptionStore::class);
             $subscriptionStore->shouldReceive('open')->once(); $subscriptionStore->shouldReceive('close')->once();
             $subscriptionStore->shouldReceive('heartbeat')->andReturnUsing(static function () use (&$heartbeats, &$execution, $phase): void {
                 ++$heartbeats;
-                if (($phase === 'task-before' && $heartbeats === 4) || ($phase === 'task-after' && $heartbeats === 5)) { $execution->cancel(); }
+                if (
+                    ($phase === 'opening-tracking' && $heartbeats === 2)
+                    || ($phase === 'task-before' && $heartbeats === 4)
+                    || ($phase === 'task-after' && $heartbeats === 5)
+                ) {
+                    $execution->cancel();
+                }
             });
             $fixture->onGuard = static function () use (&$guards, &$execution, $phase): void {
                 ++$guards;
@@ -433,7 +493,7 @@ final class McpTaskSubscriptionsTest extends UnitTestCase
             $request = (new McpRequestDecoder())->decode((string) TaskLiveFixture::request()->getBody());
             $execution = new McpSubscriptions($fixture->subscriptionFixture->queryBus, $subscriptionStore, $fixture, NoticeSelection::create(['scope']), tools: false, resources: false, taskCapability: $fixture->endpoint->taskCapability, taskDisclosureGuard: $fixture)->execution($request);
             $wire = []; $execution->run(static function ($frame) use (&$wire): void { $wire[] = $frame; }, $fixture->endpoint);
-            self::assertCount($phase === 'opening-guard' ? 0 : 1, $wire, $phase);
+            self::assertCount(str_starts_with($phase, 'opening-') ? 0 : 1, $wire, $phase);
             self::assertSame([], $fixture->endpoint->diagnostics);
         }
     }
