@@ -62,18 +62,14 @@ final readonly class DbalEventStore implements EventStore
      */
     public function append(StreamId $streamId, int $expectedVersion, array $messages): void
     {
-        $mappedMessages = [];
-
-        foreach ($messages as $message) {
-            $mappedMessages[] = [$message, $this->eventMapper->map($message)];
-        }
+        $mappingInProgress = false;
 
         try {
             $this->connection->transactional(function () use (
                 $streamId,
                 $expectedVersion,
                 $messages,
-                $mappedMessages,
+                &$mappingInProgress,
             ): void {
                 $platform = $this->connection->getDatabasePlatform();
 
@@ -93,7 +89,9 @@ final readonly class DbalEventStore implements EventStore
                     [1]
                 );
 
-                $actualVersion = $this->streamVersion($streamId);
+                // MySQL shared locking reads bypass old snapshots without requiring event-row write privileges.
+                $currentReadLock = $platform instanceof AbstractMySQLPlatform ? ' LOCK IN SHARE MODE' : '';
+                $actualVersion = $this->streamVersion($streamId, $currentReadLock);
                 $isExactRetry = [] !== $messages;
                 $hasExistingMessageId = false;
                 $hasDuplicateMessageId = false;
@@ -101,13 +99,7 @@ final readonly class DbalEventStore implements EventStore
 
                 foreach ($messages as $offset => $message) {
                     $messageId = (string) $message->id();
-                    $record = $this->connection->fetchAssociative(
-                        sprintf(
-                            'SELECT aggregate_name, aggregate_identifier, stream_version %s',
-                            'FROM '.$this->eventTable.' WHERE message_id = ?'
-                        ),
-                        [$messageId]
-                    );
+                    $record = $this->messagePosition($messageId, $currentReadLock);
 
                     if (isset($messageIds[$messageId])) {
                         $hasDuplicateMessageId = true;
@@ -136,6 +128,13 @@ final readonly class DbalEventStore implements EventStore
                 if ($hasExistingMessageId || $hasDuplicateMessageId || $expectedVersion !== $actualVersion) {
                     throw new OptimisticConcurrencyException($streamId, $expectedVersion, $actualVersion);
                 }
+
+                $mappingInProgress = true;
+                $mappedMessages = [];
+                foreach ($messages as $message) {
+                    $mappedMessages[] = [$message, $this->eventMapper->map($message)];
+                }
+                $mappingInProgress = false;
 
                 foreach ($mappedMessages as $offset => [$message, $mappedEvent]) {
                     ++$globalPosition;
@@ -169,6 +168,14 @@ final readonly class DbalEventStore implements EventStore
                 );
             });
         } catch (UniqueConstraintViolationException $uniqueConstraintViolationException) {
+            // The callback can leave this flag set; mapping failures are not storage races.
+            /**
+             * @var bool $mappingInProgress
+             */
+            if ($mappingInProgress) {
+                throw $uniqueConstraintViolationException;
+            }
+
             if ([] !== $messages && $this->isExactRetry($streamId, $expectedVersion, $messages)) {
                 return;
             }
@@ -280,13 +287,7 @@ final readonly class DbalEventStore implements EventStore
     private function isExactRetry(StreamId $streamId, int $expectedVersion, array $messages): bool
     {
         foreach ($messages as $offset => $message) {
-            $record = $this->connection->fetchAssociative(
-                sprintf(
-                    'SELECT aggregate_name, aggregate_identifier, stream_version %s',
-                    'FROM '.$this->eventTable.' WHERE message_id = ?'
-                ),
-                [(string) $message->id()]
-            );
+            $record = $this->messagePosition((string) $message->id());
 
             if (
                 false === $record
@@ -302,15 +303,33 @@ final readonly class DbalEventStore implements EventStore
     }
 
     /**
+     * Returns the stored stream position of a message identity, or false if absent
+     *
+     * @phpstan-return array<string, mixed>|false
+     */
+    private function messagePosition(string $messageId, string $currentReadLock = ''): array|false
+    {
+        return $this->connection->fetchAssociative(
+            sprintf(
+                'SELECT aggregate_name, aggregate_identifier, stream_version FROM %s WHERE message_id = ?%s',
+                $this->eventTable,
+                $currentReadLock
+            ),
+            [$messageId]
+        );
+    }
+
+    /**
      * Returns the highest stored version of one stream, or zero if empty
      */
-    private function streamVersion(StreamId $streamId): int
+    private function streamVersion(StreamId $streamId, string $currentReadLock = ''): int
     {
         return (int) $this->connection->fetchOne(
             sprintf(
-                'SELECT stream_version FROM %s %s',
+                'SELECT stream_version FROM %s %s%s',
                 $this->eventTable,
-                'WHERE aggregate_name = ? AND aggregate_identifier = ? ORDER BY stream_version DESC LIMIT 1'
+                'WHERE aggregate_name = ? AND aggregate_identifier = ? ORDER BY stream_version DESC LIMIT 1',
+                $currentReadLock
             ),
             [$streamId->aggregateName(), $streamId->identifier()]
         );
