@@ -227,14 +227,20 @@ final class RulesParser
     {
         $validations = [];
         $firstMatch = null;
-        $matchPrefix = 'match[';
         $rulesLength = strlen($rulesString);
         for ($offset = 0; $offset < $rulesLength; $offset = $endOffset + 1) {
-            if (substr($rulesString, $offset, strlen($matchPrefix)) === $matchPrefix) {
-                $endOffset = static::findMatchEnd($rulesString, $offset + strlen($matchPrefix));
+            $ruleNameLength = strcspn($rulesString, '[|', $offset);
+            $ruleNameEnd = $offset + $ruleNameLength;
+            $ruleName = substr($rulesString, $offset, $ruleNameLength);
+            if (StringObject::create($ruleName)->toUpperUnderscored()->toString() === 'MATCH') {
+                if (($rulesString[$ruleNameEnd] ?? '') !== '[') {
+                    throw new DomainException('Invalid match pattern: provide a delimited PHP regex inside match[...]');
+                }
+
+                $endOffset = static::findMatchEnd($rulesString, $ruleNameEnd + 1);
                 $validation = substr($rulesString, $offset, $endOffset - $offset);
-                // Keep the established order: defer only the first match, not the later ones.
-                if ($firstMatch === null) {
+                // Only the first exact lowercase match has historically been deferred.
+                if ($ruleName === 'match' && $firstMatch === null) {
                     $firstMatch = $validation;
                 } else {
                     $validations[] = $validation;
@@ -243,14 +249,9 @@ final class RulesParser
                 continue;
             }
 
-            $separator = strpos($rulesString, '|', $offset);
+            $separator = strpos($rulesString, '|', $ruleNameEnd);
             $endOffset = $separator === false ? $rulesLength : $separator;
-            $validation = substr($rulesString, $offset, $endOffset - $offset);
-            if ($validation === 'match') {
-                throw new DomainException('Invalid match pattern: provide a delimited PHP regex inside match[...]');
-            }
-
-            $validations[] = $validation;
+            $validations[] = substr($rulesString, $offset, $endOffset - $offset);
         }
 
         if ($firstMatch !== null) {
@@ -316,7 +317,7 @@ final class RulesParser
      */
     private static function canCompilePattern(string $pattern): bool
     {
-        // An empty subject list only compiles the pattern; the validator owns diagnostics.
+        // Check syntax without matching input or emitting a PHP warning.
         set_error_handler(static fn (): bool => true, E_WARNING);
 
         try {

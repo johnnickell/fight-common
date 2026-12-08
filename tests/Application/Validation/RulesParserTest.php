@@ -372,6 +372,10 @@ class RulesParserTest extends UnitTestCase
     #[TestWith(['match[not_delimited]'])]
     #[TestWith(['match[/x]'])]
     #[TestWith(['match[/x/q]'])]
+    #[TestWith(['Match[/(/]'])]
+    #[TestWith(['MATCH[/(/]'])]
+    #[TestWith(['match [/(/]'])]
+    #[TestWith([' match[/(/]'])]
     #[TestWith(['match[/(/]'])]
     #[TestWith(['match[/x/'])]
     #[TestWith(['match[/x,y/]'])]
@@ -381,6 +385,20 @@ class RulesParserTest extends UnitTestCase
         $this->expectExceptionMessage('Invalid match pattern');
 
         RulesParser::parse([['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
+    }
+
+    #[TestWith(['Match'])]
+    #[TestWith(['MATCH'])]
+    #[TestWith(['match '])]
+    #[TestWith([' match'])]
+    public function test_that_match_spelling_variants_keep_their_position(string $ruleName): void
+    {
+        $result = RulesParser::parse([
+            ['field' => 'slug', 'label' => 'Slug', 'rules' => $ruleName.'[/^red$/]|min_length[5]'],
+        ]);
+
+        self::assertSame(['Match', 'MinLength'], array_column($result['slug'], 'type'));
+        self::assertSame([['/^red$/'], ['5']], array_column($result['slug'], 'args'));
     }
 
     public function test_that_match_rule_with_known_bracketed_rule_parses_separately(): void

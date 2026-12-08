@@ -422,6 +422,10 @@ class ValidationServiceTest extends UnitTestCase
     #[TestWith(['match[abc]'])]
     #[TestWith(['match[/abc]'])]
     #[TestWith(['match[/(/]'])]
+    #[TestWith(['Match[/(/]'])]
+    #[TestWith(['MATCH[/(/]'])]
+    #[TestWith(['match [/(/]'])]
+    #[TestWith([' match[/(/]'])]
     public function test_that_validate_reports_malformed_match_as_configuration_error(string $rules): void
     {
         $this->expectException(DomainException::class);
