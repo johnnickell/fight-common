@@ -62,7 +62,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | done | — |
 | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | done | — |
 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | ready-for-agent | — |
-| [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | ready-for-agent | — |
+| [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | in-progress | — |
 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | ready-for-agent | — |
 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | ready-for-agent | — |
 | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | ready-for-agent | — |

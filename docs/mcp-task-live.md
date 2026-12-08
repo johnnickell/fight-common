@@ -143,7 +143,9 @@ The first successful frame is `notifications/subscriptions/acknowledged`, listin
 currently readable and independently signal-permitted IDs. Missing/denied/expired/withheld identities are omitted
 identically, without reasons/counts/private diagnostics. Empty accepted objects reveal no absence cause. Full acceptance
 is checked again at final preparation; changed acceptance prevents acknowledgment. The complete proposed accepted
-set then passes guarded disclosure and final owned readiness; a source-side revocation cannot escape in acknowledgment.
+set then passes guarded disclosure and final owned readiness. On a mixed stream, Common rechecks generic filters
+under the Task guard after the final tracking heartbeat, without repeating the Task Query. If the generic subset
+changed, the stream closes without acknowledgment or successful completion.
 Task bodies never enter technical tracking or an asynchronous output queue. After acknowledgment, fetch a fresh full-state baseline, **including already-terminal Tasks**,
 then follow current state. Changes during opening/acknowledgment/baseline are therefore observed by the next Query.
 

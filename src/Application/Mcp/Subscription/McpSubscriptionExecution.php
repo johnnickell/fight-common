@@ -159,6 +159,7 @@ final class McpSubscriptionExecution
                 $this->disclose($subscriber, $states, function () use (
                     $write,
                     $accepted,
+                    $subscriber,
                     $id,
                     $owner,
                     $deadline,
@@ -170,6 +171,20 @@ final class McpSubscriptionExecution
 
                     if ($this->taskCapability !== null) {
                         $this->renew($id, $owner);
+                        if ($this->shouldStop($deadline)) {
+                            return;
+                        }
+
+                        // The guard protects Task state; tracking may change independent signal grants.
+                        $acceptedGenericFilters = $this->requested->accepted(
+                            array_values(array_diff($this->supported, ['taskIds'])),
+                            $this->subscriptionAdmission,
+                            $subscriber
+                        );
+                        $this->requireFreshness();
+                        if ($acceptedGenericFilters !== array_diff_key($accepted, ['taskIds' => true])) {
+                            throw new RuntimeException('Subscription permission changed during opening.');
+                        }
                     }
 
                     if (!$this->shouldStop($deadline)) {
