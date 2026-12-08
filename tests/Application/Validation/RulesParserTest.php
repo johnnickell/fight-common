@@ -320,39 +320,6 @@ class RulesParserTest extends UnitTestCase
         self::assertSame([['/^(red|blue)$/'], [], ['/red/']], array_column($result['value'], 'args'));
     }
 
-    #[TestWith(['match[/x]|in_list[/y,z]|required', ['InList', 'Required', 'Match'], [['/y', 'z'], [], ['/x']]])]
-    #[TestWith(['match[/[x]|in_list[/y,z]|required', ['InList', 'Required', 'Match'], [['/y', 'z'], [], ['/[x']]])]
-    #[TestWith([
-        'match[/[x]|required|in_list[items[z],z]',
-        ['Required', 'InList', 'Match'],
-        [[], ['items[z]', 'z'], ['/[x']]
-    ])]
-    #[TestWith(['match[[x]|in_list[/y,z]|required', ['InList', 'Required', 'Match'], [['/y', 'z'], [], ['[x']]])]
-    #[TestWith(['match[/x]||required|in_list[match[/y/],z]', ['Required', 'InList', 'Match'], [[], ['match[/y/]', 'z'], ['/x']]])]
-    #[TestWith(['match[/x]|match[/^(red|blue)$/]', ['Match', 'Match'], [['/^(red|blue)$/'], ['/x']]])]
-    #[TestWith(['match[|x]|min_length[3]', ['MinLength', 'Match'], [['3'], ['|x']]])]
-    #[TestWith(['match[ |x ]|required|min_length[3]', ['Required', 'MinLength', 'Match'], [[], ['3'], ['|x']]])]
-    #[TestWith([
-        'match[/^(red|blue)\\]|required|in_list[z,/]|max_length[6]',
-        ['Required', 'InList', 'MaxLength', 'Match'],
-        [[], ['z', '/'], ['6'], ['/^(red|blue)\\']]
-    ])]
-    #[TestWith([
-        'match[/red\\]|blue]|in_list[z,/]|max_length[6]',
-        ['InList', 'MaxLength', 'Match'],
-        [['z', '/'], ['6'], ['/red\\]|blue']]
-    ])]
-    public function test_that_a_malformed_match_rule_keeps_its_neighbors(
-        string $rules,
-        array $types,
-        array $arguments
-    ): void {
-        $result = RulesParser::parse([['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
-
-        self::assertSame($types, array_column($result['value'], 'type'));
-        self::assertSame($arguments, array_column($result['value'], 'args'));
-    }
-
     #[TestWith(['in_list[café,match[/x/]]', ['InList'], [['café', 'match[/x/]']]])]
     #[TestWith(['in_list[café,match[/x/]]|match[/x/]|required', ['InList', 'Required', 'Match'], [['café', 'match[/x/]'], [], ['/x/']]])]
     public function test_that_match_text_in_list_arguments_is_not_a_match_rule(
@@ -400,25 +367,20 @@ class RulesParserTest extends UnitTestCase
         self::assertSame([[$pattern]], array_column($result['value'], 'args'));
     }
 
-    #[TestWith(['not_delimited'])]
-    #[TestWith(['/x'])]
-    #[TestWith(['/^(red|blue)$/q'])]
-    #[TestWith(['/[|]|blue\\'])]
-    public function test_that_parser_leaves_pattern_validity_to_the_validator(string $pattern): void
-    {
-        $result = RulesParser::parse([
-            ['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|required'],
-        ]);
-
-        self::assertSame(['Required', 'Match'], array_column($result['value'], 'type'));
-        self::assertSame([[], [$pattern]], array_column($result['value'], 'args'));
-    }
-
-    public function test_that_unclosed_match_rule_still_throws_domain_exception(): void
+    #[TestWith(['match'])]
+    #[TestWith(['match['])]
+    #[TestWith(['match[not_delimited]'])]
+    #[TestWith(['match[/x]'])]
+    #[TestWith(['match[/x/q]'])]
+    #[TestWith(['match[/(/]'])]
+    #[TestWith(['match[/x/'])]
+    #[TestWith(['match[/x,y/]'])]
+    public function test_that_invalid_match_configuration_throws_domain_exception(string $rules): void
     {
         $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Invalid match pattern');
 
-        RulesParser::parse([['field' => 'value', 'label' => 'Value', 'rules' => 'match[']]);
+        RulesParser::parse([['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
     }
 
     public function test_that_match_rule_with_known_bracketed_rule_parses_separately(): void

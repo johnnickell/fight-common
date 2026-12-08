@@ -419,6 +419,17 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
+    #[TestWith(['match[abc]'])]
+    #[TestWith(['match[/abc]'])]
+    #[TestWith(['match[/(/]'])]
+    public function test_that_validate_reports_malformed_match_as_configuration_error(string $rules): void
+    {
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Invalid match pattern');
+
+        (new ValidationService())->validate(['value' => 'abc'], [['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
+    }
+
     public function test_that_validate_accepts_a_value_matching_both_patterns(): void
     {
         $input = ['value' => 'red'];
@@ -462,246 +473,35 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
-    #[TestWith(['/y,z'])]
-    #[TestWith(['/y/,z'])]
-    #[TestWith(['/y[,z'])]
-    #[TestWith(['/'])]
-    #[TestWith(['z,/'])]
-    public function test_that_validate_reports_list_and_match_errors_for_a_malformed_pattern(string $listValues): void
+    #[TestWith(['|^u$|'])]
+    #[TestWith(['|[u]|'])]
+    public function test_that_validate_preserves_bracketed_rules_after_a_pipe_delimited_match(string $pattern): void
     {
-        $rules = [[
-            'field' => 'value', 'label' => 'Value',
-            'rules' => 'match[/x]|in_list['.$listValues.']|required'
-        ]];
-        $warnings = [];
-        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
-            $warnings[] = [$severity, $message];
-
-            return true;
-        }, E_WARNING);
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|min_length[3]|required']];
 
         try {
             (new ValidationService())->validate(['value' => 'u'], $rules);
-            self::fail('Expected separate list and pattern errors');
+            self::fail('Expected the value to fail the length check');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => ['Value must contain no less than 3 characters']], $failure->getErrors());
+        }
+    }
+
+    #[TestWith(['/^(red\\]|blue)$/'])]
+    #[TestWith(['/^(red|blue)\\]|in_list[z]/'])]
+    public function test_that_validate_preserves_error_order_after_a_match_with_an_escaped_bracket(string $pattern): void
+    {
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|min_length[3]|required']];
+
+        try {
+            (new ValidationService())->validate(['value' => 'u'], $rules);
+            self::fail('Expected the value to fail the length and match checks');
         } catch (ValidationException $failure) {
             self::assertSame(['value' => [
-                'Value must be one of ['.$listValues.']',
-                'Value must match the regular expression "/x"'
+                'Value must contain no less than 3 characters',
+                'Value must match the regular expression "'.$pattern.'"'
             ]], $failure->getErrors());
-        } finally {
-            restore_error_handler();
         }
-
-        self::assertSame([[E_WARNING, "preg_match(): No ending delimiter '/' found"]], $warnings);
-    }
-
-    #[TestWith(['/x', '|in_list[/y,z]|required', ['Value must be one of [/y,z]']])]
-    #[TestWith(['/x', '|in_list[/y[,z]|required', ['Value must be one of [/y[,z]']])]
-    #[TestWith(['/x', '|match[/red/]', ['Value must match the regular expression "/red/"']])]
-    #[TestWith(['|x', '', []])]
-    #[TestWith(['|x', '|in_list[/y,z]|required', ['Value must be one of [/y,z]']])]
-    #[TestWith(['|^u$|', '|required', []])]
-    #[TestWith(['|[u]|', '|required', []])]
-    public function test_that_validate_preserves_bracketed_rules_after_match(
-        string $pattern,
-        string $successorRules,
-        array $successorErrors
-    ): void {
-        $rules = [[
-            'field' => 'value', 'label' => 'Value',
-            'rules' => 'match['.$pattern.']|min_length[3]'.$successorRules
-        ]];
-        $errors = ['Value must contain no less than 3 characters', ...$successorErrors];
-        $expectedWarnings = [];
-        if ($pattern === '/x' || $pattern === '|x') {
-            $errors[] = 'Value must match the regular expression "'.$pattern.'"';
-            $expectedWarnings[] = [E_WARNING, "preg_match(): No ending delimiter '".$pattern[0]."' found"];
-        }
-        $warnings = [];
-        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
-            $warnings[] = [$severity, $message];
-
-            return true;
-        }, E_WARNING);
-
-        try {
-            (new ValidationService())->validate(['value' => 'u'], $rules);
-            self::fail('Expected at least the length error');
-        } catch (ValidationException $failure) {
-            self::assertSame([['value' => $errors], $expectedWarnings], [$failure->getErrors(), $warnings]);
-        } finally {
-            restore_error_handler();
-        }
-    }
-
-    #[TestWith(['match[|x]', ['value' => 'u'], ['Value must match the regular expression "|x"'], '|'])]
-    #[TestWith([
-        'match[|x]|required|min_length[3]',
-        ['value' => 'u'],
-        ['Value must contain no less than 3 characters', 'Value must match the regular expression "|x"'],
-        '|'
-    ])]
-    #[TestWith(['required|min_length[3]|match[|x]', [], ['Value is required'], null])]
-    #[TestWith(['match[|x]|required|min_length[3]', [], ['Value is required'], null])]
-    #[TestWith([
-        'match[/^(red|blue)$]|min_length[3]',
-        ['value' => 'u'],
-        ['Value must contain no less than 3 characters', 'Value must match the regular expression "/^(red|blue)$"'],
-        '/'
-    ])]
-    #[TestWith(['required|min_length[3]|match[/^(red|blue)$]', [], ['Value is required'], null])]
-    #[TestWith([
-        'match[/^(red|blue)$]|min_length[3]|match[/red/]',
-        ['value' => 'u'],
-        [
-            'Value must contain no less than 3 characters',
-            'Value must match the regular expression "/red/"',
-            'Value must match the regular expression "/^(red|blue)$"'
-        ],
-        '/'
-    ])]
-    #[TestWith([
-        'match[/^(red|blue)$]|min_length[3]|in_list[/y[,z]|required',
-        ['value' => 'u'],
-        [
-            'Value must contain no less than 3 characters',
-            'Value must be one of [/y[,z]',
-            'Value must match the regular expression "/^(red|blue)$"'
-        ],
-        '/'
-    ])]
-    #[TestWith(['match[/[x]|required', [], ['Value is required'], null])]
-    #[TestWith(['match[/^[a-z]|blue$]|required', [], ['Value is required'], null])]
-    #[TestWith(['match[/[|]]|required', ['value' => 'u'], ['Value must match the regular expression "/[|]"'], '/'])]
-    #[TestWith([
-        'match[/^[[:digit:]|]|blue$]|not_blank',
-        ['value' => ''],
-        ['Value cannot be blank', 'Value must match the regular expression "/^[[:digit:]|]|blue$"'],
-        '/'
-    ])]
-    #[TestWith(['match[/red\\]|blue]', ['value' => 'u'], ['Value must match the regular expression "/red\\]|blue"'], '/'])]
-    #[TestWith([
-        'match[/red\\|blue]]|min_length[3]',
-        ['value' => 'u'],
-        ['Value must contain no less than 3 characters', 'Value must match the regular expression "/red\\|blue]"'],
-        '/'
-    ])]
-    #[TestWith([
-        'match[/red|blue\\]|min_length[3]',
-        ['value' => 'u'],
-        ['Value must contain no less than 3 characters', 'Value must match the regular expression "/red|blue\\"'],
-        '/'
-    ])]
-    #[TestWith(['required|match[/red|blue\\]', [], ['Value is required'], null])]
-    #[TestWith(['match[/red|blue\\]|required', [], ['Value is required'], null])]
-    #[TestWith([
-        'match[/^(red\\]|blue)$/]|min_length[3]',
-        ['value' => 'u'],
-        ['Value must contain no less than 3 characters', 'Value must match the regular expression "/^(red\\]|blue)$/"'],
-        null
-    ])]
-    #[TestWith(['match[/^(red|blue)\\]|required|in_list[z,/]', [], ['Value is required'], null])]
-    #[TestWith([
-        'match[/^(red|blue)\\]|min_length[3]|in_list[z,/]',
-        ['value' => 'u'],
-        [
-            'Value must contain no less than 3 characters',
-            'Value must be one of [z,/]',
-            'Value must match the regular expression "/^(red|blue)\\"'
-        ],
-        '/'
-    ])]
-    #[TestWith([
-        'match[/^(red|blue)\\]|min_length[3]|in_list[z,y]',
-        ['value' => 'u'],
-        [
-            'Value must contain no less than 3 characters',
-            'Value must be one of [z,y]',
-            'Value must match the regular expression "/^(red|blue)\\"'
-        ],
-        '/'
-    ])]
-    #[TestWith([
-        'match[/^(red|blue)\\]|in_list[z]/]|min_length[3]|required',
-        ['value' => 'u'],
-        [
-            'Value must contain no less than 3 characters',
-            'Value must match the regular expression "/^(red|blue)\\]|in_list[z]/"'
-        ],
-        null
-    ])]
-    public function test_that_validate_preserves_errors_at_match_argument_boundaries(
-        string $rules,
-        array $input,
-        array $errors,
-        ?string $missingDelimiter
-    ): void {
-        $warnings = [];
-        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
-            $warnings[] = [$severity, $message];
-
-            return true;
-        }, E_WARNING);
-
-        try {
-            (new ValidationService())->validate($input, [['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
-            self::fail('Expected structured field errors');
-        } catch (ValidationException $failure) {
-            self::assertSame(['value' => $errors], $failure->getErrors());
-        } finally {
-            restore_error_handler();
-        }
-
-        self::assertSame(
-            $missingDelimiter === null ? [] : [[E_WARNING, "preg_match(): No ending delimiter '$missingDelimiter' found"]],
-            $warnings
-        );
-    }
-
-    #[TestWith([
-        'match[red|blue]|min_length[3]',
-        ['value' => 'u'],
-        ['Value must contain no less than 3 characters', 'Value must match the regular expression "red|blue"']
-    ])]
-    #[TestWith(['required|min_length[3]|match[red|blue]', [], ['Value is required']])]
-    #[TestWith(['match[7|blue]|required', [], ['Value is required']])]
-    #[TestWith(['match[7|blue]|required', ['value' => 'u'], ['Value must match the regular expression "7|blue"']])]
-    #[TestWith(['match[\\red|blue]', ['value' => 'u'], ['Value must match the regular expression "\\red|blue"']])]
-    #[TestWith([
-        'match[red[a-z]|blue]|min_length[3]',
-        ['value' => 'u'],
-        ['Value must contain no less than 3 characters', 'Value must match the regular expression "red[a-z]|blue"']
-    ])]
-    #[TestWith([
-        'match[red|blue\\]|min_length[3]',
-        ['value' => 'u'],
-        ['Value must contain no less than 3 characters', 'Value must match the regular expression "red|blue\\"']
-    ])]
-    public function test_that_validate_preserves_errors_for_a_match_with_an_invalid_opening_delimiter(
-        string $rules,
-        array $input,
-        array $errors
-    ): void {
-        $warnings = [];
-        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
-            $warnings[] = [$severity, $message];
-
-            return true;
-        }, E_WARNING);
-
-        try {
-            (new ValidationService())->validate($input, [['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
-            self::fail('Expected structured field errors');
-        } catch (ValidationException $failure) {
-            self::assertSame(['value' => $errors], $failure->getErrors());
-        } finally {
-            restore_error_handler();
-        }
-
-        self::assertSame($input === [] ? [] : [[
-            E_WARNING,
-            'preg_match(): Delimiter must not be alphanumeric, backslash, or NUL byte'
-        ]], $warnings);
     }
 
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void

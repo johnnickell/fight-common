@@ -231,24 +231,26 @@ final class RulesParser
         $rulesLength = strlen($rulesString);
         for ($offset = 0; $offset < $rulesLength; $offset = $endOffset + 1) {
             if (substr($rulesString, $offset, strlen($matchPrefix)) === $matchPrefix) {
-                $matchEnd = static::findMatchEnd($rulesString, $offset + strlen($matchPrefix));
-                if ($matchEnd !== null) {
-                    $endOffset = $matchEnd;
-                    $validation = substr($rulesString, $offset, $endOffset - $offset);
-                    // Keep the established order: defer only the first match, not the later ones.
-                    if ($firstMatch === null) {
-                        $firstMatch = $validation;
-                    } else {
-                        $validations[] = $validation;
-                    }
-
-                    continue;
+                $endOffset = static::findMatchEnd($rulesString, $offset + strlen($matchPrefix));
+                $validation = substr($rulesString, $offset, $endOffset - $offset);
+                // Keep the established order: defer only the first match, not the later ones.
+                if ($firstMatch === null) {
+                    $firstMatch = $validation;
+                } else {
+                    $validations[] = $validation;
                 }
+
+                continue;
             }
 
             $separator = strpos($rulesString, '|', $offset);
             $endOffset = $separator === false ? $rulesLength : $separator;
-            $validations[] = substr($rulesString, $offset, $endOffset - $offset);
+            $validation = substr($rulesString, $offset, $endOffset - $offset);
+            if ($validation === 'match') {
+                throw new DomainException('Invalid match pattern: provide a delimited PHP regex inside match[...]');
+            }
+
+            $validations[] = $validation;
         }
 
         if ($firstMatch !== null) {
@@ -261,93 +263,19 @@ final class RulesParser
     /**
      * Finds the offset just after a match rule
      */
-    private static function findMatchEnd(string $rulesString, int $argumentOffset): ?int
+    private static function findMatchEnd(string $rulesString, int $argumentOffset): int
     {
         $delimiterOffset = $argumentOffset + strspn($rulesString, " \t\n\r\f\v", $argumentOffset);
         $patternEnd = static::findPatternEnd($rulesString, $delimiterOffset);
-        $tailPattern = '/\G[^|]*\]\s*(?=\||\z)/';
-        if ($patternEnd !== null && preg_match($tailPattern, $rulesString, $matchTail, 0, $patternEnd) === 1) {
-            $tail = $matchTail[0];
-            // A pipe between closed rules is not a regex delimiter when the tail starts another bracketed rule.
-            if (
-                $rulesString[$delimiterOffset] === '|'
-                && preg_match('/\A\w+\[/', $tail) === 1
-                && preg_match($tailPattern, $rulesString, $ruleTail, 0, $delimiterOffset + 1) === 1
-            ) {
-                return $delimiterOffset + 1 + strlen($ruleTail[0]);
-            }
-
-            $successorBoundary = static::findBracketedSuccessorBoundary(
-                $rulesString,
-                $argumentOffset,
-                $delimiterOffset,
-                $patternEnd
-            );
-            if ($successorBoundary === null) {
-                return $patternEnd + strlen($tail);
-            }
-
-            // Only ask PCRE to resolve an ambiguous boundary, never to admit a rule.
-            $suffixPattern = '/\A([imsxADSUXJunr \r\n]*\s*)(?:,[^|]*)?\]\s*\z/';
-            if (preg_match($suffixPattern, $tail, $suffix) === 1) {
-                $pattern = substr($rulesString, $delimiterOffset, $patternEnd - $delimiterOffset);
-                if (!str_contains($pattern, ',') && static::canCompilePattern($pattern.rtrim($suffix[1]))) {
-                    return $patternEnd + strlen($tail);
-                }
-            }
-
-            return $successorBoundary;
-        }
-
-        // Without a usable regex end, look for the rule's own bracket, not the first pipe in its argument.
-        $delimiter = $rulesString[$delimiterOffset] ?? '';
-        $tailOffset = $delimiter === '|' ? $delimiterOffset + 1 : $argumentOffset;
-        $looseEnd = null;
-        if (preg_match($tailPattern, $rulesString, $matchTail, 0, $tailOffset) === 1) {
-            $looseEnd = $tailOffset + strlen($matchTail[0]);
-            // Keep the earlier split if a closing bracket can also introduce another bracketed rule.
-            if (preg_match('/\G\|(?:\w*\|)*+\w+\[/', $rulesString, offset: $looseEnd) === 1) {
-                return $looseEnd;
+        $ruleTail = '/\G([^|,\]]*)(?:,[^|]*)?\]\s*(?=\||\z)/';
+        if ($patternEnd !== null && preg_match($ruleTail, $rulesString, $tail, 0, $patternEnd) === 1) {
+            $pattern = substr($rulesString, $delimiterOffset, $patternEnd - $delimiterOffset).rtrim($tail[1]);
+            if (!str_contains($pattern, ',') && static::canCompilePattern($pattern)) {
+                return $patternEnd + strlen($tail[0]);
             }
         }
 
-        if ($delimiter === '') {
-            return $looseEnd;
-        }
-
-        $bodyOffset = $delimiterOffset + 1;
-        $argumentEnd = static::findMatchArgumentEnd($rulesString, $bodyOffset) ?? $looseEnd;
-
-        // A malformed argument can end in a lone backslash before its rule bracket.
-        return $argumentEnd ?? static::findMatchArgumentEnd($rulesString, $bodyOffset, allowTrailingEscape: true);
-    }
-
-    /**
-     * Finds the rule bracket without treating complete character classes as rule text
-     */
-    private static function findMatchArgumentEnd(
-        string $rulesString,
-        int $bodyOffset,
-        bool $allowTrailingEscape = false
-    ): ?int {
-        $escapedCharacter = '\\\\.';
-        if ($allowTrailingEscape) {
-            $escapedCharacter = '\\\\(?=\]\s*(?:\||\z)) | '.$escapedCharacter;
-        }
-
-        $argumentPattern = '~\G(?:'.$escapedCharacter.<<<'REGEX'
-                | \[ \^?+ \]?+                       # complete character class
-                  (?: \\. | \[:[a-z]+:\] | [^\\\]] )*+ \]
-                | (?! \]\s*(?:\||\z) ) [^\\]         # ordinary text, including pipes
-            )*+
-            \]\s*(?=\||\z)
-            ~xs
-            REGEX;
-        if (preg_match($argumentPattern, $rulesString, $matchTail, 0, $bodyOffset) === 1) {
-            return $bodyOffset + strlen($matchTail[0]);
-        }
-
-        return null;
+        throw new DomainException('Invalid match pattern: provide a delimited PHP regex inside match[...]');
     }
 
     /**
@@ -377,38 +305,6 @@ final class RulesParser
                 }
             } elseif ($character === $openingDelimiter) {
                 $depth++;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Finds a rule boundary when the delimiter could belong to a following rule
-     */
-    private static function findBracketedSuccessorBoundary(
-        string $rulesString,
-        int $argumentOffset,
-        int $delimiterOffset,
-        int $patternEnd
-    ): ?int {
-        $beforePatternEnd = substr($rulesString, $argumentOffset, $patternEnd - $argumentOffset - 1);
-
-        // Cross complete rules without balancing brackets: list values can contain literal brackets.
-        $successor = '\|(?:\w*\||\w+\[[^|]*\]\s*\|)*+\w+\[[^|]*\z';
-        if (preg_match('/\A[^|]*\]\s*(?='.$successor.')/', $beforePatternEnd, $argumentTail) === 1) {
-            return $argumentOffset + strlen($argumentTail[0]);
-        }
-
-        $bodyOffset = $delimiterOffset - $argumentOffset + 1;
-        // Prefer an unescaped bracket; a lone backslash can instead be the last byte of a malformed argument.
-        foreach ([false, true] as $allowTrailingEscape) {
-            $argumentEnd = static::findMatchArgumentEnd($beforePatternEnd, $bodyOffset, $allowTrailingEscape);
-            if (
-                $argumentEnd !== null
-                && preg_match('/\G'.$successor.'/', $beforePatternEnd, offset: $argumentEnd) === 1
-            ) {
-                return $argumentOffset + $argumentEnd;
             }
         }
 
