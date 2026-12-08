@@ -363,6 +363,151 @@ class ValidationServiceTest extends UnitTestCase
         }
     }
 
+    public function test_that_validate_rejects_a_missing_field_when_required_follows_match(): void
+    {
+        $validationService = new ValidationService();
+        $rules = [['field' => 'color', 'label' => 'Color', 'rules' => 'match[/^(red|blue)$/]|required']];
+
+        try {
+            $validationService->validate([], $rules);
+            self::fail('Expected the missing color to be rejected');
+        } catch (ValidationException $failure) {
+            self::assertSame(['color' => ['Color is required']], $failure->getErrors());
+        }
+    }
+
+    public function test_that_validate_accepts_an_identical_match_literal_in_a_later_list_rule(): void
+    {
+        $validationService = new ValidationService();
+        $input = ['value' => 'match[/x/]'];
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/x/]|required|in_list[match[/x/],y]']];
+
+        self::assertSame($input, $validationService->validate($input, $rules)->toArray());
+    }
+
+    #[TestWith(['/^(red|email[0-9])$/', 'email3'])]
+    #[TestWith(['/^(red|blue)$(?# ]|note[)/', 'red'])]
+    #[TestWith(['/^red$(?# ]|min_length[3]|note[)/', 'red'])]
+    #[TestWith(['/^red$(?# ]|note[)/', 'red'])]
+    #[TestWith(['#^(red\\#|blue)$#i', 'RED#'])]
+    #[TestWith(['{^(r{1}|blue)$}i', 'R'])]
+    public function test_that_validate_accepts_rule_like_text_in_a_regex(string $pattern, string $value): void
+    {
+        $validationService = new ValidationService();
+        $input = ['value' => $value];
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|required']];
+
+        self::assertSame($input, $validationService->validate($input, $rules)->toArray());
+    }
+
+    #[TestWith(['/^(red|email[0-9])$/', 'emailX'])]
+    #[TestWith(['/^(red|blue)$(?# ]|note[)/', 'green'])]
+    public function test_that_validate_reports_only_the_match_error_when_a_regex_with_rule_like_text_fails(
+        string $pattern,
+        string $value
+    ): void {
+        $validationService = new ValidationService();
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|required']];
+
+        try {
+            $validationService->validate(['value' => $value], $rules);
+            self::fail('Expected the value to fail the match rule');
+        } catch (ValidationException $failure) {
+            self::assertSame([
+                'value' => ['Value must match the regular expression "'.$pattern.'"']
+            ], $failure->getErrors());
+        }
+    }
+
+    #[TestWith(['match[abc]'])]
+    #[TestWith(['match[/abc]'])]
+    #[TestWith(['match[/(/]'])]
+    #[TestWith(['Match[/(/]'])]
+    #[TestWith(['MATCH[/(/]'])]
+    #[TestWith(['match [/(/]'])]
+    #[TestWith([' match[/(/]'])]
+    public function test_that_validate_reports_malformed_match_as_configuration_error(string $rules): void
+    {
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Invalid match pattern');
+
+        (new ValidationService())->validate(['value' => 'abc'], [['field' => 'value', 'label' => 'Value', 'rules' => $rules]]);
+    }
+
+    public function test_that_validate_accepts_a_value_matching_both_patterns(): void
+    {
+        $input = ['value' => 'red'];
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/red/]|match[/^(red|blue)$/]|required']];
+
+        self::assertSame($input, (new ValidationService())->validate($input, $rules)->toArray());
+    }
+
+    #[TestWith([[], ['Value is required']])]
+    #[TestWith([['value' => 'redder'], ['Value must match the regular expression "/^(red|blue)$/"']])]
+    #[TestWith([['value' => 'blue'], ['Value must match the regular expression "/red/"']])]
+    public function test_that_validate_reports_errors_for_repeated_match_rules(array $input, array $errors): void
+    {
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match[/red/]|match[/^(red|blue)$/]|required']];
+
+        try {
+            (new ValidationService())->validate($input, $rules);
+            self::fail('Expected the value to fail validation');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => $errors], $failure->getErrors());
+        }
+    }
+
+    public function test_that_validate_preserves_the_order_of_multiple_match_and_length_errors(): void
+    {
+        $rules = [[
+            'field' => 'value', 'label' => 'Value',
+            'rules' => 'match[/first/]|min_length[10]|match[/second/]|max_length[2]'
+        ]];
+
+        try {
+            (new ValidationService())->validate(['value' => 'no!'], $rules);
+            self::fail('Expected ordered length and pattern errors');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => [
+                'Value must contain no less than 10 characters',
+                'Value must match the regular expression "/second/"',
+                'Value must contain no more than 2 characters',
+                'Value must match the regular expression "/first/"'
+            ]], $failure->getErrors());
+        }
+    }
+
+    #[TestWith(['|^u$|'])]
+    #[TestWith(['|[u]|'])]
+    public function test_that_validate_preserves_bracketed_rules_after_a_pipe_delimited_match(string $pattern): void
+    {
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|min_length[3]|required']];
+
+        try {
+            (new ValidationService())->validate(['value' => 'u'], $rules);
+            self::fail('Expected the value to fail the length check');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => ['Value must contain no less than 3 characters']], $failure->getErrors());
+        }
+    }
+
+    #[TestWith(['/^(red\\]|blue)$/'])]
+    #[TestWith(['/^(red|blue)\\]|in_list[z]/'])]
+    public function test_that_validate_preserves_error_order_after_a_match_with_an_escaped_bracket(string $pattern): void
+    {
+        $rules = [['field' => 'value', 'label' => 'Value', 'rules' => 'match['.$pattern.']|min_length[3]|required']];
+
+        try {
+            (new ValidationService())->validate(['value' => 'u'], $rules);
+            self::fail('Expected the value to fail the length and match checks');
+        } catch (ValidationException $failure) {
+            self::assertSame(['value' => [
+                'Value must contain no less than 3 characters',
+                'Value must match the regular expression "'.$pattern.'"'
+            ]], $failure->getErrors());
+        }
+    }
+
     public function test_that_parsed_errors_preserve_field_grouping_regex_order_and_custom_formats(): void
     {
         $coordinator = new ValidationCoordinator();

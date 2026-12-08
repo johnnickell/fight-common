@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | ready-for-agent | — |
+| Ready Frontier | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,8 +40,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | ready-for-agent | — | — |
-| 12 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | — (standalone bug) | ready-for-agent | — | — |
 | 13 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | — (standalone bug) | ready-for-agent | — | — |
 | 14 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | — (standalone bug) | ready-for-agent | — | — |
 | 15 | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | — (standalone bug) | ready-for-agent | — | — |
@@ -125,6 +123,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 4 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | — (standalone bug) | done | — | [PR #412](https://github.com/johnnickell/fight-common/pull/412) |
 | 5 | [TASK-00238](00238-TASK.md) | Prepare Common v1.2.1 | — (standalone bug) | done | — | [PR #350](https://github.com/johnnickell/fight-common/pull/350) |
 | 5 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | — (standalone bug) | done | — | [PR #388](https://github.com/johnnickell/fight-common/pull/388) |
+| 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | done | — | [PR #423](https://github.com/johnnickell/fight-common/pull/423) |
 | 6 | [TASK-00239](00239-TASK.md) | Prepare Common v1.3.1 | — (standalone bug) | done | — | [PR #352](https://github.com/johnnickell/fight-common/pull/352) |
 | 6 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | — (standalone bug) | done | — | [PR #387](https://github.com/johnnickell/fight-common/pull/387) |
 | 6 | [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | — (standalone bug) | done | — | [PR #416](https://github.com/johnnickell/fight-common/pull/416) |
@@ -141,6 +140,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | done | — | [PR #394](https://github.com/johnnickell/fight-common/pull/394) |
 | 11 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | — (standalone bug) | done | — | [PR #426](https://github.com/johnnickell/fight-common/pull/426) |
 | 12 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-common/pull/393) |
+| 12 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | — (standalone bug) | done | — | [PR #425](https://github.com/johnnickell/fight-common/pull/425) |
 | 13 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | — (standalone bug) | done | — | [PR #398](https://github.com/johnnickell/fight-common/pull/398) |
 | 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | done | — | [PR #396](https://github.com/johnnickell/fight-common/pull/396) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
