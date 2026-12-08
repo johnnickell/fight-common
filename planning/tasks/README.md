@@ -53,14 +53,14 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | done | — |
 | [TASK-00279](00279-TASK.md) | Shorten the full build by running independent tests in parallel and reducing repeated journeys | done | — |
 | [TASK-00280](00280-TASK.md) | Carry forward the release certification checkout safeguards | done | — |
-| [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | ready-for-agent | — |
+| [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | done | — |
 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | done | — |
 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | in-progress | — |
-| [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | ready-for-agent | — |
-| [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | ready-for-agent | — |
-| [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | ready-for-agent | — |
-| [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | ready-for-agent | — |
-| [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | ready-for-agent | — |
+| [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | done | — |
+| [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | done | — |
+| [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | done | — |
+| [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | done | — |
+| [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | done | — |
 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | ready-for-agent | — |
 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | ready-for-agent | — |
 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | ready-for-agent | — |
@@ -88,4 +88,16 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | ready-for-agent | — |
 | [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | ready-for-agent | — |
 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | ready-for-agent | — |
+| [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
+| [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
+| [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
+| [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
+| [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
+| [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
+| [TASK-00322](00322-TASK.md) | Generate and validate identity assets in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
+| [TASK-00323](00323-TASK.md) | Validate the rendered README in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
+| [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
+| [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
+| [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
+| [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
 <!-- /planning:records -->

@@ -141,7 +141,7 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         ]);
     }
 
-    public function test_that_an_existing_message_with_its_intended_stream_position_is_an_exact_retry(): void
+    public function test_that_an_existing_message_with_its_intended_stream_position_needs_no_mapping(): void
     {
         $connection = $this->sqliteConnection(2);
         $connection->shouldReceive('transactional')->once()->andReturnUsing(static function (callable $operation): void {
@@ -156,10 +156,36 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         ]);
         $connection->shouldNotReceive('insert');
 
-        (new DbalEventStore($connection, $this->eventMapper()))->append(
+        (new DbalEventStore($connection, new EventMapper([])))->append(
             new StreamId('order', 'order-42'),
             0,
             [$this->message('6ba7b851-9dad-11d1-80b4-00c04fd430c8', 'order-42')],
+        );
+    }
+
+    public function test_that_a_unique_constraint_failure_from_mapping_is_not_reclassified_as_a_write_race(): void
+    {
+        $failure = $this->uniqueConstraintViolation();
+        $event = $this->mock(Event::class);
+        $event->shouldReceive('toArray')->once()->andThrow($failure);
+        $eventMapper = new EventMapper([]);
+        $eventMapper->register('orders', new EventMapping('placed', $event::class, 1));
+        $connection = $this->sqliteConnection(2);
+        $connection->shouldReceive('transactional')->once()->andReturnUsing(static function (callable $operation): void {
+            $operation();
+        });
+        $connection->shouldReceive('executeStatement')->once();
+        $connection->shouldReceive('fetchOne')->twice()->andReturn(0, 0);
+        $connection->shouldReceive('fetchAssociative')->once()->andReturnFalse();
+        $connection->shouldNotReceive('insert');
+        $connection->shouldNotReceive('update');
+
+        $this->expectExceptionObject($failure);
+
+        (new DbalEventStore($connection, $eventMapper))->append(
+            new StreamId('order', 'order-42'),
+            0,
+            [EventMessage::create($event)],
         );
     }
 

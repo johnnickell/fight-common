@@ -132,6 +132,11 @@ Native per-invocation consent never persists trust or skips a hook. A canonical 
 `bin/down` must adopt it through normal delivery before removal; do not patch an active main checkout to
 circumvent that hold.
 
+If a caller times out after Docker teardown, use the last progress line to distinguish the source checks
+from Worktrunk removal. On macOS the guard inspects file and directory ACLs in batches. Confirm the original
+process has stopped, inspect the original checkout, ref and configuration, and check current consumers and
+publication before resuming the guarded command.
+
 An open PR qualifies once it is ready for review and its exact head is published. Check status
 does not affect cleanup. A verified merged PR also qualifies.
 Finish removes the checkout with Worktrunk's ordinary clean-source check and uses its

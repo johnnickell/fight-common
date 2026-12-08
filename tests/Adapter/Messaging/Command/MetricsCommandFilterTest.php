@@ -4,52 +4,82 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\Messaging\Command;
 
+use Error;
 use Fight\Common\Adapter\Messaging\Command\MetricsCommandFilter;
+use Fight\Common\Adapter\Messaging\Command\Sync\CommandPipeline;
+use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Observability\MetricsCollector;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Test\Common\TestCase\UnitTestCase;
-use Mockery\MockInterface;
+use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use RuntimeException;
 
 #[CoversClass(MetricsCommandFilter::class)]
+#[UsesClass(CommandPipeline::class)]
 class MetricsCommandFilterTest extends UnitTestCase
 {
-    public function test_that_process_emits_executed_and_latency_on_success(): void
+    public static function collectorModes(): array
     {
-        $message = CommandMessage::create(new SampleMetricsCommand());
-
-        /** @var MockInterface|MetricsCollector $metricsCollector */
-        $metricsCollector = $this->mock(MetricsCollector::class);
-        $metricsCollector->shouldReceive('increment')
-            ->once()
-            ->withArgs(fn(string $metricName, array $tags): bool => $metricName === 'command.executed' && isset($tags['type']));
-        $metricsCollector->shouldReceive('histogram')
-            ->once()
-            ->withArgs(fn(string $metricName): bool => $metricName === 'command.latency_ms');
-
-        $filter = new MetricsCommandFilter($metricsCollector);
-        $filter->process($message, function (CommandMessage $commandMessage): void {});
+        return [
+            'healthy collector' => [null],
+            'throwing counter' => ['increment'],
+            'throwing histogram' => ['histogram'],
+        ];
     }
 
-    public function test_that_process_emits_failed_and_rethrows_on_exception(): void
+    #[DataProvider('collectorModes')]
+    public function test_that_dispatch_preserves_command_success(?string $throwingMethod): void
     {
         $message = CommandMessage::create(new SampleMetricsCommand());
+        $commandBus = $this->mock(SynchronousCommandBus::class);
+        $commandBus->shouldReceive('dispatch')->once()->with($message);
+        $pipeline = new CommandPipeline($commandBus);
+        $pipeline->addFilter($this->createFilter($throwingMethod));
 
-        /** @var MockInterface|MetricsCollector $metricsCollector */
+        $pipeline->dispatch($message);
+    }
+
+    #[DataProvider('collectorModes')]
+    public function test_that_dispatch_preserves_command_rejection(?string $throwingMethod): void
+    {
+        $message = CommandMessage::create(new SampleMetricsCommand());
+        $handlerFailure = new PermissionDenied('Command rejected');
+        $commandBus = $this->mock(SynchronousCommandBus::class);
+        $commandBus->shouldReceive('dispatch')->once()->with($message)->andThrow($handlerFailure);
+        $pipeline = new CommandPipeline($commandBus);
+        $pipeline->addFilter($this->createFilter($throwingMethod, $handlerFailure));
+
+        try {
+            $pipeline->dispatch($message);
+            self::fail('Expected the original handler rejection');
+        } catch (PermissionDenied $actualFailure) {
+            self::assertSame($handlerFailure, $actualFailure);
+        }
+    }
+
+    private function createFilter(?string $throwingMethod, ?PermissionDenied $handlerFailure = null): MetricsCommandFilter
+    {
+        $latencyTags = ['type' => SampleMetricsCommand::class];
+        $counterTags = $handlerFailure === null ? $latencyTags : $latencyTags + ['exception' => $handlerFailure::class];
+        $counterName = $handlerFailure === null ? 'command.executed' : 'command.failed';
         $metricsCollector = $this->mock(MetricsCollector::class);
-        $metricsCollector->shouldReceive('increment')
-            ->once()
-            ->withArgs(fn(string $metricName, array $tags): bool => $metricName === 'command.failed' && isset($tags['exception']));
-        $metricsCollector->shouldReceive('histogram')
-            ->once()
-            ->withArgs(fn(string $metricName): bool => $metricName === 'command.latency_ms');
+        $counter = $metricsCollector->shouldReceive('increment')->once()->with($counterName, $counterTags);
+        $histogram = $metricsCollector->shouldReceive('histogram')->once()
+            ->with('command.latency_ms', Mockery::type('float'), $latencyTags);
 
-        $filter = new MetricsCommandFilter($metricsCollector);
+        if ($throwingMethod === 'increment') {
+            $counter->andThrow(new RuntimeException('Counter unavailable'));
+        }
+        if ($throwingMethod === 'histogram') {
+            $histogram->andThrow(new Error('Histogram unavailable'));
+        }
 
-        $this->expectException(RuntimeException::class);
-        $filter->process($message, fn(CommandMessage $commandMessage): never => throw new RuntimeException('oops'));
+        return new MetricsCommandFilter($metricsCollector);
     }
 }
 

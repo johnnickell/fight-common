@@ -53,6 +53,7 @@ final class SubscriptionFixture implements McpSubscriptionAdmission, NoticeReadA
 {
     public array $diagnostics = [];
     public bool $permitted = true;
+    public array $allowedResourceUris = ['file:///allowed'];
     public bool $admit = true;
     public ?Closure $policy = null;
     public ?Closure $queryPolicy = null;
@@ -105,7 +106,7 @@ final class SubscriptionFixture implements McpSubscriptionAdmission, NoticeReadA
     }
 
     public function subscriber(): string { return 'subscriber-'.$this->scope; }
-    public function allows(string $subscriber, string $filter, ?string $uri, ?Notice $notice): bool { return $this->permitted && ($uri === null || $uri === 'file:///allowed') && ($this->policy === null || ($this->policy)($filter, $uri, $notice)); }
+    public function allows(string $subscriber, string $filter, ?string $uri, ?Notice $notice): bool { return $this->permitted && ($uri === null || in_array($uri, $this->allowedResourceUris, true)) && ($this->policy === null || ($this->policy)($filter, $uri, $notice)); }
     public function currentAccess(NoticeSelection $selection): NoticeAccess { if ($this->queryPolicy !== null) { ($this->queryPolicy)(); } return NoticeRecoveryFixture::access([$this->scope], caller: $this->subscriber()); }
     public function record(Throwable $failure): void { $this->diagnostics[] = $failure::class; }
 

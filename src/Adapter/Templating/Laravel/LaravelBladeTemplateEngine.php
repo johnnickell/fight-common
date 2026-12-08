@@ -40,12 +40,13 @@ final class LaravelBladeTemplateEngine implements TemplateEngine
      */
     public function render(string $template, array $data = []): string
     {
-        if (!$this->exists($template)) {
+        $templatePath = $this->resolveTemplatePath($template);
+        if ($templatePath === null) {
             throw TemplateNotFoundException::fromName($template);
         }
 
         try {
-            return $this->viewFactory->make($this->viewName($template), $data)->render();
+            return $this->viewFactory->file($templatePath, $data)->render();
         } catch (Throwable $throwable) {
             throw new TemplatingException($throwable->getMessage(), $throwable->getCode(), $throwable);
         }
@@ -56,18 +57,7 @@ final class LaravelBladeTemplateEngine implements TemplateEngine
      */
     public function exists(string $template): bool
     {
-        if (!$this->supports($template)) {
-            return false;
-        }
-
-        $templatesPath = realpath($this->templatesPath);
-        $templatePath = realpath($this->templatesPath.'/'.$template);
-        $templatesPrefix = rtrim((string) $templatesPath, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-
-        return $templatesPath !== false
-            && $templatePath !== false
-            && is_file($templatePath)
-            && str_starts_with($templatePath, $templatesPrefix);
+        return $this->resolveTemplatePath($template) !== null;
     }
 
     /**
@@ -102,12 +92,27 @@ final class LaravelBladeTemplateEngine implements TemplateEngine
     }
 
     /**
-     * Returns the Laravel view name for a verified template
+     * Resolves a supported template file beneath the configured root
      */
-    private function viewName(string $template): string
+    private function resolveTemplatePath(string $template): ?string
     {
-        $name = substr($template, 0, -strlen('.blade.php'));
+        if (!$this->supports($template)) {
+            return null;
+        }
 
-        return str_replace(['/', '\\'], '.', $name);
+        $requestedPath = $this->templatesPath.'/'.$template;
+        $templatesPath = realpath($this->templatesPath);
+        $templatePath = realpath($requestedPath);
+        if ($templatesPath === false || $templatePath === false || !is_file($templatePath)) {
+            return null;
+        }
+
+        $templatesPrefix = rtrim($templatesPath, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+        if (!str_starts_with($templatePath, $templatesPrefix)) {
+            return null;
+        }
+
+        // Keep the verified alias spelling when Laravel needs its suffix to select Blade.
+        return $this->supports($templatePath) ? $templatePath : $requestedPath;
     }
 }
