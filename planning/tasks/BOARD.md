@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | ready-for-agent | — |
+| Active Work | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,14 +34,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 11 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | ready-for-agent | — | — |
-| 11 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | — (standalone bug) | ready-for-agent | — | — |
 | 12 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | — (standalone bug) | ready-for-agent | — | — |
 | 13 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | — (standalone bug) | ready-for-agent | — | — |
 | 14 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | — (standalone bug) | ready-for-agent | — | — |

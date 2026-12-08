@@ -225,8 +225,9 @@ foreach ($jobs as $job) {
 $processRunner->run();  // runs up to 8 at a time, blocks until all complete
 ```
 
-`maxConcurrent: 0` disables the concurrency limit — all queued processes are started
-immediately.
+A positive `maxConcurrent` limits simultaneous processes. `maxConcurrent: 0` disables
+that limit. Negative values throw `Fight\Common\Domain\Exception\DomainException`
+when constructing the runner, before any jobs are attached or run.
 
 ### Retry
 

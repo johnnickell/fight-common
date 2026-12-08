@@ -37,6 +37,14 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         new SymfonyProcessRunner(delay: 0);
     }
 
+    public function test_that_constructor_rejects_negative_max_concurrent(): void
+    {
+        self::expectException(DomainException::class);
+        self::expectExceptionMessage('maxConcurrent must be non-negative');
+
+        new SymfonyProcessRunner(maxConcurrent: -1);
+    }
+
     public function test_that_valid_constructor_arguments_succeed(): void
     {
         $runner = new SymfonyProcessRunner(delay: 1);
@@ -190,36 +198,53 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $runner->run(ProcessErrorBehavior::EXCEPTION);
     }
 
-    // -------------------------------------------------------------------------
-    // maxConcurrent early-return in init()
-    // -------------------------------------------------------------------------
+    /**
+     * @param list<string> $expectedEvents
+     */
+    #[DataProvider('concurrencyCases')]
+    public function test_that_max_concurrent_controls_when_the_next_process_starts(
+        int $maxConcurrent,
+        array $expectedEvents
+    ): void {
+        $events = [];
+        $firstProcess = $this->mock(SymfonyProcess::class);
+        $firstProcess->shouldReceive('start')->once();
+        $firstProcess->shouldReceive('getPid')->andReturn(1001);
+        $firstProcess->shouldReceive('checkTimeout')->twice();
+        $firstProcess->shouldReceive('isRunning')->andReturn(true, false);
+        $firstProcess->shouldReceive('isSuccessful')->once()->andReturnUsing(static function () use (&$events): bool {
+            $events[] = 'first process finished';
 
-    public function test_that_init_skips_when_max_concurrent_reached(): void
-    {
-        // Process 1 stays "running" for one tick so that when init() is called
-        // again (queue still has process 2), the concurrency limit blocks it.
-        $mock1 = $this->mock(SymfonyProcess::class);
-        $mock1->shouldReceive('start')->once()->with(\Mockery::type('callable'));
-        $mock1->shouldReceive('getPid')->andReturn(1000);
-        $mock1->shouldReceive('checkTimeout')->twice();
-        $mock1->shouldReceive('isRunning')->andReturn(true, false);
-        $mock1->shouldReceive('isSuccessful')->once()->andReturn(true);
-        $mock1->shouldReceive('getCommandLine')->andReturn('echo a');
-        $mock1->shouldReceive('getWorkingDirectory')->andReturn('/tmp');
-        $mock1->shouldReceive('stop')->zeroOrMoreTimes()->andReturn(null);
+            return true;
+        });
+        $secondProcess = $this->makeSuccessfulProcessMock();
+        $factory = static function (Process $process) use ($firstProcess, $secondProcess, &$events): SymfonyProcess {
+            if ($process->command() === 'echo a') {
+                return $firstProcess;
+            }
 
-        $callCount = 0;
-        $factory   = function (Process $process) use ($mock1, &$callCount): SymfonyProcess {
-            $callCount++;
-            return $callCount === 1 ? $mock1 : $this->makeSuccessfulProcessMock();
+            $events[] = 'second process admitted';
+
+            return $secondProcess;
         };
 
-        $runner = new SymfonyProcessRunner(delay: 1, maxConcurrent: 1, processFactory: $factory);
+        $runner = new SymfonyProcessRunner(maxConcurrent: $maxConcurrent, delay: 1, processFactory: $factory);
         $runner->attach(new Process('echo a'));
         $runner->attach(new Process('echo b'));
-        $runner->run(ProcessErrorBehavior::EXCEPTION);
+        $runner->run();
 
-        self::assertSame(2, $callCount);
+        self::assertSame($expectedEvents, $events);
+    }
+
+    /**
+     * @return array<string, array{int, list<string>}>
+     */
+    public static function concurrencyCases(): array
+    {
+        return [
+            'positive limit waits' => [1, ['first process finished', 'second process admitted']],
+            'zero allows overlap'  => [0, ['second process admitted', 'first process finished']]
+        ];
     }
 
     // -------------------------------------------------------------------------
@@ -508,43 +533,6 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         self::expectException(ProcessException::class);
 
         $runner->run(ProcessErrorBehavior::RETRY);
-    }
-
-    // -------------------------------------------------------------------------
-    // maxConcurrent
-    // -------------------------------------------------------------------------
-
-    public function test_that_max_concurrent_limits_parallel_processes(): void
-    {
-        $started = 0;
-        $factory = function (Process $process) use (&$started): SymfonyProcess {
-            $started++;
-            return $this->makeSuccessfulProcessMock();
-        };
-
-        $runner = new SymfonyProcessRunner(delay: 1, maxConcurrent: 1, processFactory: $factory);
-        $runner->attach(new Process('echo a'));
-        $runner->attach(new Process('echo b'));
-        $runner->run(ProcessErrorBehavior::EXCEPTION);
-
-        self::assertSame(2, $started);
-    }
-
-    public function test_that_zero_max_concurrent_allows_unlimited_processes(): void
-    {
-        $started = 0;
-        $factory = function (Process $process) use (&$started): SymfonyProcess {
-            $started++;
-            return $this->makeSuccessfulProcessMock();
-        };
-
-        $runner = new SymfonyProcessRunner(delay: 1, maxConcurrent: 0, processFactory: $factory);
-        $runner->attach(new Process('echo a'));
-        $runner->attach(new Process('echo b'));
-        $runner->attach(new Process('echo c'));
-        $runner->run(ProcessErrorBehavior::EXCEPTION);
-
-        self::assertSame(3, $started);
     }
 
     // -------------------------------------------------------------------------
