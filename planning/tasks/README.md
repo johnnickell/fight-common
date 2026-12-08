@@ -61,7 +61,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | done | — |
 | [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | done | — |
 | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | done | — |
-| [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | ready-for-agent | — |
+| [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | done | — |
 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | done | — |
 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | ready-for-agent | — |
 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | ready-for-agent | — |
