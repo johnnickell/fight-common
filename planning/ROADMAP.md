@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00305](tasks/00305-TASK.md) | Isolate nested command and query dispatch | in-progress | — |
+| Ready Frontier | [TASK-00306](tasks/00306-TASK.md) | Keep distinct MySQL publication failure records separate | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
