@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | ready-for-agent | — |
+| Active Work | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,14 +34,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 15 | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 14 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | — (standalone bug) | ready-for-agent | — | — |
-| 15 | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | — (standalone bug) | ready-for-agent | — | — |
 | 16 | [TASK-00294](00294-TASK.md) | Preserve text-only mail through Laravel | — (standalone bug) | ready-for-agent | — | — |
 | 17 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | — (standalone bug) | ready-for-agent | — | — |
 | 18 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | — (standalone bug) | ready-for-agent | — | — |
