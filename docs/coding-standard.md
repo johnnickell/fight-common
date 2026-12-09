@@ -23,24 +23,12 @@ Create `phpcs.xml` in the consumer repository:
 <ruleset name="Application">
     <description>Application coding standard</description>
 
-    <!-- The consumer owns every scan path and exclusion. -->
+    <!-- Replace these with the paths maintained in your project. -->
     <file>src</file>
     <file>tests</file>
-    <exclude-pattern>var/*</exclude-pattern>
-    <exclude-pattern>tests/Fixtures/*</exclude-pattern>
 
     <!-- Load the installed standard explicitly; no Composer plugin is needed. -->
-    <rule ref="./vendor/johnnickell/fight-common/src/Standards/Phpcs/ruleset.xml">
-        <!-- A consumer may exclude an individual public sniff. -->
-        <exclude name="Phpcs.Commenting.RequireMethodDocComment" />
-    </rule>
-
-    <!-- A consumer may override a documented public property. -->
-    <rule ref="Phpcs.Commenting.RequireTypeDocComment">
-        <properties>
-            <property name="strict" value="false" />
-        </properties>
-    </rule>
+    <rule ref="./vendor/johnnickell/fight-common/src/Standards/Phpcs/ruleset.xml" />
 </ruleset>
 ```
 
@@ -50,8 +38,9 @@ Run the consumer-owned configuration normally:
 vendor/bin/phpcs
 ```
 
-Removing the `<file>` and `<exclude-pattern>` elements leaves PHPCS with no consumer scan scope. Fight Common
-does not provide one implicitly.
+Fight Common does not provide a scan scope. Add every maintained PHP location your project owns, including
+provider bindings, bootstrap, routes, configuration and tooling where present. Keep vendor files and regenerated
+output out of the scan; if those are nested in a scanned path, add a specific `<exclude-pattern>`.
 
 ## Stage adoption by rule
 
@@ -113,8 +102,18 @@ These custom-sniff properties are also public compatibility contracts:
 | `Phpcs.Classes.NamedMethodSpacing` | `maxLinesCount` | `1` | Maximum blank lines between named-class methods |
 | `Phpcs.Commenting.RequireTypeDocComment` | `strict` | `true` | When `false`, ordinary classes may omit type documentation; interfaces, traits, and enums still require it |
 
-Override a property with a `<rule>` and `<properties>` block like the `strict` example above. Exclude a public
-sniff by its complete identifier instead of copying or editing the installed ruleset.
+To stage adoption with a documented property, add a separate `<rule>` to the consumer ruleset. For example:
+
+```xml
+<rule ref="Phpcs.Commenting.RequireTypeDocComment">
+    <properties>
+        <property name="strict" value="false" />
+    </properties>
+</rule>
+```
+
+For a deliberate rule exclusion, nest `<exclude name="Phpcs.Commenting.RequireMethodDocComment" />` inside
+the imported FightCommon `<rule>`. Do not copy or edit the installed ruleset.
 
 ## Compatibility and failures
 
