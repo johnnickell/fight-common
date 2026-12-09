@@ -13,6 +13,7 @@ use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversClass(LaravelCache::class)]
 final class LaravelCacheTest extends UnitTestCase
@@ -48,6 +49,53 @@ final class LaravelCacheTest extends UnitTestCase
         $cache = new LaravelCache($cacheRepository);
 
         self::assertSame('loader-value', $cache->read('key', fn (): string => 'loader-value', 300));
+    }
+
+    public function test_that_read_reports_a_rejected_positive_ttl_write_even_when_the_key_is_absent(): void
+    {
+        $cache = new LaravelCache(new Repository(new class extends ArrayStore {
+            public function put($key, $value, $seconds): bool
+            {
+                return false;
+            }
+        }));
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('Laravel cache put failed.');
+
+        $cache->read('key', fn (): string => 'loader-value', 300);
+    }
+
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function test_that_read_returns_the_loaded_value_without_persisting_it_for_immediate_expiry(int $ttl): void
+    {
+        $cacheRepository = new Repository(new ArrayStore());
+        $cache = new LaravelCache($cacheRepository);
+
+        self::assertSame('loader-value', $cache->read('key', fn (): string => 'loader-value', $ttl));
+        self::assertFalse($cacheRepository->has('key'));
+    }
+
+    public function test_that_read_reports_failed_immediate_expiry_when_the_key_remains(): void
+    {
+        $cacheRepository = new Repository(new class extends ArrayStore {
+            public function forget($key): bool
+            {
+                return false;
+            }
+        });
+        $cache = new LaravelCache($cacheRepository);
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('Laravel cache put failed.');
+
+        $cache->read('key', function () use ($cacheRepository): string {
+            // Model a key populated between the miss and the expiration attempt.
+            $cacheRepository->put('key', 'intervening-value', 300);
+
+            return 'loader-value';
+        }, 0);
     }
 
     public function test_that_read_returns_an_existing_legacy_repository_value(): void
@@ -97,6 +145,31 @@ final class LaravelCacheTest extends UnitTestCase
         self::assertSame('second-replacement', $cache->read('second', fn (): string => 'second-replacement', 300));
     }
 
+    public function test_that_delete_is_a_no_op_when_the_native_key_is_missing(): void
+    {
+        $cacheRepository = new Repository(new ArrayStore());
+
+        (new LaravelCache($cacheRepository))->delete('missing');
+
+        self::assertFalse($cacheRepository->has('missing'));
+    }
+
+    public function test_that_delete_reports_a_rejected_forget_when_the_key_remains(): void
+    {
+        $cacheRepository = new Repository(new class extends ArrayStore {
+            public function forget($key): bool
+            {
+                return false;
+            }
+        });
+        $cacheRepository->put('key', 'existing-value', 300);
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('Laravel cache delete failed.');
+
+        (new LaravelCache($cacheRepository))->delete('key');
+    }
+
     public function test_that_mutating_failures_are_translated_to_cache_exceptions(): void
     {
         /** @var MockInterface|Repository $cacheRepository */
@@ -109,6 +182,21 @@ final class LaravelCacheTest extends UnitTestCase
         $this->expectExceptionMessage('provider error');
 
         $cache->delete('key');
+    }
+
+    public function test_that_clear_reports_a_rejected_flush(): void
+    {
+        $cache = new LaravelCache(new Repository(new class extends ArrayStore {
+            public function flush(): bool
+            {
+                return false;
+            }
+        }));
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('Laravel cache clear failed.');
+
+        $cache->clear();
     }
 
     public function test_that_clear_failures_are_translated_to_cache_exceptions(): void
