@@ -41,7 +41,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | — (standalone chore) | ready-for-agent | — | — |
-| 26 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | — (standalone bug) | ready-for-agent | — | — |
 | 27 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | — (standalone bug) | ready-for-agent | — | — |
 | 28 | [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | — (standalone bug) | ready-for-agent | — | — |
 | 29 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | — (standalone bug) | ready-for-agent | — | — |
@@ -144,6 +143,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 23 | [TASK-00301](00301-TASK.md) | Cache shared container results even when null | — (standalone bug) | done | — | [PR #437](https://github.com/johnnickell/fight-common/pull/437) |
 | 24 | [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | — (standalone bug) | done | — | [PR #438](https://github.com/johnnickell/fight-common/pull/438) |
 | 25 | [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | — (standalone bug) | done | — | [PR #440](https://github.com/johnnickell/fight-common/pull/440) |
+| 26 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | — (standalone bug) | done | — | [PR #439](https://github.com/johnnickell/fight-common/pull/439) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
