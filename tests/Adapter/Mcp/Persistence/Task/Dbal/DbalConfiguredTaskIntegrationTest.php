@@ -193,6 +193,80 @@ final class DbalConfiguredTaskIntegrationTest extends UnitTestCase
         self::assertSame($before, $connection->fetchAllAssociative('SELECT * FROM fight_tasks'));
     }
 
+    #[DataProvider('committedReadSchemaFailures')]
+    public function test_that_committed_task_reads_reject_invalid_selected_metadata_with_an_intact_payload(
+        string $backend,
+        string $failure
+    ): void {
+        $connection = $this->disposableConnection($backend);
+        $tables = new DbalTaskTables('TaskReadState', 'TaskReadRows');
+        $platform = $connection->getDatabasePlatform();
+        $stateTable = $tables->stateTable()->quoted($platform);
+        $taskTable = $tables->taskTable()->quoted($platform);
+        try {
+            (new DbalTaskSchema($tables))->install($connection);
+            $writer = new TaskFixture($connection, $tables);
+            $writer->create();
+            $reader = new TaskFixture($this->connect($connection->getParams()), $tables);
+            self::assertSame('working', $reader->get()?->get('state')->get('status'));
+            self::assertNull($reader->get(str_repeat('f', 32)));
+
+            match ($failure) {
+                'incompatible version' => $connection->update($stateTable, ['version' => 2], ['singleton' => 1]),
+                'missing singleton' => $connection->delete($stateTable, ['singleton' => 1]),
+                'missing table' => $connection->executeStatement('DROP TABLE '.$stateTable)
+            };
+
+            try {
+                $reader->get();
+                self::fail('An intact Task payload must not mask '.$failure.'.');
+            } catch (TaskStorageFailed $taskStorageFailed) {
+                self::assertFalse($taskStorageFailed->outcomeUncertain());
+            }
+        } finally {
+            $connection->executeStatement('DROP TABLE IF EXISTS '.$taskTable);
+            $connection->executeStatement('DROP TABLE IF EXISTS '.$stateTable);
+        }
+    }
+
+    public static function committedReadSchemaFailures(): iterable
+    {
+        foreach (self::databases() as $backend => [$name]) {
+            foreach (['incompatible version', 'missing singleton', 'missing table'] as $failure) {
+                yield $backend.'-'.$failure => [$name, $failure];
+            }
+        }
+    }
+
+    #[DataProvider('databases')]
+    public function test_that_committed_task_reads_do_not_wait_for_the_selected_mutation_lock(string $backend): void
+    {
+        $connection = $this->disposableConnection($backend);
+        $tables = new DbalTaskTables('TaskReadState', 'TaskReadRows');
+        $platform = $connection->getDatabasePlatform();
+        $stateTable = $tables->stateTable()->quoted($platform);
+        $taskTable = $tables->taskTable()->quoted($platform);
+        try {
+            (new DbalTaskSchema($tables))->install($connection);
+            $writer = new TaskFixture($connection, $tables);
+            $writer->create();
+            $observer = $this->connect($connection->getParams());
+            match ($backend) {
+                'sqlite' => $observer->executeStatement('PRAGMA busy_timeout = 50'),
+                'mysql' => $observer->executeStatement('SET SESSION innodb_lock_wait_timeout = 1'),
+                'postgresql' => $observer->executeStatement("SET lock_timeout = '100ms'")
+            };
+            $reader = new TaskFixture($observer, $tables);
+            $writer->transactionalUnitOfWork->commitTransactional(static function () use ($reader, $observer): void {
+                self::assertSame('working', $reader->committedTaskReader->read('scope', TaskFixture::id())?->state()->status());
+                self::assertFalse($observer->isTransactionActive());
+            });
+        } finally {
+            $connection->executeStatement('DROP TABLE IF EXISTS '.$taskTable);
+            $connection->executeStatement('DROP TABLE IF EXISTS '.$stateTable);
+        }
+    }
+
     #[DataProvider('databases')]
     public function test_that_task_transaction_rejection_leaves_caller_work_uncommitted_and_intact(string $backend): void
     {

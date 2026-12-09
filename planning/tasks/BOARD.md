@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | ready-for-agent | — |
+| Ready Frontier | [TASK-00295](00295-TASK.md) | Report cache mutation failures | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,10 +40,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 14 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | — (standalone bug) | ready-for-agent | — | — |
-| 15 | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | — (standalone bug) | ready-for-agent | — | — |
 | 17 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | — (standalone bug) | ready-for-agent | — | — |
-| 18 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | — (standalone bug) | ready-for-agent | — | — |
 | 19 | [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | — (standalone bug) | ready-for-agent | — | — |
 | 20 | [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | — (standalone bug) | ready-for-agent | — | — |
 | 21 | [TASK-00299](00299-TASK.md) | Register Symfony validation once under autoconfiguration | — (standalone bug) | ready-for-agent | — | — |
@@ -142,7 +139,10 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 13 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | — (standalone bug) | done | — | [PR #398](https://github.com/johnnickell/fight-common/pull/398) |
 | 13 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | — (standalone bug) | done | — | [PR #424](https://github.com/johnnickell/fight-common/pull/424) |
 | 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | done | — | [PR #396](https://github.com/johnnickell/fight-common/pull/396) |
+| 14 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | — (standalone bug) | done | — | [PR #428](https://github.com/johnnickell/fight-common/pull/428) |
+| 15 | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | — (standalone bug) | done | — | [PR #427](https://github.com/johnnickell/fight-common/pull/427) |
 | 16 | [TASK-00294](00294-TASK.md) | Preserve text-only mail through Laravel | — (standalone bug) | done | — | [PR #429](https://github.com/johnnickell/fight-common/pull/429) |
+| 18 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | — (standalone bug) | done | — | [PR #431](https://github.com/johnnickell/fight-common/pull/431) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
