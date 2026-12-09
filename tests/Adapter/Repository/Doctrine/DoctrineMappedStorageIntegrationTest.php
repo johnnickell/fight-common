@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\Repository\Doctrine;
 
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Configuration as DbalConfiguration;
@@ -33,6 +34,7 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\AbstractLogger;
 use Stringable;
 
@@ -243,6 +245,37 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         }
     }
 
+    public function test_that_audit_page_stays_consistent_when_the_first_match_commits_between_reads(): void
+    {
+        $writerConnection = $this->database();
+        $databasePath = $this->databasePaths[array_key_last($this->databasePaths)];
+        $writer = $this->entityManager($writerConnection);
+        $this->install($writer, AuditEntry::class);
+        (new DoctrineAuditRepository($writer))->add($this->entry('2026-01-02 12:00:00'));
+        $committed = false;
+        $commit = static function () use ($writer, &$committed): void {
+            $writer->flush();
+            $committed = true;
+        };
+        $reads = 0;
+        $readerConnection = $this->connect($databasePath, static function (string $sql) use (&$reads, &$committed, $commit): void {
+            if (preg_match('/^(SELECT|WITH)\b/i', $sql) === 1 && ++$reads === 2 && !$committed) {
+                $commit();
+            }
+        });
+        $repository = new DoctrineAuditRepository($this->entityManager($readerConnection));
+
+        $before = $repository->getByActor('actor', new Pagination());
+        self::assertSame(1, $reads);
+        $commit();
+        $after = $repository->getByActor('actor', new Pagination());
+
+        self::assertTrue($before->isEmpty());
+        self::assertSame(0, $before->totalRecords());
+        self::assertSame(1, $after->count());
+        self::assertSame(1, $after->totalRecords());
+    }
+
     public function test_that_mapping_changes_do_not_create_or_transfer_storage_and_missing_nonce_storage_never_falls_back(): void
     {
         $connection = $this->database();
@@ -350,6 +383,48 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         }
     }
 
+    #[TestWith(['mysql'])]
+    #[TestWith(['postgresql'])]
+    #[Group('server-database')]
+    public function test_that_server_audit_pages_honor_a_caller_owned_transaction(string $backend): void
+    {
+        $dsn = getenv($backend === 'mysql' ? 'FIGHT_COMMON_MYSQL_DSN' : 'FIGHT_COMMON_POSTGRESQL_DSN');
+        self::assertIsString($dsn, 'The selected worktree disposable database is required.');
+        $params = (new DsnParser(['mysql' => 'pdo_mysql', 'postgresql' => 'pdo_pgsql']))->parse($dsn);
+        $connection = DriverManager::getConnection($params);
+        $this->connections[] = $connection;
+        $tableName = 'orm-audit-'.bin2hex(random_bytes(8));
+        $quotedTable = $connection->getDatabasePlatform()->quoteSingleIdentifier($tableName);
+        $manager = $this->entityManager($connection, auditTable: '`'.$tableName.'`');
+        $this->install($manager, AuditEntry::class);
+        $repository = new DoctrineAuditRepository($manager);
+        try {
+            $connection->beginTransaction();
+            $older = $this->entry('2026-01-01 00:00:00');
+            $newer = $this->entry('2026-01-02 00:00:00');
+            $repository->add($older);
+            $repository->add($newer);
+            $manager->flush();
+            $manager->clear();
+
+            $page = $repository->getByActor('actor', new Pagination(2, 1, ['timestamp' => 'DESC']));
+            $pastEnd = $repository->getByActor('actor', new Pagination(PHP_INT_MAX, 1));
+
+            self::assertSame(2, $page->totalRecords());
+            self::assertTrue($older->id()->equals($page->records()->first()->id()));
+            self::assertSame(2, $pastEnd->totalRecords());
+            self::assertTrue($pastEnd->isEmpty());
+            self::assertSame(1, $connection->getTransactionNestingLevel());
+            $connection->rollBack();
+            self::assertSame(0, $repository->getByActor('actor', new Pagination())->totalRecords());
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+            $connection->executeStatement('DROP TABLE IF EXISTS '.$quotedTable);
+        }
+    }
+
     protected function tearDown(): void
     {
         foreach ($this->connections as $connection) {
@@ -370,11 +445,11 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         return $this->connect($path);
     }
 
-    private function connect(string $path): Connection
+    private function connect(string $path, ?Closure $beforeStatement = null): Connection
     {
-        $logger = new class($this->executedSql) extends AbstractLogger {
+        $logger = new class($this->executedSql, $beforeStatement) extends AbstractLogger {
             /** @param list<string> $executedSql */
-            public function __construct(private array &$executedSql)
+            public function __construct(private array &$executedSql, private readonly ?Closure $beforeStatement)
             {
             }
 
@@ -382,6 +457,9 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
             {
                 if (isset($context['sql'])) {
                     $this->executedSql[] = $context['sql'];
+                    if ($this->beforeStatement !== null) {
+                        ($this->beforeStatement)($context['sql']);
+                    }
                 }
             }
         };
