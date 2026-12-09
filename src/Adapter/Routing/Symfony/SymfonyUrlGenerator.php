@@ -46,7 +46,10 @@ readonly class SymfonyUrlGenerator implements UrlGenerator
             );
 
             if (!empty($query)) {
-                $url .= '?'.http_build_query($query);
+                $urlParts = explode('#', $url, 2);
+                $separator = str_contains($urlParts[0], '?') ? '&' : '?';
+                $urlParts[0] .= $separator.http_build_query($query);
+                $url = implode('#', $urlParts);
             }
 
             return $url;
