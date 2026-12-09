@@ -6,7 +6,6 @@ namespace Fight\Common\Adapter\Middleware\Symfony;
 
 use Fight\Common\Application\HttpFoundation\HttpMethod;
 use Fight\Common\Domain\Value\Basic\JsonObject;
-use Fight\Common\Domain\Value\Basic\StringObject;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -36,10 +35,11 @@ readonly class JsonRequestMiddleware implements HttpKernelInterface, TerminableI
             HttpMethod::DELETE
         ];
 
-        $contentType = StringObject::create($request->headers->get('Content-Type', ''));
-
-        $isJsonRequest = $contentType->startsWith('application/json');
-        if (in_array($request->getMethod(), $stateChangeMethods, true) && $isJsonRequest) {
+        $mediaType = explode(';', $request->headers->get('Content-Type', ''), 2)[0];
+        if (
+            in_array($request->getMethod(), $stateChangeMethods, true)
+            && strcasecmp(trim($mediaType, " \t"), 'application/json') === 0
+        ) {
             $data = JsonObject::fromString($request->getContent())->toData();
             $request->request->replace(is_array($data) ? $data : []);
         }
