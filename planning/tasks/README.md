@@ -65,7 +65,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | done | — |
 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | done | — |
 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | ready-for-agent | — |
-| [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | ready-for-agent | — |
+| [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | done | — |
 | [TASK-00294](00294-TASK.md) | Preserve text-only mail through Laravel | ready-for-agent | — |
 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | ready-for-agent | — |
 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | ready-for-agent | — |
