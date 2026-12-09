@@ -28,7 +28,9 @@ final class SymfonyProcessRunner implements ProcessRunner
      */
     private Queue $queue;
     /**
-     * @var array<int, array{iteration: int, original: Process, process: SymfonyProcess}>
+     * Each attempt has its own array key; a child may already have exited when its PID is read.
+     *
+     * @var array<int, array{iteration: int, original: Process, process: SymfonyProcess, pid: int}>
      */
     private array $processes = [];
     private bool $stopping = false;
@@ -128,11 +130,11 @@ final class SymfonyProcessRunner implements ProcessRunner
                 $process->isOutputDisabled()
             );
 
-            $pid = (int) $symfonyProcess->getPid();
-            $this->processes[$pid] = [
+            $this->processes[] = [
                 'iteration' => 1,
                 'original'  => $process,
-                'process'   => $symfonyProcess
+                'process'   => $symfonyProcess,
+                'pid'       => (int) $symfonyProcess->getPid()
             ];
 
             $this->logProcessStarted($symfonyProcess);
@@ -156,7 +158,7 @@ final class SymfonyProcessRunner implements ProcessRunner
         usleep($this->delay);
 
         try {
-            foreach ($this->processes as $pid => $processData) {
+            foreach ($this->processes as $attemptId => $processData) {
                 /**
                  * @var SymfonyProcess $symfonyProcess
                  */
@@ -167,7 +169,7 @@ final class SymfonyProcessRunner implements ProcessRunner
                     continue;
                 }
 
-                unset($this->processes[$pid]);
+                unset($this->processes[$attemptId]);
 
                 if ($symfonyProcess->isSuccessful()) {
                     continue;
@@ -196,11 +198,11 @@ final class SymfonyProcessRunner implements ProcessRunner
                         $processDescriptor->isOutputDisabled()
                     );
 
-                    $retryPid = (int) $retryProcess->getPid();
-                    $this->processes[$retryPid] = [
+                    $this->processes[] = [
                         'iteration' => $iteration + 1,
                         'original'  => $processDescriptor,
-                        'process'   => $retryProcess
+                        'process'   => $retryProcess,
+                        'pid'       => (int) $retryProcess->getPid()
                     ];
 
                     $this->logProcessRestarted($retryProcess);
@@ -310,13 +312,14 @@ final class SymfonyProcessRunner implements ProcessRunner
         $this->stopping = true;
 
         try {
-            foreach (array_keys($this->processes) as $pid) {
+            foreach (array_keys($this->processes) as $attemptId) {
+                $pid = $this->processes[$attemptId]['pid'];
                 try {
                     try {
-                        $this->processes[$pid]['process']->stop(0);
+                        $this->processes[$attemptId]['process']->stop(0);
                     } finally {
                         // Releasing a factory-supplied process can call its stop method again.
-                        unset($this->processes[$pid]);
+                        unset($this->processes[$attemptId]);
                     }
                 } catch (Throwable $stopFailure) {
                     $this->reportStopFailure($pid, $stopFailure);

@@ -16,6 +16,7 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 use Throwable;
 
 use function addslashes;
+use function array_merge;
 use function ini_set;
 use function restore_error_handler;
 use function set_error_handler;
@@ -92,11 +93,17 @@ final readonly class SymfonyMessageSerializer implements SerializerInterface
 
         $body = $this->messageSerializer->serialize($message);
 
-        $headers = [];
+        $stampsByHeader = [];
 
         foreach ($envelope->all() as $class => $stamps) {
-            $name = self::STAMP_HEADER_PREFIX.ClassName::short($class);
-            $headers[$name] = addslashes(serialize($stamps));
+            $headerName = self::STAMP_HEADER_PREFIX.ClassName::short($class);
+            $stampsByHeader[$headerName] = array_merge($stampsByHeader[$headerName] ?? [], $stamps);
+        }
+
+        $headers = [];
+
+        foreach ($stampsByHeader as $headerName => $stamps) {
+            $headers[$headerName] = addslashes(serialize($stamps));
         }
 
         return [

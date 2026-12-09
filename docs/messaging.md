@@ -831,6 +831,8 @@ dead-letter, and outbox policy remain application concerns rather than Fight Com
 Domain `Serializer` contract to serialize/deserialize messages, and encodes Messenger stamps in
 `X-Message-Stamp-*` headers. Inject the canonical `Fight\Common\Application\Serialization\JsonSerializer`
 (or `PhpSerializer`); the concrete `Domain\Serialization` names were removed in 2.0.
+Sendable stamps with the same class basename share one header, and each keeps its original class when decoded.
+Non-sendable stamps are omitted.
 
 Only trusted application producers may create or write the **whole envelope**, including the body and
 `X-Message-Stamp-*` headers. The same trust requirement applies to retry and failed-message queues.
