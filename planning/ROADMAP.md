@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00295](tasks/00295-TASK.md) | Report cache mutation failures | ready-for-agent | — |
+| Active Work | [TASK-00299](tasks/00299-TASK.md) | Register Symfony validation once under autoconfiguration | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
