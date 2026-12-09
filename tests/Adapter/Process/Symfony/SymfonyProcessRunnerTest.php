@@ -8,6 +8,7 @@ use Error;
 use Fight\Common\Adapter\Process\Symfony\LinuxShellProcess;
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;
 use Fight\Common\Application\Process\Exception\ProcessException;
+use Fight\Common\Application\Process\Exception\ProcessFailedException;
 use Fight\Common\Application\Process\Process;
 use Fight\Common\Application\Process\ProcessErrorBehavior;
 use Fight\Common\Domain\Exception\DomainException;
@@ -535,6 +536,43 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $runner->run(ProcessErrorBehavior::RETRY);
     }
 
+    public function test_that_overlapping_quick_exits_do_not_hide_retry_exhaustion(): void
+    {
+        $firstAttempt = $this->mock(SymfonyProcess::class);
+        $firstAttempt->shouldReceive('start')->once();
+        $firstAttempt->shouldReceive('getPid')->andReturn(2000);
+        $firstAttempt->shouldReceive('checkTimeout')->twice();
+        $firstAttempt->shouldReceive('isRunning')->twice()->andReturn(true, false);
+        $firstAttempt->shouldReceive('isSuccessful')->once()->andReturn(false);
+
+        $retryAttempt = $this->makeFailingProcessMock(pid: null);
+        $successfulAttempt = $this->makeSuccessfulProcessMock(pid: null);
+        $attempts = 0;
+        $runner = new SymfonyProcessRunner(
+            maxConcurrent: 2,
+            delay: 1,
+            tries: 2,
+            processFactory: static function (Process $process) use (
+                $firstAttempt,
+                $retryAttempt,
+                $successfulAttempt,
+                &$attempts
+            ): SymfonyProcess {
+                return match ($process->command()) {
+                    'false'      => ++$attempts === 1 ? $firstAttempt : $retryAttempt,
+                    'echo hello' => $successfulAttempt,
+                    default      => self::fail('Unexpected command')
+                };
+            }
+        );
+        $runner->attach(new Process('false'));
+        $runner->attach(new Process('echo hello'));
+
+        self::expectException(ProcessFailedException::class);
+        self::expectExceptionMessage('Process "false" failed with exit code 1(General error)');
+        $runner->run(ProcessErrorBehavior::RETRY);
+    }
+
     // -------------------------------------------------------------------------
     // Process still running on first tick
     // -------------------------------------------------------------------------
@@ -734,11 +772,11 @@ class SymfonyProcessRunnerTest extends UnitTestCase
     // Helpers
     // -------------------------------------------------------------------------
 
-    private function makeSuccessfulProcessMock(): SymfonyProcess
+    private function makeSuccessfulProcessMock(?int $pid = 1000): SymfonyProcess
     {
         $mock = $this->mock(SymfonyProcess::class);
         $mock->shouldReceive('start')->once()->with(\Mockery::type('callable'));
-        $mock->shouldReceive('getPid')->andReturn(1000);
+        $mock->shouldReceive('getPid')->andReturn($pid);
         $mock->shouldReceive('checkTimeout')->once();
         $mock->shouldReceive('isRunning')->once()->andReturn(false);
         $mock->shouldReceive('isSuccessful')->once()->andReturn(true);
@@ -749,11 +787,11 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         return $mock;
     }
 
-    private function makeFailingProcessMock(bool $outputDisabled = false): SymfonyProcess
+    private function makeFailingProcessMock(bool $outputDisabled = false, ?int $pid = 2000): SymfonyProcess
     {
         $mock = $this->mock(SymfonyProcess::class);
         $mock->shouldReceive('start')->once()->with(\Mockery::type('callable'));
-        $mock->shouldReceive('getPid')->andReturn(2000);
+        $mock->shouldReceive('getPid')->andReturn($pid);
         $mock->shouldReceive('checkTimeout')->once();
         $mock->shouldReceive('isRunning')->once()->andReturn(false);
         $mock->shouldReceive('isSuccessful')->once()->andReturn(false);
