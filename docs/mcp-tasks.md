@@ -113,6 +113,8 @@ not a new wire request type. Private validation rules and accepted answers are n
 A completed `isError: true` result stays **completed**. Failed stays **failed**; a quiet worker, acknowledgement,
 expired handle, disconnected stream or successful Task get does not establish business success or execution.
 The nested result is the original operation result, not another Tool invocation and not the outer get envelope.
+Polling and [live Task delivery](mcp-task-live.md) preserve that revision's numeric values, including whole-valued
+floats such as `2.0`, regardless of PHP's `serialize_precision` setting.
 The concrete payload policy supports the bounded text/form profile described in the supplier documents.
 
 Default maximum **complete encoded JSON-RPC response** is 65,536 bytes, configurable with the fifth `McpTasks`

@@ -12,6 +12,7 @@ use Fight\Common\Application\Mcp\Protocol\McpProtocolError;
 use Fight\Common\Application\Mcp\Protocol\McpRequest;
 use Fight\Common\Application\Mcp\Protocol\McpRequestDecoder;
 use Fight\Common\Application\Mcp\Protocol\McpResult;
+use Fight\Common\Application\Mcp\Task\McpTasks;
 use Fight\Common\Application\Mcp\Tool\McpToolExecution;
 use Fight\Common\Application\Mcp\Tool\McpToolInvocation;
 use Fight\Common\Domain\Exception\DomainException;
@@ -106,7 +107,11 @@ final readonly class McpResponder
             throw new DomainException('Only configured Tool invocation can return a Task result.');
         }
 
-        return $this->success($request->id(), $result);
+        return $this->success(
+            $request->id(),
+            $result,
+            $capability instanceof McpTasks && $request->method() === 'tasks/get'
+        );
     }
 
     /**
@@ -125,7 +130,7 @@ final readonly class McpResponder
     /**
      * Creates a successful response with configured server identity metadata
      */
-    private function success(int|string $id, McpResult $result): McpJsonResponse
+    private function success(int|string $id, McpResult $result, bool $preserveTaskNumbers = false): McpJsonResponse
     {
         $data = $result->toArray();
         $metadata = $data['_meta'] ?? [];
@@ -139,7 +144,7 @@ final readonly class McpResponder
 
         $data['_meta'] = [...$metadata, ...$this->resultMetadata()];
 
-        return McpJsonResponse::success($id, $result->withMetadata($data['_meta']));
+        return McpJsonResponse::success($id, $result->withMetadata($data['_meta']), $preserveTaskNumbers);
     }
 
     /**

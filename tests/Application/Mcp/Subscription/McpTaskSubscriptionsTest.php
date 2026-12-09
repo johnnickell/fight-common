@@ -21,8 +21,10 @@ use Fight\Common\Application\Mcp\Subscription\McpTaskDisclosureGuard;
 use Fight\Common\Application\Mcp\Task\McpTasks;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Mcp\Notice\NoticeSelection;
+use Fight\Common\Domain\Mcp\Task\Command\CreateTask;
 use Fight\Common\Domain\Mcp\Task\TaskState;
 use Fight\Common\Domain\Value\Basic\StrictJson;
+use Fight\Test\Common\Fixture\Mcp\TaskEndpoint;
 use Fight\Test\Common\TestCase\Mcp\Notice\NoticeFixture;
 use Fight\Test\Common\TestCase\Mcp\Task\TaskFixture;
 use Fight\Test\Common\TestCase\Mcp\Task\TaskLiveFixture;
@@ -133,6 +135,75 @@ final class McpTaskSubscriptionsTest extends UnitTestCase
         }
     }
 
+    public function test_that_poll_and_stream_preserve_numbers_for_the_same_retained_revision(): void
+    {
+        $fixture = $this->fixture();
+        $operation = TaskFixture::definition()->operation()->with('output_schema', (object) [
+            'type' => 'object',
+            'properties' => (object) ['numbers' => (object) ['type' => 'array', 'items' => (object) ['type' => 'number']]],
+            'required' => ['numbers'],
+            'additionalProperties' => false
+        ]);
+        $fixture->taskFixture->commandBus->execute(new CreateTask(
+            TaskFixture::definition(operation: $operation),
+            TaskState::create('working')
+        ));
+        $numbers = [1.23456789012345, 2.0, 2];
+        $fixture->taskFixture->record(TaskState::create('completed', result: StrictJson::fromObject([
+            'content' => [(object) ['type' => 'text', 'text' => 'Finished']],
+            'structuredContent' => (object) ['numbers' => $numbers],
+            'isError' => false
+        ])));
+        $pollRequest = TaskEndpoint::request('tasks/get', ['taskId' => TaskFixture::ID]);
+        $liveRequest = TaskLiveFixture::request(id: '雪"\\');
+        $precision = ini_get('serialize_precision');
+        try {
+            ini_set('serialize_precision', '3');
+            $polledJson = (string) $fixture->endpoint->handler->handle($pollRequest)->getBody();
+            $polled = json_decode($polledJson, true, flags: JSON_THROW_ON_ERROR)['result'];
+            self::assertSame('3', ini_get('serialize_precision'));
+
+            ini_set('serialize_precision', '17');
+            $body = $fixture->endpoint->handler->handle($liveRequest)->getBody();
+            try {
+                $this->next($body);
+                $frame = $body->read(65536);
+            } finally {
+                $body->close();
+            }
+            $streamed = json_decode(substr($frame, 6), true, flags: JSON_THROW_ON_ERROR)['params'];
+            self::assertSame('17', ini_get('serialize_precision'));
+            self::assertSame($polled['_meta'][McpTasks::REVISION], $streamed['_meta'][McpTasks::REVISION]);
+            self::assertSame($numbers, $polled['result']['structuredContent']['numbers'], 'Polling numbers');
+            self::assertSame($numbers, $streamed['result']['structuredContent']['numbers'], 'Streamed numbers');
+
+            ini_set('serialize_precision', '1');
+            $exact = $this->budgetedEndpoint($fixture, strlen($polledJson), strlen($frame));
+            self::assertSame($polledJson, (string) $exact->handler->handle($pollRequest)->getBody());
+            $body = $exact->handler->handle($liveRequest)->getBody();
+            try {
+                $this->next($body);
+                self::assertSame($frame, $body->read(65536));
+            } finally {
+                $body->close();
+            }
+            self::assertSame([], $exact->diagnostics);
+
+            $over = $this->budgetedEndpoint($fixture, strlen($polledJson) - 1, strlen($frame) - 1);
+            self::assertSame(-32603, $over->call('tasks/get', ['taskId' => TaskFixture::ID])['error']['code']);
+            $body = $over->handler->handle($liveRequest)->getBody();
+            try {
+                self::assertSame('notifications/subscriptions/acknowledged', $this->next($body)['method']);
+                self::assertSame('', $body->getContents());
+            } finally {
+                $body->close();
+            }
+            self::assertCount(2, $over->diagnostics);
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+    }
+
     public function test_that_ack_pause_baseline_races_equal_timestamp_coalescing_and_reconnect_reject_stale_reads(): void
     {
         $fixture = $this->fixture(); $fixture->taskFixture->create(); $old = $fixture->endpoint->taskCapability->current(TaskFixture::ID);
@@ -191,7 +262,7 @@ final class McpTaskSubscriptionsTest extends UnitTestCase
         $request = TaskLiveFixture::request(id: '雪"\\');
         $body = $fixture->endpoint->handler->handle($request)->getBody(); $this->next($body); $wire = $body->read(65536); $body->close();
         foreach ([strlen($wire), strlen($wire) - 1] as $budget) {
-            $endpoint = new \Fight\Test\Common\Fixture\Mcp\TaskEndpoint($fixture->taskFixture, subscriptionCompositionFactory: fn ($taskCapability) => new McpSubscriptions($fixture->subscriptionFixture->queryBus, $fixture->subscriptionFixture->subscriptionStore, $fixture, NoticeSelection::create(['scope']), tools: false, resources: false, maxFrameBytes: $budget, taskCapability: $taskCapability, taskDisclosureGuard: $fixture));
+            $endpoint = $this->budgetedEndpoint($fixture, McpTasks::MAX_RESPONSE_BYTES, $budget);
             $body = $endpoint->handler->handle($request)->getBody(); $this->next($body); $actual = $body->read(65536); $body->close();
             self::assertSame($budget === strlen($wire) ? $wire : '', $actual);
             self::assertCount($budget === strlen($wire) ? 0 : 1, $endpoint->diagnostics);
@@ -578,6 +649,21 @@ final class McpTaskSubscriptionsTest extends UnitTestCase
             self::assertSame('notifications/tasks', $this->next($body)['method']);
             $fixture->taskFixture->record(TaskState::create('working', 'PRIVATE AFTER OWNER LOSS'));
         }
+    }
+
+    private function budgetedEndpoint(TaskLiveFixture $fixture, int $responseBytes, int $frameBytes): TaskEndpoint
+    {
+        return new TaskEndpoint($fixture->taskFixture, $responseBytes, fn (McpTasks $taskCapability) => new McpSubscriptions(
+            $fixture->subscriptionFixture->queryBus,
+            $fixture->subscriptionFixture->subscriptionStore,
+            $fixture,
+            NoticeSelection::create(['scope']),
+            tools: false,
+            resources: false,
+            maxFrameBytes: $frameBytes,
+            taskCapability: $taskCapability,
+            taskDisclosureGuard: $fixture
+        ));
     }
 
     private function fixture(bool $mixed = false): TaskLiveFixture

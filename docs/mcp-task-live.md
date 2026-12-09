@@ -236,7 +236,8 @@ producer expected-version, notice continuation, Workflow state nor acknowledgmen
   checks). Actual cadence includes Query/policy/tracking/write time, not guaranteed zero latency. No catch-up buffer.
 - Final **encoded JSON-RPC + SSE** frame defaults to **16,384 bytes**, configurable **256–65,536**. Include nested
   result/text, escaping/multibyte characters, revision, exact typed subscription ID, envelope and `data: ` / blank-line
-  framing. Ordinary get's central metadata is covered by its separate complete-response guard. A stored-valid state
+  framing. Task notifications use the same numeric encoding as `tasks/get`, including whole-valued floats. Ordinary
+  get's central metadata is covered by its separate complete-response guard. A stored-valid state
   can exceed the serving budget: stop without emitting any oversized/partial frame, never truncate outstanding forms
   or a result. Acknowledgment and graceful completion use the same frame budget. Keepalive is a 13-byte comment.
 - Reuse existing 256-active/4,096-retained capacity, owner-bound five-second observations, heartbeat/close/expiry and

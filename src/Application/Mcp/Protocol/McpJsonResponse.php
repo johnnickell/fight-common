@@ -22,16 +22,17 @@ final readonly class McpJsonResponse implements Arrayable
     private function __construct(
         private int|string|null $id,
         private ?array $result,
-        private ?McpProtocolError $error
+        private ?McpProtocolError $error,
+        private bool $preserveTaskNumbers = false
     ) {
     }
 
     /**
      * Creates a successful JSON-RPC response
      */
-    public static function success(int|string $id, McpResult $result): self
+    public static function success(int|string $id, McpResult $result, bool $preserveTaskNumbers = false): self
     {
-        $response = new self($id, $result->toArray(), null);
+        $response = new self($id, $result->toArray(), null, $preserveTaskNumbers);
         $limit = $result->maxEncodedResponseBytes();
         if ($limit !== null && strlen($response->toJson()) > $limit) {
             throw new DomainException('The MCP response exceeds its encoded response budget.');
@@ -86,6 +87,10 @@ final readonly class McpJsonResponse implements Arrayable
      */
     public function toJson(): string
     {
+        if ($this->preserveTaskNumbers) {
+            return McpTaskWireJson::encode($this->toArray());
+        }
+
         return json_encode($this->toArray(), JSON_THROW_ON_ERROR);
     }
 }
