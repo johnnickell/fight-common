@@ -11,6 +11,7 @@
         <testsuite name="Unit">
             <directory>tests</directory>
             <exclude>tests/Functional</exclude>
+            <exclude>tests/Adapter/Mail/Laravel/LaravelMimeIntegrationTest.php</exclude>
             <exclude>tests/Application/FileStorage/StorageServiceIntegrationTest.php</exclude>
             <exclude>tests/Application/Scheduler/SchedulerTimeoutIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Process/Symfony/SymfonyProcessRunnerIntegrationTest.php</exclude>
@@ -85,6 +86,7 @@
             <exclude>tests/Standards/Phpcs/MemberLayoutTest.php</exclude>
         </testsuite>
         <testsuite name="Integration">
+            <file>tests/Adapter/Mail/Laravel/LaravelMimeIntegrationTest.php</file>
             <file>tests/Application/FileStorage/StorageServiceIntegrationTest.php</file>
             <file>tests/Application/Scheduler/SchedulerTimeoutIntegrationTest.php</file>
             <file>tests/Adapter/Process/Symfony/SymfonyProcessRunnerIntegrationTest.php</file>

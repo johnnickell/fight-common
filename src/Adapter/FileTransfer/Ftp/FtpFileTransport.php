@@ -129,15 +129,17 @@ final class FtpFileTransport implements FileTransport
 
         $directory = rtrim($directory, '/');
 
-        if (!$this->isDirectory($directory)) {
+        try {
+            if (!$this->isDirectory($directory)) {
+                throw new FileTransferException(sprintf('Directory does not exist: %s', $directory));
+            }
+
+            $entries = @ftp_mlsd($this->connection, $directory);
+        } finally {
             $this->disconnect();
-            throw new FileTransferException(sprintf('Directory does not exist: %s', $directory));
         }
 
-        $entries = @ftp_mlsd($this->connection, $directory);
-
         if ($entries === false) {
-            $this->disconnect();
             throw new FileTransferException(sprintf('Unable to read directory: %s', $directory));
         }
 
@@ -180,8 +182,6 @@ final class FtpFileTransport implements FileTransport
                 $resourceType
             );
         }
-
-        $this->disconnect();
     }
 
     /**
