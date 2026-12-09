@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Common\Application\Mcp\Task;
 
+use Closure;
 use Fight\Common\Application\Mcp\Protocol\Exception\McpProtocolException;
 use Fight\Common\Application\Mcp\Protocol\McpProtocolError;
 use Fight\Common\Application\Mcp\Protocol\McpRequest;
@@ -36,8 +37,10 @@ final readonly class McpTaskCancellation
 
     /**
      * Handles negotiated bounded tasks/cancel through the shared cancellation Command
+     *
+     * @phpstan-param (Closure(McpResult): void)|null $preflight
      */
-    public function handle(McpRequest $request): McpResult
+    public function handle(McpRequest $request, ?Closure $preflight = null): McpResult
     {
         if ($request->method() !== 'tasks/cancel') {
             throw new McpProtocolException(McpProtocolError::methodNotFound(), $request->id());
@@ -66,6 +69,9 @@ final readonly class McpTaskCancellation
             throw new McpProtocolException(McpProtocolError::invalidParams(), $request->id());
         }
 
+        $acknowledgment = McpResult::boundedComplete([], 128);
+        $preflight?->__invoke($acknowledgment);
+
         try {
             $this->commandBus->execute($command);
         } catch (TaskRejected | TaskConflict) {
@@ -73,6 +79,6 @@ final readonly class McpTaskCancellation
         }
 
         // Other failures retain the existing central safe -32603 diagnostic path, not a false acknowledgment.
-        return McpResult::boundedComplete([], 128);
+        return $acknowledgment;
     }
 }
