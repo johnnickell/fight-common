@@ -98,7 +98,8 @@ diagnostic code. `DocumentationComment` is a supporting implementation helper, n
 
 `Phpcs.Files.RequireStrictTypes.Missing` still reports missing declarations in templates with output before
 the first regular PHP opening tag, but PHPCBF leaves them unchanged. Inserting the declaration there would make
-the file invalid. Files that start with a regular PHP opening tag can still be fixed automatically.
+the file invalid. PHPCBF still fixes files that start with a regular PHP opening tag, including PHP CLI
+scripts where that tag immediately follows the first-line shebang (`#!/usr/bin/env php`, for example).
 
 ## Supported properties
 
