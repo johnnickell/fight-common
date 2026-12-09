@@ -99,16 +99,25 @@ final readonly class DbalTaskRepository implements TaskRepository, CommittedTask
     {
         $this->transactionalUnitOfWork->requireCommittedRead();
 
-        return $this->load($scope, $id);
+        return $this->load($scope, $id, checkSchemaVersion: true);
     }
 
     /**
      * Returns one bounded coherent snapshot or an explicit storage failure
      */
-    private function load(string $scope, TaskId $id): ?Task
+    private function load(string $scope, TaskId $id, bool $checkSchemaVersion = false): ?Task
     {
         TaskDefinition::reference($scope);
         try {
+            if ($checkSchemaVersion) {
+                $stateTable = $this->transactionalUnitOfWork->tables()->stateTable()
+                    ->quoted($this->connection->getDatabasePlatform());
+                $version = $this->connection->fetchOne('SELECT version FROM '.$stateTable.' WHERE singleton = 1');
+                if (!in_array($version, [1, '1'], true)) {
+                    throw new RuntimeException('Unsupported Task schema.');
+                }
+            }
+
             $payload = $this->connection->fetchOne(
                 sprintf(
                     'SELECT SUBSTRING(payload, 1, 40961) FROM %s WHERE scope = ? AND task_id = ?',

@@ -251,6 +251,24 @@ final class DbalTaskRepositoryTest extends UnitTestCase
         yield [json_encode($task, JSON_THROW_ON_ERROR)];
     }
 
+    public function test_that_an_unsupported_committed_read_schema_version_is_a_certain_storage_failure(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new PostgreSQLPlatform());
+        $connection->shouldReceive('isTransactionActive')->andReturn(false);
+        $connection->shouldReceive('getTransactionIsolation')->andReturn(TransactionIsolationLevel::READ_COMMITTED);
+        $connection->shouldReceive('fetchOne')->with('SELECT version FROM "fight_task_state" WHERE singleton = 1')
+            ->once()->andReturn(2);
+        $taskRepository = new DbalTaskRepository(new DbalTaskTransaction($connection));
+
+        try {
+            $taskRepository->read('scope', TaskFixture::id());
+            self::fail('Expected a storage failure, without reading the payload.');
+        } catch (TaskStorageFailed $taskStorageFailed) {
+            self::assertFalse($taskStorageFailed->outcomeUncertain());
+        }
+    }
+
     public function test_that_schema_is_exclusive_idempotent_and_supports_only_the_documented_backends(): void
     {
         $connection = $this->database(); $schema = new DbalTaskSchema(); $schema->install($connection);
