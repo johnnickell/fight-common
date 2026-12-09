@@ -74,7 +74,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00299](00299-TASK.md) | Register Symfony validation once under autoconfiguration | done | — |
 | [TASK-00300](00300-TASK.md) | Place generated URL query parameters before fragments | ready-for-agent | — |
 | [TASK-00301](00301-TASK.md) | Cache shared container results even when null | ready-for-agent | — |
-| [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | ready-for-agent | — |
+| [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | in-progress | — |
 | [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | ready-for-agent | — |
 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | ready-for-agent | — |
 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | ready-for-agent | — |
