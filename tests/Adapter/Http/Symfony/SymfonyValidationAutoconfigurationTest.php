@@ -14,7 +14,6 @@ use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
-use Symfony\Component\EventDispatcher\DependencyInjection\CompileListenersPass;
 use Symfony\Component\EventDispatcher\DependencyInjection\RegisterListenersPass;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -70,9 +69,7 @@ final class SymfonyValidationAutoconfigurationTest extends UnitTestCase
             }
         );
         $container->addCompilerPass(new RegisterListenersPass(), PassConfig::TYPE_BEFORE_REMOVING);
-        $container->addCompilerPass(new CompileListenersPass(), PassConfig::TYPE_AFTER_REMOVING);
-        $container->register('event_dispatcher', EventDispatcher::class)->addTag('event_dispatcher.dispatcher')
-            ->setPublic(true);
+        $container->register('event_dispatcher', EventDispatcher::class)->setPublic(true);
         $container->register(ValidationService::class);
         $container->register(SymfonyValidationSubscriber::class)->setAutowired(true)->setAutoconfigured(true);
         $container->compile();
