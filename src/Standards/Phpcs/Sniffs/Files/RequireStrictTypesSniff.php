@@ -38,13 +38,16 @@ final class RequireStrictTypesSniff implements Sniff
             return;
         }
 
-        $fix = $phpcsFile->addFixableError(
-            'Missing declare(strict_types=1) at the top of the file',
-            $stackPtr,
-            'Missing'
-        );
+        $message = 'Missing declare(strict_types=1) at the top of the file';
 
-        if ($fix) {
+        // A declaration inserted after preceding output would make the file invalid.
+        if ($stackPtr !== 0) {
+            $phpcsFile->addError($message, $stackPtr, 'Missing');
+
+            return;
+        }
+
+        if ($phpcsFile->addFixableError($message, $stackPtr, 'Missing')) {
             $phpcsFile->fixer->addContent($stackPtr, "\n\ndeclare(strict_types=1);");
         }
     }

@@ -187,6 +187,15 @@ final class CustomSniffTest extends UnitTestCase
         self::assertFalse($fixed->fixer->fixFile());
     }
 
+    public function test_that_strict_types_reports_but_does_not_fix_a_template_starting_with_literal_output(): void
+    {
+        $file = $this->processSource("<p>Before PHP</p>\n<?php echo 'first'; ?>\n<?php echo 'second'; ?>\n");
+
+        self::assertSame(['Phpcs.Files.RequireStrictTypes.Missing'], $this->errorSources($file));
+        self::assertSame(0, $file->getFixableCount());
+        self::assertFalse($file->fixer->fixFile());
+    }
+
     public function test_that_blank_line_before_return_preserves_indentation_and_is_idempotent(): void
     {
         $file = $this->processSource(

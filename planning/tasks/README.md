@@ -69,7 +69,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00294](00294-TASK.md) | Preserve text-only mail through Laravel | ready-for-agent | — |
 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | ready-for-agent | — |
 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | ready-for-agent | — |
-| [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | ready-for-agent | — |
+| [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | in-progress | — |
 | [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | ready-for-agent | — |
 | [TASK-00299](00299-TASK.md) | Register Symfony validation once under autoconfiguration | ready-for-agent | — |
 | [TASK-00300](00300-TASK.md) | Place generated URL query parameters before fragments | ready-for-agent | — |
