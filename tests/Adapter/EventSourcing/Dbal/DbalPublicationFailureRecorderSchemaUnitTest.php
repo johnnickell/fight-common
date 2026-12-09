@@ -8,11 +8,13 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\TypeRegistry;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationFailureRecorderSchema;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationFailureTables;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 
 #[CoversClass(DbalPublicationFailureRecorderSchema::class)]
 final class DbalPublicationFailureRecorderSchemaUnitTest extends UnitTestCase
@@ -26,6 +28,16 @@ final class DbalPublicationFailureRecorderSchemaUnitTest extends UnitTestCase
             ['publication_name', 'global_position', 'handler_position'],
             $schema->getTable('publication_handler_failures')->getPrimaryKey()->getColumns(),
         );
+    }
+
+    #[RequiresMethod(SQLitePlatform::class, 'setTypeProvider')]
+    public function test_that_no_argument_schema_renders_sqlite_ddl_with_a_separate_standard_registry(): void
+    {
+        $platform = new SQLitePlatform();
+        $platform->setTypeProvider(new TypeRegistry());
+        $builder = new DbalPublicationFailureRecorderSchema();
+
+        self::assertSame($builder->schema($platform)->toSql($platform), $builder->schema()->toSql($platform));
     }
 
     public function test_that_configured_schema_quotes_both_tables_and_the_parent_reference(): void

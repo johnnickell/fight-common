@@ -7,6 +7,7 @@ namespace Fight\Common\Adapter\EventSourcing\Dbal;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\Table;
 
 /**
  * Class DbalPublicationFailureRecorderSchema
@@ -24,12 +25,14 @@ final readonly class DbalPublicationFailureRecorderSchema
 
     /**
      * Returns the publication-failure schema definition
+     *
+     * Pass the target platform for exact Oracle MySQL keys. Without it, the keys use plain VARCHAR.
      */
     public function schema(?AbstractPlatform $platform = null): Schema
     {
         $schema = new Schema();
         $failureTable = $schema->createTable($this->tables->failureTable()->schemaName());
-        DbalEventIdentityColumn::addTo($failureTable, 'publication_name', $platform);
+        $this->addPublicationName($failureTable, $platform);
         $failureTable->addColumn('aggregate_name', 'string', ['length' => 255]);
         $failureTable->addColumn('aggregate_identifier', 'string', ['length' => 1024]);
         $failureTable->addColumn('event_name', 'string', ['length' => 255]);
@@ -41,7 +44,7 @@ final readonly class DbalPublicationFailureRecorderSchema
         $failureTable->setPrimaryKey(['publication_name', 'global_position']);
 
         $handlerFailureTable = $schema->createTable($this->tables->handlerFailureTable()->schemaName());
-        DbalEventIdentityColumn::addTo($handlerFailureTable, 'publication_name', $platform);
+        $this->addPublicationName($handlerFailureTable, $platform);
         $handlerFailureTable->addColumn('global_position', 'bigint');
         $handlerFailureTable->addColumn('handler_position', 'integer');
         $handlerFailureTable->addColumn('callable_description', 'text');
@@ -83,5 +86,19 @@ final readonly class DbalPublicationFailureRecorderSchema
                 $schemaManager->createTable($schema->getTable($table->name()));
             }
         }
+    }
+
+    /**
+     * Adds the publication key without requiring a custom type for the portable schema
+     */
+    private function addPublicationName(Table $table, ?AbstractPlatform $platform): void
+    {
+        if ($platform === null) {
+            $table->addColumn('publication_name', 'string', ['length' => 255]);
+
+            return;
+        }
+
+        DbalEventIdentityColumn::addTo($table, 'publication_name', $platform);
     }
 }

@@ -46,6 +46,12 @@ columns use `utf8mb4_0900_bin`: `aggregate_name` and `aggregate_identifier` in `
 `projector_name` in `projection_checkpoints` (use your actual physical table names).
 The new collation distinguishes case, accents and trailing spaces. `utf8mb4_bin` is not equivalent.
 
+For new publication failure tables, prefer `DbalPublicationFailureRecorderSchema::install($connection)`.
+If you generate your own Oracle MySQL migrations, change `schema()->toSql($platform)` to
+`schema($platform)->toSql($platform)` on this builder so both keys get the exact collation. The no-argument
+form still works on other backends without a custom type. For existing Oracle MySQL tables, you need the
+separate two-table upgrade below even after changing the call site.
+
 Before switching, stop event writers, publishers and projectors. Take and verify a backup that includes the
 position allocator, both progress tables and both diagnostic tables. Check exact keys, stream versions, saved
 positions and diagnostics against trusted records and worker configuration; surviving rows cannot prove that the

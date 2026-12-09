@@ -36,7 +36,8 @@ final class MysqlDbalPublicationFailureRecorderTest extends DbalPublicationFailu
 
         try {
             if ($generateDdl) {
-                foreach ($schema->schema()->toSql($connection->getDatabasePlatform()) as $statement) {
+                $platform = $connection->getDatabasePlatform();
+                foreach ($schema->schema($platform)->toSql($platform) as $statement) {
                     $connection->executeStatement($statement);
                 }
             } else {

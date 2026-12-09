@@ -263,7 +263,7 @@ abstract class DbalPublicationFailureRecorderConformanceTestCase extends Publica
             self::assertSame(0, $connection->fetchOne('SELECT COUNT(*) FROM '.$handlerSql));
 
             // Seed any overridden default counterpart without changing selected FKs.
-            $defaultSchema = (new DbalPublicationFailureRecorderSchema())->schema();
+            $defaultSchema = (new DbalPublicationFailureRecorderSchema())->schema($platform);
             $schemaManager = $connection->createSchemaManager();
             if ('publication_failures' !== $failureTable) {
                 $schemaManager->createTable($defaultSchema->getTable('publication_failures'));

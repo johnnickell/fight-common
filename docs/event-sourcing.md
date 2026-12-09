@@ -210,16 +210,19 @@ The MySQL identity columns remain `VARCHAR(255)` and use `utf8mb4_0900_bin` to d
 trailing spaces. For the two failure tables, also follow the [foreign-key upgrade](#upgrade-mysql-publication-failure-keys).
 The older `utf8mb4_bin` collation ignores trailing spaces and is not a substitute.
 
-- **Install:** Call `install($connection)`. It rejects older Oracle MySQL servers before issuing DDL and creates
-  only missing tables. It does not upgrade existing columns. Use an accurate DBAL server version if you set one.
-- **Generate SQL with Doctrine's shared type registry:** Keep using `schema()->toSql($platform)`. No setup is
-  needed, even if you register your own types in the shared registry. Use the target connection's platform or
-  `MySQL84Platform` for offline SQL generation targeting Oracle MySQL 8.4 or later. Older Oracle MySQL platforms
-  are rejected before SQL is returned.
-- **Use a separate registry, or compare or compose DBAL schemas:** Use `schema($platform)` for each builder.
-  It uses native DBAL column metadata and needs no type registration. To keep using `schema()->toSql($platform)`
-  with a separate registry instead, register the type below in the registry supplied to your DBAL platform.
-  Without registration, that call fails rather than generating SQL with the wrong comparison rules.
+- **Recommended for new tables:** Call `install($connection)`. It rejects older Oracle MySQL servers before
+  issuing DDL and creates only missing tables. It does not upgrade existing columns. Use an accurate DBAL server
+  version if you set one.
+- **Manage your own migrations:** Use `schema($platform)` with the target connection's platform (or
+  `MySQL84Platform` for offline Oracle MySQL 8.4+ generation). This uses native DBAL column metadata and needs
+  no type registration. To generate SQL, call `schema($platform)->toSql($platform)`.
+- **Publication failure recorder:** On Oracle MySQL, change any `schema()->toSql($platform)` call to the explicit
+  platform form. Without the platform, the builder uses plain `VARCHAR` and the database can compare names using
+  its default collation. On other backends, the no-argument form still works with a separate standard type registry.
+- **Other three builders:** The event store, publication cursor and projection checkpoint still support
+  `schema()->toSql($platform)` with Doctrine's shared registry. For that form with a separate registry, register
+  the type below in your platform's registry. Without registration, the call fails instead of generating SQL
+  with the wrong comparison rules. Older Oracle MySQL platforms are rejected before SQL is returned.
 
 ```php
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventIdentityType;
@@ -227,8 +230,9 @@ use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventIdentityType;
 $registry->register(DbalEventIdentityType::NAME, new DbalEventIdentityType());
 ```
 
-Register the type for SQL generation only. Do not map database `VARCHAR` to this type. The no-argument schema
-resolves its text declaration at SQL generation time; use the platform-specific schema for migration diffs.
+Register the type for SQL generation only. Do not map database `VARCHAR` to this type. These three builders'
+no-argument schemas resolve the text declaration at SQL generation time; use the platform-specific schema
+for migration diffs.
 
 For existing Oracle MySQL tables, stop event writers and publication/projection workers before checking or changing
 storage. Confirm `SELECT VERSION()` reports Oracle MySQL 8.4 or later before applying these changes, then run
