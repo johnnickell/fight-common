@@ -9,6 +9,7 @@ use Fight\Common\Domain\Exception\KeyException;
 use Fight\Common\Domain\Utility\Validate;
 use Fight\Common\Domain\Utility\VarPrinter;
 use Generator;
+use WeakReference;
 
 /**
  * Class TableBucketChain
@@ -59,17 +60,20 @@ final class TableBucketChain implements Countable
     public function set(mixed $key, mixed $value): bool
     {
         $added = true;
-        $bucket = $this->locate($key);
+        try {
+            $bucket = $this->locate($key);
 
-        if ($bucket instanceof KeyValueBucket) {
-            $this->removeBucket($bucket);
-            $this->rewind();
-            $added = false;
+            if ($bucket instanceof KeyValueBucket) {
+                $this->removeBucket($bucket);
+                $this->rewind();
+                $added = false;
+            }
+
+            $this->insertBetween($key, $value, $this->head, $this->head->next());
+            $this->offset = 0;
+        } finally {
+            $this->recordWritePosition();
         }
-
-        $this->insertBetween($key, $value, $this->head, $this->head->next());
-        $this->offset = 0;
-        $this->recordWritePosition();
 
         return $added;
     }
@@ -107,15 +111,17 @@ final class TableBucketChain implements Countable
     public function remove(mixed $key): bool
     {
         $removed = false;
-        $bucket = $this->locate($key);
+        try {
+            $bucket = $this->locate($key);
 
-        if ($bucket instanceof KeyValueBucket) {
-            $this->removeBucket($bucket);
-            $this->rewind();
-            $removed = true;
+            if ($bucket instanceof KeyValueBucket) {
+                $this->removeBucket($bucket);
+                $this->rewind();
+                $removed = true;
+            }
+        } finally {
+            $this->recordWritePosition();
         }
-
-        $this->recordWritePosition();
 
         return $removed;
     }
@@ -131,8 +137,12 @@ final class TableBucketChain implements Countable
         $bucket = $this->head->next();
         while ($bucket instanceof KeyValueBucket) {
             $writeRevision = $this->writeRevision;
-            yield $bucket->key();
-            $bucket = $writeRevision === $this->writeRevision ? $bucket->next() : $this->writeSuccessor;
+            // Remember the position without keeping a removed value alive while only the key is yielded.
+            $position = WeakReference::create($bucket);
+            $key = $bucket->key();
+            unset($bucket);
+            yield $key;
+            $bucket = $writeRevision === $this->writeRevision ? $position->get()?->next() : $this->writeSuccessor;
         }
     }
 
@@ -251,7 +261,7 @@ final class TableBucketChain implements Countable
      */
     private function recordWritePosition(): void
     {
-        // A write used to move the shared cursor, even on a removal miss. Reads must not replace that position.
+        // A write moved the shared cursor even on a miss or a throwing comparison. Reads must not move the walk.
         $this->writeSuccessor = $this->current->next();
         $this->writeRevision++;
     }

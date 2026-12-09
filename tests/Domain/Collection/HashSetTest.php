@@ -7,8 +7,11 @@ namespace Fight\Test\Common\Domain\Collection;
 use AssertionError;
 use Fight\Common\Domain\Collection\HashSet;
 use Fight\Common\Domain\Utility\FastHasher;
+use Fight\Test\Common\Fixture\Collection\CollidingComparison;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 
 #[CoversClass(HashSet::class)]
 class HashSetTest extends UnitTestCase
@@ -145,6 +148,37 @@ class HashSetTest extends UnitTestCase
 
         self::assertFalse($iterator->valid());
         self::assertSame([$first], iterator_to_array($set));
+    }
+
+    #[TestWith(['contains', false])]
+    #[TestWith(['remove', true])]
+    #[TestWith(['add', true])]
+    public function test_that_iteration_resumes_after_a_throwing_collision_comparison(
+        string $operation,
+        bool $isWrite
+    ): void {
+        $first = new CollidingComparison('first');
+        $middle = new CollidingComparison('middle');
+        $last = new CollidingComparison('last');
+        $failing = new CollidingComparison('failing', 'middle');
+        $set = HashSet::of(CollidingComparison::class);
+        foreach ([$first, $middle, $last] as $item) {
+            $set->add($item);
+        }
+
+        $iterator = $set->getIterator();
+        self::assertSame($last, $iterator->current());
+        try {
+            $set->$operation($failing);
+            self::fail('Expected the comparison exception.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('comparison unavailable', $exception->getMessage());
+        }
+        $iterator->next();
+
+        self::assertSame(1, $iterator->key());
+        self::assertSame($isWrite ? $first : $middle, $iterator->current());
+        self::assertCount(3, $set);
     }
 
     public function test_that_difference_returns_items_in_either_set_but_not_both(): void

@@ -7,8 +7,13 @@ namespace Fight\Test\Common\Domain\Collection;
 use Fight\Common\Domain\Collection\HashTable;
 use Fight\Common\Domain\Exception\KeyException;
 use Fight\Common\Domain\Utility\FastHasher;
+use Fight\Test\Common\Fixture\Collection\CollidingComparison;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
+use stdClass;
+use WeakReference;
 
 #[CoversClass(HashTable::class)]
 class HashTableTest extends UnitTestCase
@@ -174,6 +179,63 @@ class HashTableTest extends UnitTestCase
         self::assertFalse($iterator->valid());
         self::assertSame([$first], iterator_to_array($table->keys(), false));
         self::assertSame('first', $table->get($first));
+    }
+
+    #[TestWith(['get', false])]
+    #[TestWith(['has', false])]
+    #[TestWith(['remove', true])]
+    #[TestWith(['set', true])]
+    public function test_that_keys_resumes_after_a_throwing_collision_comparison(
+        string $operation,
+        bool $isWrite
+    ): void {
+        $first = new CollidingComparison('first');
+        $middle = new CollidingComparison('middle');
+        $last = new CollidingComparison('last');
+        $failing = new CollidingComparison('failing', 'middle');
+        $table = HashTable::of(CollidingComparison::class, 'string');
+        $table->set($first, 'first');
+        $table->set($middle, 'middle');
+        $table->set($last, 'last');
+
+        $iterator = $table->keys();
+        self::assertSame($last, $iterator->current());
+        try {
+            match ($operation) {
+                'get' => $table->get($failing),
+                'has' => $table->has($failing),
+                'remove' => $table->remove($failing),
+                'set' => $table->set($failing, 'unused'),
+            };
+            self::fail('Expected the comparison exception.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('comparison unavailable', $exception->getMessage());
+        }
+        $iterator->next();
+
+        self::assertSame($isWrite ? $first : $middle, $iterator->current());
+        self::assertCount(3, $table);
+    }
+
+    public function test_that_keys_does_not_keep_a_removed_value_alive_while_paused(): void
+    {
+        $first = 1.0;
+        $active = 1.000000000000001;
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($active));
+        $table = HashTable::of('float', 'object');
+        $table->set($first, new stdClass());
+        $value = new stdClass();
+        $reference = WeakReference::create($value);
+        $table->set($active, $value);
+        unset($value);
+
+        $iterator = $table->keys();
+        self::assertSame($active, $iterator->current());
+        $table->remove($active);
+
+        self::assertNull($reference->get());
+        $iterator->next();
+        self::assertFalse($iterator->valid());
     }
 
     public function test_that_max_without_callback_returns_the_key_of_the_entry_with_the_greatest_value(): void
