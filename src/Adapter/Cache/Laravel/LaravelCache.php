@@ -33,21 +33,24 @@ final readonly class LaravelCache implements MutableCache
             $cacheMiss = new stdClass();
             $value = $this->cache->get($key, $cacheMiss);
 
-            if ($value === $cacheMiss) {
-                $value = $loader();
-                $this->cache->put($key, [self::VALUE => $value], $ttl);
+            if ($value !== $cacheMiss) {
+                if (is_array($value) && array_key_exists(self::VALUE, $value)) {
+                    return $value[self::VALUE];
+                }
 
                 return $value;
             }
 
-            if (is_array($value) && array_key_exists(self::VALUE, $value)) {
-                return $value[self::VALUE];
+            $value = $loader();
+            // With a non-positive TTL, Laravel's put delegates to forget.
+            if ($this->cache->put($key, [self::VALUE => $value], $ttl) || ($ttl <= 0 && $this->cache->missing($key))) {
+                return $value;
             }
-
-            return $value;
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
         }
+
+        throw new CacheException('Laravel cache put failed.');
     }
 
     /**
@@ -56,9 +59,13 @@ final readonly class LaravelCache implements MutableCache
     public function delete(string $key): void
     {
         try {
-            $this->cache->forget($key);
+            $deleted = $this->cache->forget($key) || $this->cache->missing($key);
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
+        }
+
+        if (!$deleted) {
+            throw new CacheException('Laravel cache delete failed.');
         }
     }
 
@@ -68,9 +75,13 @@ final readonly class LaravelCache implements MutableCache
     public function clear(): void
     {
         try {
-            $this->cache->flush();
+            $cleared = $this->cache->flush();
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
+        }
+
+        if (!$cleared) {
+            throw new CacheException('Laravel cache clear failed.');
         }
     }
 }

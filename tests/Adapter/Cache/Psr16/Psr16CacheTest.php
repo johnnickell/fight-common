@@ -12,7 +12,9 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use Mockery;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Psr\SimpleCache\CacheInterface;
 
 #[CoversClass(Psr16Cache::class)]
@@ -46,14 +48,17 @@ class Psr16CacheTest extends UnitTestCase
         }, 300));
     }
 
-    public function test_that_read_stores_values_and_expiry_on_a_cache_miss(): void
+    #[TestWith([300])]
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function test_that_read_passes_expiry_to_the_simple_cache_on_a_miss(int $ttl): void
     {
         /** @var MockInterface|CacheInterface $simpleCache */
         $simpleCache = $this->mock(CacheInterface::class);
         $simpleCache->shouldReceive('get')->once()->with('key', Mockery::type('object'))->andReturnUsing(
             static fn (string $key, object $sentinel): object => $sentinel
         );
-        $simpleCache->shouldReceive('set')->once()->with('key', 'loader-value', 300)->andReturn(true);
+        $simpleCache->shouldReceive('set')->once()->with('key', 'loader-value', $ttl)->andReturn(true);
 
         /** @var MockInterface|LoggerInterface $logger */
         $logger = $this->mock(LoggerInterface::class);
@@ -61,7 +66,24 @@ class Psr16CacheTest extends UnitTestCase
 
         $cache = new Psr16Cache($simpleCache, $logger);
 
-        self::assertSame('loader-value', $cache->read('key', fn (): string => 'loader-value', 300));
+        self::assertSame('loader-value', $cache->read('key', fn (): string => 'loader-value', $ttl));
+    }
+
+    #[TestWith([300])]
+    #[TestWith([0])]
+    public function test_that_read_reports_a_rejected_set(int $ttl): void
+    {
+        /** @var MockInterface|CacheInterface $simpleCache */
+        $simpleCache = $this->mock(CacheInterface::class);
+        $simpleCache->shouldReceive('get')->once()->with('key', Mockery::type('object'))->andReturnUsing(
+            static fn (string $key, object $sentinel): object => $sentinel
+        );
+        $simpleCache->shouldReceive('set')->once()->with('key', 'loader-value', $ttl)->andReturn(false);
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('PSR-16 cache set failed.');
+
+        (new Psr16Cache($simpleCache, new NullLogger()))->read('key', fn (): string => 'loader-value', $ttl);
     }
 
     public function test_that_read_distinguishes_a_cached_null_from_a_cache_miss(): void
@@ -117,6 +139,18 @@ class Psr16CacheTest extends UnitTestCase
         self::addToAssertionCount(1);
     }
 
+    public function test_that_delete_reports_a_rejected_delete(): void
+    {
+        /** @var MockInterface|CacheInterface $simpleCache */
+        $simpleCache = $this->mock(CacheInterface::class);
+        $simpleCache->shouldReceive('delete')->once()->with('key')->andReturn(false);
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('PSR-16 cache delete failed.');
+
+        (new Psr16Cache($simpleCache, new NullLogger()))->delete('key');
+    }
+
     public function test_that_delete_translates_simple_cache_failures(): void
     {
         /** @var MockInterface|CacheInterface $simpleCache */
@@ -130,6 +164,18 @@ class Psr16CacheTest extends UnitTestCase
         $this->expectExceptionMessage('delete error');
 
         (new Psr16Cache($simpleCache, $logger))->delete('key');
+    }
+
+    public function test_that_clear_reports_a_rejected_clear(): void
+    {
+        /** @var MockInterface|CacheInterface $simpleCache */
+        $simpleCache = $this->mock(CacheInterface::class);
+        $simpleCache->shouldReceive('clear')->once()->andReturn(false);
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('PSR-16 cache clear failed.');
+
+        (new Psr16Cache($simpleCache, new NullLogger()))->clear();
     }
 
     public function test_that_clear_translates_simple_cache_failures(): void
