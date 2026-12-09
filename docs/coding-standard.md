@@ -100,9 +100,11 @@ These custom-sniff properties are also public compatibility contracts:
 | `Phpcs.Classes.NamedClassMemberSpacing` | `linesCountBetweenMembers` | `1` | Required blank lines between named-class members |
 | `Phpcs.Classes.NamedMethodSpacing` | `minLinesCount` | `1` | Minimum blank lines between named-class methods |
 | `Phpcs.Classes.NamedMethodSpacing` | `maxLinesCount` | `1` | Maximum blank lines between named-class methods |
-| `Phpcs.Commenting.RequireTypeDocComment` | `strict` | `true` | When `false`, ordinary classes may omit type documentation; interfaces, traits, and enums still require it |
+| `Phpcs.Commenting.RequireTypeDocComment` | `strict` | `true` | `false` disables Fight's canonical type-docblock format check where it applies. The custom sniff skips classes and checks only for a docblock on interfaces, traits, and enums. The composed ruleset still requires ordinary class docblocks through `Squiz.Commenting.ClassComment`. |
 
-To stage adoption with a documented property, add a separate `<rule>` to the consumer ruleset. For example:
+To keep existing class summaries while you adopt the canonical `Class UserId` format, add this separate
+`<rule>` inside the consumer ruleset. This changes only Fight's custom sniff. A missing ordinary class docblock
+still triggers `Squiz.Commenting.ClassComment.Missing`, and other docblock checks still apply.
 
 ```xml
 <rule ref="Phpcs.Commenting.RequireTypeDocComment">
