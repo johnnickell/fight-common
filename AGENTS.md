@@ -28,7 +28,7 @@ application reuse; use `--force` for deliberate fresh application execution.
 |---|---|
 | Plan or update tracking | [Planning](docs/engineering/standards/Planning.md) and project planning conventions |
 | Design or change business behavior | [Architecture](docs/engineering/standards/Architecture.md) and [Naming](docs/engineering/standards/Naming.md) |
-| Write or review PHP | [PHP](docs/engineering/standards/PHP.md), project PHPCS configuration, and relevant architecture rules |
+| Write or review PHP | [PHP](docs/engineering/standards/PHP.md), [repeatable PHP convention checks](docs/engineering/PHP_CONVENTIONS.md), and relevant architecture rules |
 | Handle HTTP or present API data | [HTTP](docs/engineering/standards/HTTP.md) |
 | Write or review React/TypeScript | [Frontend](docs/engineering/standards/Frontend.md) |
 | Implement or verify behavior | [Testing](docs/engineering/standards/Testing.md) |

@@ -30,6 +30,12 @@ needed by the final group. It returns `false` for malformed input, including whi
 substitutions, partial or extra padding, impossible lengths, and nonzero unused bits in the final character. Check
 for `false` explicitly so a valid empty result is not treated as an error.
 
+```php-inline
+use function Fight\Common\Domain\base64_url_encode;
+
+$encoded = base64_url_encode('fo'); // "Zm8"
+```
+
 For example, `f` encodes as `Zg` and `fo` as `Zm8`; `Zg==` and `Zm8=` also decode successfully. The bytes
 `"\xfb\xff\0\x80"` encode as `-_8AgA`. Do not substitute these helpers for standard Base64 or for a protocol's
 own grammar, size, or integrity checks. Base64URL is an encoding, not encryption or authentication.
@@ -883,15 +889,27 @@ An abstract base class for entity identity types. Wraps a `Uuid` under the hood 
 
 ### Creating a Typed Identity
 
-To create an identity for a domain entity, extend `UniqueId` with no additional code:
+For a UUID-backed domain entity, put its typed ID beside the aggregate. For example, create `UserId.php` in
+its Domain namespace. Keep the class `final readonly`; it needs no members of its own.
 
-```php-inline
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Accounts\User;
+
 use Fight\Common\Domain\Identity\UniqueId;
 
-final readonly class UserId extends UniqueId {}
+/**
+ * Class UserId
+ */
+final readonly class UserId extends UniqueId
+{
+}
 ```
 
-That is all that is needed. The `UserId` class automatically inherits:
+The `UserId` class inherits:
 
 ```php-inline
 // Generate a new ID

@@ -179,6 +179,7 @@ enum ProcessErrorBehavior: int
 
 A queue-based, concurrent process runner built on `symfony/process`. Processes are
 started up to the concurrency limit; as they finish, the next queued process is launched.
+The runner checks each attempt's exit status even if the child exits before a PID is available.
 If a run fails with an exception, the adapter attempts to stop each tracked process and discards the
 remaining queue before propagating the original failure. A stop exception is reported separately to
 the configured logger (or PHP's error log if no logger is available or it throws). If neither
@@ -231,8 +232,8 @@ when constructing the runner, before any jobs are attached or run.
 
 ### Retry
 
-When `ProcessErrorBehavior::RETRY` is passed to `run()`, a failed process is re-enqueued
-and started again, up to `$tries` total attempts:
+When `ProcessErrorBehavior::RETRY` is passed to `run()`, a failed process is started again,
+up to `$tries` total attempts:
 
 ```php
 $processRunner = new SymfonyProcessRunner(tries: 5);
