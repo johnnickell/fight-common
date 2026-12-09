@@ -77,7 +77,7 @@ Every setter returns `static` for fluent chaining. Every field has a correspondi
 
 Call `addContent()` multiple times to build a multipart message. The Symfony transport maps
 `CONTENT_TYPE_HTML` (`text/html`) to `$email->html()` and `CONTENT_TYPE_PLAIN` (`text/plain`)
-to `$email->text()`.
+to `$email->text()`. The Laravel transport sends a text-only body without an HTML alternative.
 
 ```php-inline
 $message
