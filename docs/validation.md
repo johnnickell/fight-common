@@ -114,7 +114,7 @@ services:
             - { name: kernel.event_subscriber }
 ```
 
-For JSON API endpoints, also wrap the kernel with `Fight\Common\Adapter\Middleware\Symfony\JsonRequestMiddleware` so that `application/json` request bodies are decoded into `$request->request` before the subscriber inspects them:
+For JSON API endpoints, also wrap the kernel with `Fight\Common\Adapter\Middleware\Symfony\JsonRequestMiddleware` so that `application/json` request bodies are decoded into `$request->request` before the subscriber inspects them. The middleware matches the media type case-insensitively and ignores parameters. It does not decode other media types such as `application/json-seq`:
 
 ```php-inline
 // public/index.php (or wherever you build the kernel)
