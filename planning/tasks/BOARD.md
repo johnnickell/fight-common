@@ -42,7 +42,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | 16 | [TASK-00294](00294-TASK.md) | Preserve text-only mail through Laravel | — (standalone bug) | ready-for-agent | — | — |
 | 17 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | — (standalone bug) | ready-for-agent | — | — |
-| 18 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | — (standalone bug) | ready-for-agent | — | — |
 | 19 | [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | — (standalone bug) | ready-for-agent | — | — |
 | 20 | [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | — (standalone bug) | ready-for-agent | — | — |
 | 21 | [TASK-00299](00299-TASK.md) | Register Symfony validation once under autoconfiguration | — (standalone bug) | ready-for-agent | — | — |
@@ -143,6 +142,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | done | — | [PR #396](https://github.com/johnnickell/fight-common/pull/396) |
 | 14 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | — (standalone bug) | done | — | [PR #428](https://github.com/johnnickell/fight-common/pull/428) |
 | 15 | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | — (standalone bug) | done | — | [PR #427](https://github.com/johnnickell/fight-common/pull/427) |
+| 18 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | — (standalone bug) | done | — | [PR #431](https://github.com/johnnickell/fight-common/pull/431) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |

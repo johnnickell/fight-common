@@ -111,7 +111,7 @@ class FtpFileTransportTest extends UnitTestCase
         self::assertCount(1, FtpFunctionOverrides::calls('ftp_close'));
     }
 
-    public function test_that_send_reports_current_directory_failure(): void
+    public function test_that_destruction_closes_a_connection_left_open_by_a_failed_send(): void
     {
         FtpFunctionOverrides::queue('ftp_pwd', false);
         $transport = $this->transport();
@@ -126,7 +126,28 @@ class FtpFileTransportTest extends UnitTestCase
             );
         }
 
-        $transport->__destruct();
+        self::assertSame([], FtpFunctionOverrides::calls('ftp_close'));
+        unset($transport);
+        self::assertSame([[FtpFunctionOverrides::connection()]], FtpFunctionOverrides::calls('ftp_close'));
+    }
+
+    public function test_that_read_directory_closes_a_connection_left_open_by_a_failed_send(): void
+    {
+        FtpFunctionOverrides::queue('ftp_pwd', false);
+        $transport = $this->transport();
+
+        try {
+            $transport->sendFile('/file.txt', 'payload');
+            self::fail('Expected FileTransferException');
+        } catch (FileTransferException $exception) {
+            self::assertSame(
+                'Unable to resolve the current working directory',
+                $exception->getMessage()
+            );
+        }
+
+        self::assertSame([], iterator_to_array($transport->readDirectory('/')));
+        self::assertCount(1, FtpFunctionOverrides::calls('ftp_connect'));
         self::assertCount(1, FtpFunctionOverrides::calls('ftp_close'));
     }
 
@@ -260,15 +281,39 @@ class FtpFileTransportTest extends UnitTestCase
         iterator_to_array($this->transport()->readDirectory('/missing/'));
     }
 
-    public function test_that_read_directory_reports_listing_failure(): void
+    public function test_that_read_directory_reports_listing_failure_and_disconnects(): void
     {
         FtpFunctionOverrides::addDirectory('/remote');
         FtpFunctionOverrides::queue('ftp_mlsd', false);
+        $transport = $this->transport();
 
-        self::expectException(FileTransferException::class);
-        self::expectExceptionMessage('Unable to read directory: /remote');
+        try {
+            iterator_to_array($transport->readDirectory('/remote'));
+            self::fail('Expected FileTransferException');
+        } catch (FileTransferException $exception) {
+            self::assertSame('Unable to read directory: /remote', $exception->getMessage());
+        }
 
-        iterator_to_array($this->transport()->readDirectory('/remote'));
+        self::assertCount(1, FtpFunctionOverrides::calls('ftp_close'));
+    }
+
+    public function test_that_read_directory_disconnects_after_pwd_failure_and_can_reconnect(): void
+    {
+        FtpFunctionOverrides::queue('ftp_pwd', false);
+        FtpFunctionOverrides::addRemoteFile('/remote/retry.txt', 'recovered');
+        $transport = $this->transport();
+
+        try {
+            iterator_to_array($transport->readDirectory('/remote'));
+            self::fail('Expected FileTransferException');
+        } catch (FileTransferException $exception) {
+            self::assertSame('Unable to resolve the current working directory', $exception->getMessage());
+        }
+
+        self::assertCount(1, FtpFunctionOverrides::calls('ftp_close'));
+        self::assertSame('recovered', $transport->retrieveFileContents('/remote/retry.txt'));
+        self::assertCount(2, FtpFunctionOverrides::calls('ftp_connect'));
+        self::assertCount(2, FtpFunctionOverrides::calls('ftp_close'));
     }
 
     public function test_that_ssl_passive_connection_uses_credentials_and_disconnects(): void
@@ -335,40 +380,42 @@ class FtpFileTransportTest extends UnitTestCase
         $transport->retrieveFileContents('/remote/file.txt');
     }
 
-    public function test_that_connected_transport_reuses_connection(): void
+    public function test_that_a_download_reconnects_while_a_buffered_listing_is_paused(): void
     {
         FtpFunctionOverrides::addDirectory('/remote');
         FtpFunctionOverrides::setDirectoryEntries([
             ['name' => 'first.txt', 'type' => 'file'],
+            ['name' => 'second.txt', 'type' => 'file'],
         ]);
         FtpFunctionOverrides::addRemoteFile('/remote/second.txt', 'second');
         $transport = $this->transport();
-        $directory = $transport->readDirectory('/remote');
+        $listing = $transport->readDirectory('/remote');
 
-        self::assertInstanceOf(Resource::class, $directory->current());
+        self::assertSame('/remote/first.txt', $listing->current()->path());
         self::assertSame('second', $transport->retrieveFileContents('/remote/second.txt'));
-        self::assertCount(1, FtpFunctionOverrides::calls('ftp_connect'));
-        self::assertCount(1, FtpFunctionOverrides::calls('ftp_close'));
+        $listing->next();
+        self::assertSame('/remote/second.txt', $listing->current()->path());
+        self::assertCount(2, FtpFunctionOverrides::calls('ftp_connect'));
+        self::assertCount(2, FtpFunctionOverrides::calls('ftp_close'));
     }
 
-    public function test_that_releasing_paused_directory_read_naturally_disconnects_transport(): void
+    public function test_that_read_directory_disconnects_before_yielding_the_first_entry(): void
     {
         FtpFunctionOverrides::addDirectory('/remote');
         FtpFunctionOverrides::setDirectoryEntries([
             ['name' => 'first.txt', 'type' => 'file'],
+            ['name' => 'second.txt', 'type' => 'file'],
         ]);
         $transport = $this->transport();
-        $directory = $transport->readDirectory('/remote');
+        $listing = $transport->readDirectory('/remote');
+        $firstPath = null;
 
-        self::assertInstanceOf(Resource::class, $directory->current());
-        self::assertSame([], FtpFunctionOverrides::calls('ftp_close'));
+        foreach ($listing as $entry) {
+            $firstPath = $entry->path();
+            break;
+        }
 
-        unset($transport);
-
-        self::assertSame([], FtpFunctionOverrides::calls('ftp_close'));
-
-        unset($directory);
-
+        self::assertSame('/remote/first.txt', $firstPath);
         self::assertCount(1, FtpFunctionOverrides::calls('ftp_close'));
     }
 
