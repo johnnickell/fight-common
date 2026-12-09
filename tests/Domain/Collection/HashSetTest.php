@@ -12,6 +12,7 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
+use WeakReference;
 
 #[CoversClass(HashSet::class)]
 class HashSetTest extends UnitTestCase
@@ -148,6 +149,27 @@ class HashSetTest extends UnitTestCase
 
         self::assertFalse($iterator->valid());
         self::assertSame([$first], iterator_to_array($set));
+    }
+
+    public function test_that_iteration_does_not_keep_a_removed_unyielded_successor_alive_while_paused(): void
+    {
+        $set = HashSet::of(CollidingComparison::class);
+        $active = new CollidingComparison('active');
+        $successor = new CollidingComparison('successor');
+        $reference = WeakReference::create($successor);
+        $set->add(new CollidingComparison('survivor'));
+        $set->add($successor);
+        $set->add($active);
+        unset($successor);
+
+        $iterator = $set->getIterator();
+        self::assertSame($active, $iterator->current());
+        $set->remove(new CollidingComparison('active'));
+        $set->remove(new CollidingComparison('successor'));
+
+        self::assertNull($reference->get());
+        $iterator->next();
+        self::assertFalse($iterator->valid());
     }
 
     #[TestWith(['contains', false])]

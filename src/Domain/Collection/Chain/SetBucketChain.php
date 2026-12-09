@@ -7,6 +7,7 @@ namespace Fight\Common\Domain\Collection\Chain;
 use Countable;
 use Fight\Common\Domain\Utility\Validate;
 use Generator;
+use WeakReference;
 
 /**
  * Class SetBucketChain
@@ -117,8 +118,12 @@ final class SetBucketChain implements Countable
         $bucket = $this->head->next();
         while ($bucket instanceof ItemBucket) {
             $writeRevision = $this->writeRevision;
-            yield $bucket->item();
-            $bucket = $writeRevision === $this->writeRevision ? $bucket->next() : $this->writeSuccessor;
+            // A paused walk owns the yielded item, not the links to other items.
+            $position = WeakReference::create($bucket);
+            $item = $bucket->item();
+            unset($bucket);
+            yield $item;
+            $bucket = $writeRevision === $this->writeRevision ? $position->get()?->next() : $this->writeSuccessor;
         }
     }
 
