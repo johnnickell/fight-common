@@ -32,19 +32,23 @@ final readonly class Psr16Cache implements MutableCache
             $cacheMiss = new stdClass();
             $value = $this->simpleCache->get($key, $cacheMiss);
 
-            if ($value === $cacheMiss) {
-                $this->logger->debug(sprintf('Cache MISS: "%s"', $key));
-
-                $value = $loader();
-                $this->simpleCache->set($key, $value, $ttl);
-            } else {
+            if ($value !== $cacheMiss) {
                 $this->logger->debug(sprintf('Cache HIT: "%s"', $key));
+
+                return $value;
             }
 
-            return $value;
+            $this->logger->debug(sprintf('Cache MISS: "%s"', $key));
+
+            $value = $loader();
+            if ($this->simpleCache->set($key, $value, $ttl)) {
+                return $value;
+            }
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
         }
+
+        throw new CacheException('PSR-16 cache set failed.');
     }
 
     /**
@@ -53,9 +57,13 @@ final readonly class Psr16Cache implements MutableCache
     public function delete(string $key): void
     {
         try {
-            $this->simpleCache->delete($key);
+            $deleted = $this->simpleCache->delete($key);
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
+        }
+
+        if (!$deleted) {
+            throw new CacheException('PSR-16 cache delete failed.');
         }
     }
 
@@ -65,9 +73,13 @@ final readonly class Psr16Cache implements MutableCache
     public function clear(): void
     {
         try {
-            $this->simpleCache->clear();
+            $cleared = $this->simpleCache->clear();
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
+        }
+
+        if (!$cleared) {
+            throw new CacheException('PSR-16 cache clear failed.');
         }
     }
 }
