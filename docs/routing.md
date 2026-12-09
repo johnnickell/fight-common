@@ -60,7 +60,8 @@ Throws `UrlGenerationException` (or a subclass) on failure.
 
 `Fight\Common\Adapter\Routing\Symfony\SymfonyUrlGenerator`
 
-Wraps `Symfony\Component\Routing\Generator\UrlGeneratorInterface`. Translates Symfony's routing exceptions into the application-layer exception hierarchy.
+Wraps `Symfony\Component\Routing\Generator\UrlGeneratorInterface`. Appends extra query parameters to the native
+query string, before any fragment. Translates Symfony's routing exceptions into the application-layer exception hierarchy.
 
 ```php-inline
 use Fight\Common\Adapter\Routing\Symfony\SymfonyUrlGenerator;

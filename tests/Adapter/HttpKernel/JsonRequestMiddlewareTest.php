@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\HttpKernel;
 
 use Fight\Common\Adapter\Middleware\Symfony\JsonRequestMiddleware;
+use Fight\Common\Domain\Exception\DomainException;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -16,10 +18,12 @@ use Symfony\Component\HttpKernel\TerminableInterface;
 #[CoversClass(JsonRequestMiddleware::class)]
 class JsonRequestMiddlewareTest extends UnitTestCase
 {
-    public function test_that_handle_parses_json_body_for_post_request(): void
+    #[TestWith(['application/json'])]
+    #[TestWith(['Application/JSON; charset=utf-8'])]
+    public function test_that_handle_parses_json_body_for_post_request(string $contentType): void
     {
         $request = Request::create('/api', 'POST', content: '{"name":"Alice","age":30}');
-        $request->headers->set('Content-Type', 'application/json');
+        $request->headers->set('Content-Type', $contentType);
 
         $response = new Response('ok');
 
@@ -111,10 +115,12 @@ class JsonRequestMiddlewareTest extends UnitTestCase
         self::assertEmpty($request->request->all());
     }
 
-    public function test_that_handle_skips_parsing_when_content_type_is_not_json(): void
+    #[TestWith(['application/x-www-form-urlencoded', 'name=Alice'])]
+    #[TestWith(['application/json-seq', "\x1e{\"name\":\"Alice\"}\n"])]
+    public function test_that_handle_skips_parsing_when_content_type_is_not_json(string $contentType, string $body): void
     {
-        $request = Request::create('/api', 'POST', content: 'name=Alice');
-        $request->headers->set('Content-Type', 'application/x-www-form-urlencoded');
+        $request = Request::create('/api', 'POST', content: $body);
+        $request->headers->set('Content-Type', $contentType);
 
         $response = new Response('ok');
 
@@ -126,6 +132,20 @@ class JsonRequestMiddlewareTest extends UnitTestCase
         $result = $middleware->handle($request);
 
         self::assertSame($response, $result);
+    }
+
+    public function test_that_handle_throws_for_malformed_json(): void
+    {
+        $request = Request::create('/api', 'POST', content: '{');
+        $request->headers->set('Content-Type', 'application/json');
+
+        /** @var MockInterface|HttpKernelInterface $kernel */
+        $kernel = $this->mock(HttpKernelInterface::class);
+        $kernel->shouldNotReceive('handle');
+
+        $this->expectException(DomainException::class);
+
+        (new JsonRequestMiddleware($kernel))->handle($request);
     }
 
     public function test_that_handle_passes_type_and_catch_to_kernel(): void

@@ -401,4 +401,5 @@ Hash collision resolution for `HashSet` and `HashTable`:
 - `SetBucketChain` — linked chain of `ItemBucket` nodes (stores items)
 - `TableBucketChain` — linked chain of `KeyValueBucket` nodes (stores key-value pairs)
 
-Both extend the abstract `Bucket` class and handle insertion, lookup, removal, and iteration within a single hash bucket.
+Each traversal uses its own position in the bucket chain. Read-only lookups, including misses, do not change
+that position, and nested traversals of the same collection each visit every distinct entry.

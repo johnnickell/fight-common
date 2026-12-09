@@ -9,6 +9,7 @@ use Fight\Common\Application\Service\Container;
 use Fight\Common\Application\Service\Exception\NotFoundException;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use RuntimeException;
 use stdClass;
 
 #[CoversClass(Container::class)]
@@ -32,6 +33,20 @@ class ContainerTest extends UnitTestCase
         self::assertSame($first, $second);
     }
 
+    public function test_that_get_caches_null_from_a_shared_factory(): void
+    {
+        $calls = 0;
+        $this->container->set('svc', static function () use (&$calls): null {
+            ++$calls;
+
+            return null;
+        });
+
+        self::assertNull($this->container->get('svc'));
+        self::assertNull($this->container->get('svc'));
+        self::assertSame(1, $calls);
+    }
+
     public function test_that_factory_registers_object_factory_and_get_returns_new_instance(): void
     {
         $this->container->factory('svc', fn(): stdClass => new stdClass());
@@ -40,6 +55,44 @@ class ContainerTest extends UnitTestCase
         $second = $this->container->get('svc');
 
         self::assertNotSame($first, $second);
+    }
+
+    public function test_that_get_runs_a_non_shared_factory_again_after_null(): void
+    {
+        $calls = 0;
+        $this->container->factory('svc', static function () use (&$calls): null {
+            ++$calls;
+
+            return null;
+        });
+
+        self::assertNull($this->container->get('svc'));
+        self::assertNull($this->container->get('svc'));
+        self::assertSame(2, $calls);
+    }
+
+    public function test_that_get_retries_a_shared_factory_after_failure_and_caches_success(): void
+    {
+        $calls = 0;
+        $failure = new RuntimeException('Factory failed');
+        $this->container->set('svc', static function () use (&$calls, $failure): null {
+            if (++$calls === 1) {
+                throw $failure;
+            }
+
+            return null;
+        });
+
+        try {
+            $this->container->get('svc');
+            self::fail('Expected the factory failure to propagate.');
+        } catch (RuntimeException $actualFailure) {
+            self::assertSame($failure, $actualFailure);
+        }
+
+        self::assertNull($this->container->get('svc'));
+        self::assertNull($this->container->get('svc'));
+        self::assertSame(2, $calls);
     }
 
     public function test_that_get_throws_not_found_exception_for_unregistered_id(): void

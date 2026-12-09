@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00298](tasks/00298-TASK.md) | Keep hash traversal independent of lookups | ready-for-agent | — |
+| Ready Frontier | [TASK-00328](tasks/00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority

@@ -127,6 +127,33 @@ class TableBucketChainTest extends UnitTestCase
         self::assertNull($chain->current());
     }
 
+    public function test_that_keys_yields_in_chain_order_without_moving_the_navigation_cursor(): void
+    {
+        $chain = new TableBucketChain();
+        $chain->set('a', 1);
+        $chain->set('b', 2);
+        $chain->end();
+
+        self::assertSame(['b', 'a'], iterator_to_array($chain->keys()));
+        self::assertSame('a', $chain->key());
+    }
+
+    public function test_that_keys_resumes_from_replacement_even_after_a_lookup(): void
+    {
+        $chain = new TableBucketChain();
+        $chain->set('first', 1);
+        $chain->set('second', 2);
+        $chain->set('third', 3);
+        $iterator = $chain->keys();
+        self::assertSame('third', $iterator->current());
+
+        $chain->set('second', 20);
+        self::assertFalse($chain->has('missing'));
+        $iterator->next();
+
+        self::assertSame('third', $iterator->current());
+    }
+
     public function test_that_next_is_no_op_when_past_end(): void
     {
         $chain = new TableBucketChain();

@@ -70,12 +70,12 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | done | — |
 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | done | — |
 | [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | done | — |
-| [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | ready-for-agent | — |
+| [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | done | — |
 | [TASK-00299](00299-TASK.md) | Register Symfony validation once under autoconfiguration | done | — |
-| [TASK-00300](00300-TASK.md) | Place generated URL query parameters before fragments | ready-for-agent | — |
-| [TASK-00301](00301-TASK.md) | Cache shared container results even when null | ready-for-agent | — |
+| [TASK-00300](00300-TASK.md) | Place generated URL query parameters before fragments | done | — |
+| [TASK-00301](00301-TASK.md) | Cache shared container results even when null | done | — |
 | [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | done | — |
-| [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | ready-for-agent | — |
+| [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | done | — |
 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | ready-for-agent | — |
 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | ready-for-agent | — |
 | [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | ready-for-agent | — |
@@ -100,4 +100,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
 | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
 | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
+| [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | ready-for-agent | — |
 <!-- /planning:records -->
