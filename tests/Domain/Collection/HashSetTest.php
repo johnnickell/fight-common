@@ -124,6 +124,29 @@ class HashSetTest extends UnitTestCase
         self::assertSame([$first, $second], $outerItems);
     }
 
+    public function test_that_iteration_ends_when_the_active_item_and_its_colliding_successor_are_removed(): void
+    {
+        $first = 1.0;
+        $second = 1.000000000000001;
+        $third = 1.000000000000002;
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($second));
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($third));
+        $set = HashSet::of('float');
+        $set->add($first);
+        $set->add($second);
+        $set->add($third);
+
+        $iterator = $set->getIterator();
+        self::assertSame(0, $iterator->key());
+        self::assertSame($third, $iterator->current());
+        $set->remove($third);
+        $set->remove($second);
+        $iterator->next();
+
+        self::assertFalse($iterator->valid());
+        self::assertSame([$first], iterator_to_array($set));
+    }
+
     public function test_that_difference_returns_items_in_either_set_but_not_both(): void
     {
         $a = HashSet::of('int');

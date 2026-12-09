@@ -152,6 +152,30 @@ class HashTableTest extends UnitTestCase
         self::assertSame($expected, $outerEntries);
     }
 
+    public function test_that_iteration_ends_when_the_active_key_and_its_colliding_successor_are_removed(): void
+    {
+        $first = 1.0;
+        $second = 1.000000000000001;
+        $third = 1.000000000000002;
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($second));
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($third));
+        $table = HashTable::of('float', 'string');
+        $table->set($first, 'first');
+        $table->set($second, 'second');
+        $table->set($third, 'third');
+
+        $iterator = $table->getIterator();
+        self::assertSame($third, $iterator->key());
+        self::assertSame('third', $iterator->current());
+        $table->remove($third);
+        $table->remove($second);
+        $iterator->next();
+
+        self::assertFalse($iterator->valid());
+        self::assertSame([$first], iterator_to_array($table->keys(), false));
+        self::assertSame('first', $table->get($first));
+    }
+
     public function test_that_max_without_callback_returns_the_key_of_the_entry_with_the_greatest_value(): void
     {
         $table = HashTable::of('string', 'int');

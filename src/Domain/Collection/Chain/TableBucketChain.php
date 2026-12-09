@@ -20,6 +20,8 @@ final class TableBucketChain implements Countable
     private Bucket $current;
     private int $count = 0;
     private int $offset = -1;
+    private int $writeRevision = 0;
+    private ?Bucket $writeSuccessor = null;
 
     /**
      * Constructs TableBucketChain
@@ -67,6 +69,7 @@ final class TableBucketChain implements Countable
 
         $this->insertBetween($key, $value, $this->head, $this->head->next());
         $this->offset = 0;
+        $this->recordWritePosition();
 
         return $added;
     }
@@ -112,6 +115,8 @@ final class TableBucketChain implements Countable
             $removed = true;
         }
 
+        $this->recordWritePosition();
+
         return $removed;
     }
 
@@ -123,8 +128,11 @@ final class TableBucketChain implements Countable
      */
     public function keys(): Generator
     {
-        for ($bucket = $this->head->next(); $bucket instanceof KeyValueBucket; $bucket = $bucket->next()) {
+        $bucket = $this->head->next();
+        while ($bucket instanceof KeyValueBucket) {
+            $writeRevision = $this->writeRevision;
             yield $bucket->key();
+            $bucket = $writeRevision === $this->writeRevision ? $bucket->next() : $this->writeSuccessor;
         }
     }
 
@@ -239,6 +247,16 @@ final class TableBucketChain implements Countable
     }
 
     /**
+     * Records where a suspended traversal resumes after a write
+     */
+    private function recordWritePosition(): void
+    {
+        // A write used to move the shared cursor, even on a removal miss. Reads must not replace that position.
+        $this->writeSuccessor = $this->current->next();
+        $this->writeRevision++;
+    }
+
+    /**
      * Removes a bucket
      */
     private function removeBucket(Bucket $bucket): void
@@ -288,6 +306,7 @@ final class TableBucketChain implements Countable
         $this->current = $this->head;
         $this->count = 0;
         $this->offset = -1;
+        $this->writeSuccessor = null;
         $prev = $this->head;
         $next = $this->tail;
         $count = count($keys);

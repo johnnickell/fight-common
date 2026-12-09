@@ -121,6 +121,22 @@ class SetBucketChainTest extends UnitTestCase
         self::assertSame('a', $chain->current());
     }
 
+    public function test_that_items_resumes_from_replacement_even_after_a_lookup(): void
+    {
+        $chain = new SetBucketChain();
+        $chain->add('first');
+        $chain->add('second');
+        $chain->add('third');
+        $iterator = $chain->items();
+        self::assertSame('third', $iterator->current());
+
+        $chain->add('second');
+        self::assertFalse($chain->contains('missing'));
+        $iterator->next();
+
+        self::assertSame('third', $iterator->current());
+    }
+
     public function test_that_next_is_no_op_when_past_end(): void
     {
         $chain = new SetBucketChain();

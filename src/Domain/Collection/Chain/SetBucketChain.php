@@ -18,6 +18,8 @@ final class SetBucketChain implements Countable
     private Bucket $current;
     private int $count = 0;
     private int $offset = -1;
+    private int $writeRevision = 0;
+    private ?Bucket $writeSuccessor = null;
 
     /**
      * Constructs SetBucketChain
@@ -65,6 +67,7 @@ final class SetBucketChain implements Countable
 
         $this->insertBetween($item, $this->head, $this->head->next());
         $this->offset = 0;
+        $this->recordWritePosition();
 
         return $added;
     }
@@ -93,6 +96,8 @@ final class SetBucketChain implements Countable
             $removed = true;
         }
 
+        $this->recordWritePosition();
+
         return $removed;
     }
 
@@ -104,8 +109,11 @@ final class SetBucketChain implements Countable
      */
     public function items(): Generator
     {
-        for ($bucket = $this->head->next(); $bucket instanceof ItemBucket; $bucket = $bucket->next()) {
+        $bucket = $this->head->next();
+        while ($bucket instanceof ItemBucket) {
+            $writeRevision = $this->writeRevision;
             yield $bucket->item();
+            $bucket = $writeRevision === $this->writeRevision ? $bucket->next() : $this->writeSuccessor;
         }
     }
 
@@ -215,6 +223,16 @@ final class SetBucketChain implements Countable
     }
 
     /**
+     * Records where a suspended traversal resumes after a write
+     */
+    private function recordWritePosition(): void
+    {
+        // A write used to move the shared cursor, even on a removal miss. Reads must not replace that position.
+        $this->writeSuccessor = $this->current->next();
+        $this->writeRevision++;
+    }
+
+    /**
      * Removes a bucket
      */
     private function removeBucket(Bucket $bucket): void
@@ -262,6 +280,7 @@ final class SetBucketChain implements Countable
         $this->current = $this->head;
         $this->count = 0;
         $this->offset = -1;
+        $this->writeSuccessor = null;
         $prev = $this->head;
         $next = $this->tail;
         foreach ($items as $item) {
