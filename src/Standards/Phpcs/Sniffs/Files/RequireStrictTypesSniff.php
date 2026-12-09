@@ -38,15 +38,27 @@ final class RequireStrictTypesSniff implements Sniff
             return;
         }
 
-        $fix = $phpcsFile->addFixableError(
-            'Missing declare(strict_types=1) at the top of the file',
-            $stackPtr,
-            'Missing'
-        );
+        $message = 'Missing declare(strict_types=1) at the top of the file';
 
-        if ($fix) {
+        if ($stackPtr !== 0 && !$this->followsShebang($phpcsFile, $stackPtr)) {
+            $phpcsFile->addError($message, $stackPtr, 'Missing');
+
+            return;
+        }
+
+        if ($phpcsFile->addFixableError($message, $stackPtr, 'Missing')) {
             $phpcsFile->fixer->addContent($stackPtr, "\n\ndeclare(strict_types=1);");
         }
+    }
+
+    /**
+     * Checks whether the opening tag follows only a CLI shebang line
+     */
+    private function followsShebang(File $phpcsFile, int $stackPtr): bool
+    {
+        // PHP CLI consumes the first shebang line, but anything after it may be output.
+        return $stackPtr === 1
+            && preg_match('/\A#![^\r\n]*\r?\n\z/', (string) $phpcsFile->getTokens()[0]['content']) === 1;
     }
 
     /**
