@@ -6,6 +6,7 @@ namespace Fight\Test\Common\Domain\Collection;
 
 use Fight\Common\Domain\Collection\HashTable;
 use Fight\Common\Domain\Exception\KeyException;
+use Fight\Common\Domain\Utility\FastHasher;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -96,6 +97,59 @@ class HashTableTest extends UnitTestCase
         sort($keys);
 
         self::assertSame(['x', 'y'], $keys);
+    }
+
+    public function test_that_keys_visits_colliding_keys_during_same_bucket_lookups(): void
+    {
+        $first = 1.0;
+        $second = 1.000000000000001;
+        $missing = 1.000000000000002;
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($second));
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($missing));
+        $table = HashTable::of('float', 'string');
+        $table->set($first, 'first');
+        $table->set($second, 'second');
+
+        $keys = [];
+        foreach ($table->keys() as $key) {
+            $keys[] = $key;
+            self::assertSame('first', $table->get($first));
+            self::assertFalse($table->has($missing));
+            try {
+                $table->get($missing);
+                self::fail('A missing key must throw even if its hash matches.');
+            } catch (KeyException) {
+                // The traversal must continue after the failed lookup.
+            }
+        }
+        sort($keys);
+
+        self::assertSame([$first, $second], $keys);
+    }
+
+    public function test_that_nested_table_traversals_each_visit_all_colliding_entries(): void
+    {
+        $first = 1.0;
+        $second = 1.000000000000001;
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($second));
+        $table = HashTable::of('float', 'string');
+        $table->set($first, 'first');
+        $table->set($second, 'second');
+        $expected = [[$first, 'first'], [$second, 'second']];
+
+        $outerEntries = [];
+        foreach ($table as $outerKey => $outerValue) {
+            $outerEntries[] = [$outerKey, $outerValue];
+            $innerEntries = [];
+            foreach ($table as $innerKey => $innerValue) {
+                $innerEntries[] = [$innerKey, $innerValue];
+            }
+            sort($innerEntries);
+            self::assertSame($expected, $innerEntries);
+        }
+        sort($outerEntries);
+
+        self::assertSame($expected, $outerEntries);
     }
 
     public function test_that_max_without_callback_returns_the_key_of_the_entry_with_the_greatest_value(): void

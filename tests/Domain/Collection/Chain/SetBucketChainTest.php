@@ -110,6 +110,17 @@ class SetBucketChainTest extends UnitTestCase
         self::assertNull($chain->current());
     }
 
+    public function test_that_items_yields_in_chain_order_without_moving_the_navigation_cursor(): void
+    {
+        $chain = new SetBucketChain();
+        $chain->add('a');
+        $chain->add('b');
+        $chain->end();
+
+        self::assertSame(['b', 'a'], iterator_to_array($chain->items()));
+        self::assertSame('a', $chain->current());
+    }
+
     public function test_that_next_is_no_op_when_past_end(): void
     {
         $chain = new SetBucketChain();

@@ -6,6 +6,7 @@ namespace Fight\Test\Common\Domain\Collection;
 
 use AssertionError;
 use Fight\Common\Domain\Collection\HashSet;
+use Fight\Common\Domain\Utility\FastHasher;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -76,6 +77,51 @@ class HashSetTest extends UnitTestCase
         $set->remove('world');
 
         self::assertSame(1, $set->count());
+    }
+
+    public function test_that_iteration_visits_colliding_items_during_same_bucket_lookups(): void
+    {
+        $first = 1.0;
+        $second = 1.000000000000001;
+        $missing = 1.000000000000002;
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($second));
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($missing));
+        $set = HashSet::of('float');
+        $set->add($first);
+        $set->add($second);
+
+        $items = [];
+        foreach ($set as $item) {
+            $items[] = $item;
+            self::assertTrue($set->contains($first));
+            self::assertFalse($set->contains($missing));
+        }
+        sort($items);
+
+        self::assertSame([$first, $second], $items);
+    }
+
+    public function test_that_nested_set_traversals_each_visit_all_colliding_items(): void
+    {
+        $first = 1.0;
+        $second = 1.000000000000001;
+        self::assertSame(FastHasher::hash($first), FastHasher::hash($second));
+        $set = HashSet::of('float');
+        $set->add($first);
+        $set->add($second);
+
+        $outerItems = [];
+        foreach ($set as $index => $item) {
+            self::assertSame(count($outerItems), $index);
+            $outerItems[] = $item;
+            $innerItems = iterator_to_array($set);
+            self::assertSame([0, 1], array_keys($innerItems));
+            sort($innerItems);
+            self::assertSame([$first, $second], $innerItems);
+        }
+        sort($outerItems);
+
+        self::assertSame([$first, $second], $outerItems);
     }
 
     public function test_that_difference_returns_items_in_either_set_but_not_both(): void

@@ -8,6 +8,7 @@ use Countable;
 use Fight\Common\Domain\Exception\KeyException;
 use Fight\Common\Domain\Utility\Validate;
 use Fight\Common\Domain\Utility\VarPrinter;
+use Generator;
 
 /**
  * Class TableBucketChain
@@ -112,6 +113,19 @@ final class TableBucketChain implements Countable
         }
 
         return $removed;
+    }
+
+    /**
+     * Returns a key traversal independent of the chain cursor
+     *
+     * @return Generator<int, mixed>
+     * @internal
+     */
+    public function keys(): Generator
+    {
+        for ($bucket = $this->head->next(); $bucket instanceof KeyValueBucket; $bucket = $bucket->next()) {
+            yield $bucket->key();
+        }
     }
 
     /**

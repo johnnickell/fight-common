@@ -6,6 +6,7 @@ namespace Fight\Common\Domain\Collection\Chain;
 
 use Countable;
 use Fight\Common\Domain\Utility\Validate;
+use Generator;
 
 /**
  * Class SetBucketChain
@@ -93,6 +94,19 @@ final class SetBucketChain implements Countable
         }
 
         return $removed;
+    }
+
+    /**
+     * Returns an item traversal independent of the chain cursor
+     *
+     * @return Generator<int, mixed>
+     * @internal
+     */
+    public function items(): Generator
+    {
+        for ($bucket = $this->head->next(); $bucket instanceof ItemBucket; $bucket = $bucket->next()) {
+            yield $bucket->item();
+        }
     }
 
     /**
