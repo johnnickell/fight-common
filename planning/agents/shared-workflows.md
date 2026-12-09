@@ -55,8 +55,8 @@ never fall back to provider plans or weaken Common rules.
 
 For TASK publication, resolve the live GitHub default branch against Common's `develop` policy and the existing
 subject PR before reconciliation, immediately before publication and at final handoff. Use the resolved provider's
-`.pi/skills/land/scripts/bind-target.py` with the selected target `--root`, actual `--policy develop`, and existing
-`--pr`/`--head` when present. Retain its observation; use that bound base throughout, never stale `origin/HEAD` or
+`bin/bind-land-target` with `--root` set to the selected Common checkout root and `--policy develop`. When a
+subject PR exists, supply its exact URL with `--pr` and its intended branch with `--head`. Retain its observation; use that bound base throughout, never stale `origin/HEAD` or
 a provider literal. A default/policy/PR conflict requires explicit owner disposition, not silent retargeting.
 
 Consume the provider's `docs/engineering/LANDING.md` cleanup-only intake, inventory/preservation, live-consumer,
