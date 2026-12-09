@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | ready-for-agent | — |
+| Ready Frontier | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,6 +40,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | — (standalone chore) | ready-for-agent | — | — |
 | 24 | [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | — (standalone bug) | ready-for-agent | — | — |
 | 25 | [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | — (standalone bug) | ready-for-agent | — | — |
 | 26 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | — (standalone bug) | ready-for-agent | — | — |
