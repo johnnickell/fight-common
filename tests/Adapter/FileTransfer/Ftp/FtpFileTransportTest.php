@@ -111,6 +111,26 @@ class FtpFileTransportTest extends UnitTestCase
         self::assertCount(1, FtpFunctionOverrides::calls('ftp_close'));
     }
 
+    public function test_that_destruction_closes_a_connection_left_open_by_a_failed_send(): void
+    {
+        FtpFunctionOverrides::queue('ftp_pwd', false);
+        $transport = $this->transport();
+
+        try {
+            $transport->sendFile('/file.txt', 'payload');
+            self::fail('Expected FileTransferException');
+        } catch (FileTransferException $exception) {
+            self::assertSame(
+                'Unable to resolve the current working directory',
+                $exception->getMessage()
+            );
+        }
+
+        self::assertSame([], FtpFunctionOverrides::calls('ftp_close'));
+        unset($transport);
+        self::assertSame([[FtpFunctionOverrides::connection()]], FtpFunctionOverrides::calls('ftp_close'));
+    }
+
     public function test_that_read_directory_closes_a_connection_left_open_by_a_failed_send(): void
     {
         FtpFunctionOverrides::queue('ftp_pwd', false);
