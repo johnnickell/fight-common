@@ -142,7 +142,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 13 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | — (standalone bug) | done | — | [PR #398](https://github.com/johnnickell/fight-common/pull/398) |
 | 13 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | — (standalone bug) | done | — | [PR #424](https://github.com/johnnickell/fight-common/pull/424) |
 | 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | done | — | [PR #396](https://github.com/johnnickell/fight-common/pull/396) |
-| 17 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | — (standalone bug) | done | — | — |
+| 17 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | — (standalone bug) | done | — | [PR #430](https://github.com/johnnickell/fight-common/pull/430) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
