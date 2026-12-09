@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | ready-for-agent | — |
+| Ready Frontier | [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,7 +40,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 19 | [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | — (standalone bug) | ready-for-agent | — | — |
 | 20 | [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | — (standalone bug) | ready-for-agent | — | — |
 | 22 | [TASK-00300](00300-TASK.md) | Place generated URL query parameters before fragments | — (standalone bug) | ready-for-agent | — | — |
 | 23 | [TASK-00301](00301-TASK.md) | Cache shared container results even when null | — (standalone bug) | ready-for-agent | — | — |
@@ -142,6 +141,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 16 | [TASK-00294](00294-TASK.md) | Preserve text-only mail through Laravel | — (standalone bug) | done | — | [PR #429](https://github.com/johnnickell/fight-common/pull/429) |
 | 17 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | — (standalone bug) | done | — | [PR #430](https://github.com/johnnickell/fight-common/pull/430) |
 | 18 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | — (standalone bug) | done | — | [PR #431](https://github.com/johnnickell/fight-common/pull/431) |
+| 19 | [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | — (standalone bug) | done | — | [PR #433](https://github.com/johnnickell/fight-common/pull/433) |
 | 21 | [TASK-00299](00299-TASK.md) | Register Symfony validation once under autoconfiguration | — (standalone bug) | done | — | [PR #434](https://github.com/johnnickell/fight-common/pull/434) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
