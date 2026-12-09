@@ -39,23 +39,26 @@ data. Common does not convert jobs, alter queue tables or undo handler effects.
 
 ## Oracle MySQL Event Sourcing identity migration
 
-On Oracle MySQL, the DBAL Event Store, publication cursor and projection checkpoint schemas require **8.4 or
-later**. MariaDB and other backends keep their existing comparisons. Four `VARCHAR(255)` columns use
-`utf8mb4_0900_bin`: `aggregate_name` and `aggregate_identifier` in `event_store_events`, `publication_name` in
-`publication_cursors`, and `projector_name` in `projection_checkpoints` (use your actual physical table names).
+On Oracle MySQL, the DBAL Event Store, publication cursor, publication failure recorder and projection checkpoint
+schemas require **8.4 or later**. MariaDB and other backends keep their existing comparisons. Six `VARCHAR(255)`
+columns use `utf8mb4_0900_bin`: `aggregate_name` and `aggregate_identifier` in `event_store_events`,
+`publication_name` in `publication_cursors`, `publication_failures` and `publication_handler_failures`, and
+`projector_name` in `projection_checkpoints` (use your actual physical table names).
 The new collation distinguishes case, accents and trailing spaces. `utf8mb4_bin` is not equivalent.
 
 Before switching, stop event writers, publishers and projectors. Take and verify a backup that includes the
-position allocator and both progress tables. Check exact keys, stream versions and saved positions against
-trusted records and worker configuration; surviving rows cannot prove that the old collation never combined
-identities. If histories or progress may have been combined, keep the affected work stopped for operator
-reconciliation. Follow the [Event Sourcing preflight, DDL and verification steps](docs/event-sourcing.md#upgrade-mysql-stream-and-worker-identity-columns).
+position allocator, both progress tables and both diagnostic tables. Check exact keys, stream versions, saved
+positions and diagnostics against trusted records and worker configuration; surviving rows cannot prove that the
+old collation never combined identities or blocked a diagnostic. Keep affected work stopped for operator
+reconciliation if you suspect either. Follow the steps for [stream and worker keys](docs/event-sourcing.md#upgrade-mysql-stream-and-worker-identity-columns)
+and [both failure tables and their foreign key](docs/event-sourcing.md#upgrade-mysql-publication-failure-keys).
 `install()` creates missing tables; it does not change existing columns. Common does not split streams, replay
 events, rewrite history or reset progress for this upgrade.
 
-Before reopening writes, verify keys, indexes, versions and positions against the backup. MySQL DDL commits
-implicitly. Before new writes or progress, use the verified pre-change backup if you need to restore the old
-schema and data. After 2.0 has written data or advanced progress, do not switch back or restore blindly: a
+Before reopening writes, verify keys, indexes, versions, positions and stored diagnostics against the backup,
+and verify the restored foreign key. MySQL DDL commits implicitly. Before new writes or progress, use the verified
+pre-change backup if you need to restore the old schema and data. After 2.0 has written data or advanced progress,
+do not switch back or restore blindly: a
 coarser comparison can merge identities or reject new rows, and restoring the backup can discard later work.
 Keep writers stopped until the application owner reconciles that data and any effects already delivered.
 

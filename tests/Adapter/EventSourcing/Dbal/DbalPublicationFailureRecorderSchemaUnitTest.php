@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Table;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationFailureRecorderSchema;
@@ -48,6 +49,7 @@ final class DbalPublicationFailureRecorderSchemaUnitTest extends UnitTestCase
             ));
         }
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         $connection->shouldReceive('createSchemaManager')->once()->andReturn($schemaManager);
         (new DbalPublicationFailureRecorderSchema(new DbalPublicationFailureTables('Order', 'Group')))->install($connection);
     }
@@ -58,6 +60,7 @@ final class DbalPublicationFailureRecorderSchemaUnitTest extends UnitTestCase
         $schemaManager->shouldReceive('listTableNames')->once()->andReturn(['"Order"', '`Group`']);
         $schemaManager->shouldNotReceive('createTable');
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         $connection->shouldReceive('createSchemaManager')->once()->andReturn($schemaManager);
         (new DbalPublicationFailureRecorderSchema(new DbalPublicationFailureTables('Order', 'Group')))->install($connection);
     }

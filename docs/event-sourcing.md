@@ -204,9 +204,10 @@ publication-failure pair adds the same case-insensitive collision rule as the Ev
 
 ## Upgrade MySQL stream and worker identity columns
 
-The DBAL event store, publication cursor, and projection checkpoint schemas require **Oracle MySQL 8.4 or later**
-on Oracle MySQL. MariaDB and other backends keep their existing database comparisons. The four MySQL identity
-columns remain `VARCHAR(255)` and use `utf8mb4_0900_bin` to distinguish case, accents, and trailing spaces.
+The DBAL event store, publication cursor, publication failure recorder, and projection checkpoint schemas require
+**Oracle MySQL 8.4 or later** on Oracle MySQL. MariaDB and other backends keep their existing database comparisons.
+The MySQL identity columns remain `VARCHAR(255)` and use `utf8mb4_0900_bin` to distinguish case, accents, and
+trailing spaces. For the two failure tables, also follow the [foreign-key upgrade](#upgrade-mysql-publication-failure-keys).
 The older `utf8mb4_bin` collation ignores trailing spaces and is not a substitute.
 
 - **Install:** Call `install($connection)`. It rejects older Oracle MySQL servers before issuing DDL and creates
@@ -270,6 +271,55 @@ Recheck column and index definitions, exact stored keys and event versions, glob
 allocator), and both sets of saved worker positions against the backup before restarting. If any check fails,
 leave writers and workers stopped and resolve the discrepancy with the backup. This changes comparison and
 indexing only; it does not replay events, rewrite history, or reset progress.
+
+## Upgrade MySQL publication failure keys
+
+Both diagnostic tables use the publication cursor's exact comparison for `publication_name`. Upgrade them together:
+`publication_handler_failures` references `publication_failures` on `(publication_name, global_position)`.
+`install()` does not migrate existing tables. This procedure applies only to Oracle MySQL 8.4 or later.
+
+1. Stop all writers to both failure tables, including publication workers. Take and verify a backup of both tables
+   with their definitions and full rows. Use `SHOW CREATE TABLE` to identify the actual table names, column attributes,
+   indexes and foreign-key name and actions. The example assumes the shipped `utf8mb4` definitions and only the
+   shipped foreign key. Review a character-set conversion or custom dependencies separately before proceeding.
+2. Compare the saved diagnostic keys (`HEX(publication_name)` and `global_position`) with configured publication names,
+   cursor positions and incident records. A case-insensitive key could block a second diagnostic at the same position;
+   surviving rows cannot prove that no record was missed. If diagnostics may be missing, keep affected workers stopped
+   for operator reconciliation. The migration cannot recreate a diagnostic that was never stored.
+3. Run the query below with your actual table names. It must return no rows. An older foreign key may have accepted
+   a handler linked to a parent with different name bytes. If the query finds any, stop and resolve those links with
+   trusted records before changing the schema; do not lower-case names, delete rows or guess the intended links.
+
+```sql
+SELECT HEX(handler.publication_name), handler.global_position, handler.handler_position
+FROM `publication_handler_failures` AS handler
+LEFT JOIN `publication_failures` AS failure
+  ON CAST(handler.publication_name AS BINARY) = CAST(failure.publication_name AS BINARY)
+  AND handler.global_position = failure.global_position
+WHERE failure.publication_name IS NULL;
+```
+
+In the maintenance window, replace the example `existing_fk_name` with the name from `SHOW CREATE TABLE`, and
+use the configured table names. Drop the foreign key, modify both columns, then restore the same foreign key
+with its original actions (`ON DELETE CASCADE` in the shipped schema). Leave foreign-key checks enabled.
+
+```sql
+ALTER TABLE `publication_handler_failures` DROP FOREIGN KEY `existing_fk_name`;
+ALTER TABLE `publication_failures`
+    MODIFY `publication_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+ALTER TABLE `publication_handler_failures`
+    MODIFY `publication_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+ALTER TABLE `publication_handler_failures`
+    ADD CONSTRAINT `existing_fk_name` FOREIGN KEY (`publication_name`, `global_position`)
+    REFERENCES `publication_failures` (`publication_name`, `global_position`) ON DELETE CASCADE;
+```
+
+Before resuming writes, compare all saved event and handler rows with the backup, including exact name bytes,
+positions and diagnostic text. Confirm both collations, primary keys and the restored foreign key and delete rule
+with `SHOW CREATE TABLE`, and rerun the exact-link query. MySQL DDL commits implicitly. If a step or check fails,
+keep writes stopped; resolve the discrepancy or restore both tables from the verified backup before resuming.
+After new writes, do not blindly restore or revert the collation: that can discard new diagnostics or collide with
+newly distinct keys.
 
 ## Migrate durable names and event schemas
 
@@ -537,9 +587,10 @@ selected storage means zero there, not recovered publication progress: switching
 
 Cursor loads, monotonic saves and duplicate-key recovery all use the selected cursor table. Parent and ordered
 handler snapshots are recorded atomically under their selected names; recording failure rolls back the attempt,
-and retries retain the first evidence per publication name/global position. Stable identities, stored columns,
-bounded diagnostics and delivery semantics below are unchanged. There is no new reset, automatic replay,
-exactly-once guarantee or public query.
+and retries retain the first evidence per publication name/global position. On Oracle MySQL, both diagnostic
+columns compare publication names exactly, like the cursor. See [the upgrade steps](#upgrade-mysql-publication-failure-keys)
+for existing tables. Stored columns, bounded diagnostics and delivery semantics below are unchanged. There is
+no new reset, automatic replay, exactly-once guarantee or public query.
 
 ### Poll and diagnose
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema;
 
 /**
@@ -24,11 +25,11 @@ final readonly class DbalPublicationFailureRecorderSchema
     /**
      * Returns the publication-failure schema definition
      */
-    public function schema(): Schema
+    public function schema(?AbstractPlatform $platform = null): Schema
     {
         $schema = new Schema();
         $failureTable = $schema->createTable($this->tables->failureTable()->schemaName());
-        $failureTable->addColumn('publication_name', 'string', ['length' => 255]);
+        DbalEventIdentityColumn::addTo($failureTable, 'publication_name', $platform);
         $failureTable->addColumn('aggregate_name', 'string', ['length' => 255]);
         $failureTable->addColumn('aggregate_identifier', 'string', ['length' => 1024]);
         $failureTable->addColumn('event_name', 'string', ['length' => 255]);
@@ -40,7 +41,7 @@ final readonly class DbalPublicationFailureRecorderSchema
         $failureTable->setPrimaryKey(['publication_name', 'global_position']);
 
         $handlerFailureTable = $schema->createTable($this->tables->handlerFailureTable()->schemaName());
-        $handlerFailureTable->addColumn('publication_name', 'string', ['length' => 255]);
+        DbalEventIdentityColumn::addTo($handlerFailureTable, 'publication_name', $platform);
         $handlerFailureTable->addColumn('global_position', 'bigint');
         $handlerFailureTable->addColumn('handler_position', 'integer');
         $handlerFailureTable->addColumn('callable_description', 'text');
@@ -67,8 +68,9 @@ final readonly class DbalPublicationFailureRecorderSchema
      */
     public function install(Connection $connection): void
     {
+        $platform = DbalEventIdentityColumn::installationPlatform($connection);
         $schemaManager = $connection->createSchemaManager();
-        $schema = $this->schema();
+        $schema = $this->schema($platform);
 
         // PostgreSQL reports case-sensitive names with DBAL quoting markers.
         $existingTables = array_map(

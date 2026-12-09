@@ -14,6 +14,7 @@ use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationFailureTables;
 use Fight\Test\Common\TestCase\EventSourcing\DbalPublicationFailureRecorderConformanceTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Class MysqlDbalPublicationFailureRecorderTest
@@ -24,6 +25,44 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('server-database')]
 final class MysqlDbalPublicationFailureRecorderTest extends DbalPublicationFailureRecorderConformanceTestCase
 {
+    #[TestWith([false], 'installed schema')]
+    #[TestWith([true], 'generated DDL')]
+    public function test_that_mysql_failure_names_are_exact_and_retries_keep_first_evidence(bool $generateDdl): void
+    {
+        $connection = $this->createConnection();
+        $tables = new DbalPublicationFailureTables('exact_publication_failure', 'exact_publication_handler');
+        $schema = new DbalPublicationFailureRecorderSchema($tables);
+        $recorder = new DbalPublicationFailureRecorder($connection, $tables);
+
+        try {
+            if ($generateDdl) {
+                foreach ($schema->schema()->toSql($connection->getDatabasePlatform()) as $statement) {
+                    $connection->executeStatement($statement);
+                }
+            } else {
+                $schema->install($connection);
+            }
+
+            $recorder->record($this->failure(publicationName: 'orders', aggregateIdentifier: 'lower-order'));
+            $recorder->record($this->failure(publicationName: 'Orders', aggregateIdentifier: 'upper-order', firstHandlerPosition: 2));
+            $recorder->record($this->failure(publicationName: 'orders ', aggregateIdentifier: 'spaced-order', firstHandlerPosition: 4));
+            $recorder->record($this->failure(publicationName: 'orders', aggregateIdentifier: 'replacement-order', firstHandlerPosition: 6));
+
+            self::assertSame(
+                [['Orders', 'upper-order'], ['orders', 'lower-order'], ['orders ', 'spaced-order']],
+                $connection->fetchAllNumeric('SELECT publication_name, aggregate_identifier FROM exact_publication_failure ORDER BY CAST(publication_name AS BINARY)'),
+            );
+            self::assertSame(
+                [['Orders', 2], ['Orders', 3], ['orders', 0], ['orders', 1], ['orders ', 4], ['orders ', 5]],
+                $connection->fetchAllNumeric('SELECT publication_name, handler_position FROM exact_publication_handler ORDER BY CAST(publication_name AS BINARY), handler_position'),
+            );
+        } finally {
+            $connection->executeStatement('DROP TABLE IF EXISTS exact_publication_handler');
+            $connection->executeStatement('DROP TABLE IF EXISTS exact_publication_failure');
+            $connection->close();
+        }
+    }
+
     /**
      * Refuses to count another writer's uncommitted handler evidence
      */
