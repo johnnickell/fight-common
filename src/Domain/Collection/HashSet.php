@@ -407,8 +407,8 @@ final class HashSet implements Set
              * @var SetBucketChain $chain
              */
             foreach ($buckets as $chain) {
-                for ($chain->rewind(); $chain->valid(); $chain->next()) {
-                    yield $index => $chain->current();
+                foreach ($chain->items() as $item) {
+                    yield $index => $item;
                     $index++;
                 }
             }
