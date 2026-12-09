@@ -78,7 +78,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | done | — |
 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | done | — |
 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | ready-for-agent | — |
-| [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | in-progress | — |
+| [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | done | — |
 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | ready-for-agent | — |
 | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | ready-for-agent | — |
