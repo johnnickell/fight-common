@@ -30,7 +30,11 @@ def tree(path, exclude=None, seen=None):
     seen = seen | {path}
     mode = stat.S_IMODE(info.st_mode)
     if path.is_symlink():
-        target = path.resolve(strict=True)
+        try:
+            target = path.resolve(strict=True)
+        except RuntimeError:
+            # Python 3.12 and earlier report symlink loops as RuntimeError, not OSError.
+            raise Hold('Cyclic input link') from None
         return digest(['link', mode, os.readlink(path), tree(target, seen=seen)])
     if path.is_dir():
         return digest(['directory', mode, [(child.name, tree(child, exclude, seen))
@@ -135,6 +139,7 @@ def main(root):
         require(planning == tree(root / 'planning'), 'Planning changed during validation')
         reason = 'Explicit --force' if force else 'No qualifying successful receipt'
         if not force and cache.is_file():
+            check = 'cache pointer and original receipt'
             try:
                 pointer = json.loads(cache.read_text())
                 require(isinstance(pointer, dict) and isinstance(pointer.get('receipt'), str), 'Invalid cache pointer')
@@ -145,22 +150,26 @@ def main(root):
                         and evidence.get('verification_exit', 0) == 0, 'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
                 # Check ownership and the running services before reading mutable source trees.
+                check = 'runtime fingerprint'
                 _, runtime_fingerprint = runtime(root, config)
+                check = 'source fingerprint'
                 source_fingerprint = source(root, config)
                 require(evidence['source'] == source_fingerprint, 'Source/dependencies/instructions changed')
+                check = 'runtime fingerprint'
                 require(evidence['runtime'] == runtime_fingerprint, 'Runtime/environment/database changed')
+                check = 'generated artifacts and original log'
                 require(evidence['outputs'] == artifacts(root, config), 'Generated artifacts changed or missing')
                 require(evidence['log_sha256'] == tree(receipt.parent / 'build.log'), 'Original evidence changed')
+                check = 'input stability during reuse'
                 require(source_fingerprint == source(root, config) and runtime_fingerprint == runtime(root, config)[1],
                         'Inputs changed during reuse checks')
                 require(planning == tree(root / 'planning'), 'Planning changed during reuse checks')
                 checkpoint()
                 print('Planning validated freshly. Application gate reused: ' + str(receipt), flush=True)
                 return 0
-            except subprocess.TimeoutExpired:
-                reason = 'Cache qualification timed out'
-            except (Hold, OSError, ValueError, KeyError) as error:
-                reason = str(error)
+            except (Hold, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                # Qualification errors can include private paths or runtime arguments.
+                reason = f'Cache qualification failed: {check} ({type(error).__name__})'
         checkpoint()
         cache.unlink(missing_ok=True)
         print('Build cache miss: ' + reason, flush=True)
