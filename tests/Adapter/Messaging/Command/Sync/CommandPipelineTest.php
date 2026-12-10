@@ -10,6 +10,7 @@ use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use Mockery;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -104,6 +105,35 @@ class CommandPipelineTest extends UnitTestCase
         $pipeline->dispatch(CommandMessage::create(new SamplePipelineCommand()));
 
         self::assertSame(['second', 'first', 'bus'], $calls);
+    }
+
+    public function test_that_nested_dispatch_runs_both_messages_through_the_filters_and_bus(): void
+    {
+        $outerMessage = CommandMessage::create(new SamplePipelineCommand());
+        $innerMessage = CommandMessage::create(new SamplePipelineCommand());
+        $commandBus = $this->mock(SynchronousCommandBus::class);
+        $pipeline = new CommandPipeline($commandBus);
+        $remainingFilter = $this->mock(CommandFilter::class);
+        $nestedFilter = $this->mock(CommandFilter::class);
+        $pipeline->addFilter($remainingFilter);
+        $pipeline->addFilter($nestedFilter);
+
+        $continue = static fn(CommandMessage $message, callable $next) => $next($message);
+        $nestedFilter->shouldReceive('process')->once()->with($outerMessage, Mockery::type('callable'))
+            ->globally()->ordered()->andReturnUsing(static function (CommandMessage $message, callable $next) use ($pipeline, $innerMessage): void {
+                $pipeline->dispatch($innerMessage);
+                $next($message);
+            });
+        $nestedFilter->shouldReceive('process')->once()->with($innerMessage, Mockery::type('callable'))
+            ->globally()->ordered()->andReturnUsing($continue);
+        $remainingFilter->shouldReceive('process')->once()->with($innerMessage, Mockery::type('callable'))
+            ->globally()->ordered()->andReturnUsing($continue);
+        $commandBus->shouldReceive('dispatch')->once()->with($innerMessage)->globally()->ordered();
+        $remainingFilter->shouldReceive('process')->once()->with($outerMessage, Mockery::type('callable'))
+            ->globally()->ordered()->andReturnUsing($continue);
+        $commandBus->shouldReceive('dispatch')->once()->with($outerMessage)->globally()->ordered();
+
+        $pipeline->dispatch($outerMessage);
     }
 }
 
