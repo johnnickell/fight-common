@@ -76,6 +76,9 @@ def validate_build_job(build: dict[str, Any], workflow: dict[str, Any]) -> None:
     if build.get("permissions") != {"contents": "read"}:
         fail("build job permissions must be exactly {contents: read}")
 
+    if "if" in build:
+        fail("build job must use the default success condition for docs validation (omit if)")
+
     build_steps = steps(build, "build")
     if len(build_steps) != 3:
         fail("build job must contain only checkout, docs validation, and artifact upload")
