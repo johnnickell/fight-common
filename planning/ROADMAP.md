@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00310](tasks/00310-TASK.md) | Replay event streams without holding two full copies | in-progress | — |
+| Ready Frontier | [TASK-00308](tasks/00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
