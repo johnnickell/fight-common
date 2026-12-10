@@ -134,7 +134,11 @@ For get/update/cancel, `Mcp-Name` mirrors the exact `params.taskId` and `Mcp-Met
 mismatched and invalid fields follow the same safe header-mismatch rules as existing Tool mirrors, before admission
 or mutation. Origin/POST/media negotiation, request byte/depth bounds and OAuth/authentication composition remain
 unchanged. Protocol results are not JSend. Update/cancel use supplier-owned independent mutation grants, not generic
-Task-read access. Their empty complete acknowledgments do not prove consumer continuation or actual stopping.
+Task-read access. After request validation and before dispatching either command, the server checks that the exact
+success acknowledgment, including the request ID and server metadata, fits its byte budgets. If it does not fit,
+the server returns a sanitized internal error without dispatching the command. A fitting acknowledgment is returned
+only after the command succeeds. It does not prove consumer continuation or actual stopping, and this check does
+not guarantee network delivery.
 
 ## Failure and reconnect recovery
 

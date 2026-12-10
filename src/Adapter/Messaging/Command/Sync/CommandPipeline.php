@@ -55,8 +55,14 @@ final class CommandPipeline implements SynchronousCommandBus, CommandFilter
      */
     public function dispatch(CommandMessage $commandMessage): void
     {
+        $previousStack = $this->executionStack;
         $this->executionStack = clone $this->filters;
-        $this->pipe($commandMessage);
+
+        try {
+            $this->pipe($commandMessage);
+        } finally {
+            $this->executionStack = $previousStack;
+        }
     }
 
     /**

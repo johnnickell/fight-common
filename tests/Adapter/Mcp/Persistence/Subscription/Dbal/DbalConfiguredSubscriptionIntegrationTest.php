@@ -22,6 +22,8 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -92,8 +94,13 @@ final class DbalConfiguredSubscriptionIntegrationTest extends UnitTestCase
     }
 
     #[DataProvider('selections')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function test_that_each_selection_owns_registration_capacity_renewal_closure_and_expiry(string $backend, array $selection): void
     {
+        // Keep the same-second renewal and no-op independent of wall-clock rollover.
+        require dirname(__DIR__, 5).'/Fixture/Mcp/subscription-renewal-clock.php';
+
         $connection = $this->database($backend);
         $tables = new DbalSubscriptionTables(...$selection);
         $schema = new DbalSubscriptionSchema(tables: $tables);
@@ -138,11 +145,16 @@ final class DbalConfiguredSubscriptionIntegrationTest extends UnitTestCase
         self::assertSame($beforeWrongOwner, $connection->fetchAllAssociative('SELECT * FROM '.$registrationName.' ORDER BY registration_id'));
 
         $subscriptionStore = new DbalSubscriptionStore(connection: $connection, maxActive: 2, tables: $tables);
-        $subscriptionStore->heartbeat(self::id(1), self::id(90), 101, 106);
-        $subscriptionStore->heartbeat(self::id(1), self::id(90), 101, 106);
-        $renewed = $connection->fetchAssociative('SELECT observed_at, expires_at FROM '.$registrationName.' WHERE registration_id = ?', [self::id(1)]);
-        self::assertSame(101, (int) $renewed['observed_at']);
-        self::assertSame(106, (int) $renewed['expires_at']);
+        for ($renewal = 0; $renewal < 2; ++$renewal) {
+            $subscriptionStore->heartbeat(self::id(1), self::id(90), 101, 106);
+            $renewed = $readerConnection->fetchAssociative('SELECT owner, observed_at, expires_at FROM '.$registrationName.' WHERE registration_id = ?', [self::id(1)]);
+            self::assertIsArray($renewed);
+            self::assertSame(self::id(90), $renewed['owner']);
+            self::assertSame(101, (int) $renewed['observed_at']);
+            self::assertSame(106, (int) $renewed['expires_at']);
+        }
+
+
         $connection->beginTransaction();
         $connection->insert($registrationName, self::row(3));
         $nestedStore = new DbalSubscriptionStore(connection: $connection, maxActive: 2, tables: $tables);
