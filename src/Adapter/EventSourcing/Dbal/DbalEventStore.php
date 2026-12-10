@@ -202,7 +202,7 @@ final readonly class DbalEventStore implements EventStore
      */
     public function readStream(StreamId $streamId): iterable
     {
-        $records = $this->connection->fetchAllAssociative(
+        $result = $this->connection->executeQuery(
             sprintf(
                 'SELECT * FROM %s %s',
                 $this->eventTable,
@@ -211,8 +211,12 @@ final readonly class DbalEventStore implements EventStore
             [$streamId->aggregateName(), $streamId->identifier()]
         );
 
-        foreach ($records as $record) {
-            yield $this->hydrate($record);
+        try {
+            while (false !== ($record = $result->fetchAssociative())) {
+                yield $this->hydrate($record);
+            }
+        } finally {
+            $result->free();
         }
     }
 
