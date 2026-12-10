@@ -82,7 +82,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | ready-for-agent | — |
 | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | ready-for-agent | — |
-| [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | ready-for-agent | — |
+| [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | in-progress | — |
 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | ready-for-agent | — |
 | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | ready-for-agent | — |
 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | ready-for-agent | — |

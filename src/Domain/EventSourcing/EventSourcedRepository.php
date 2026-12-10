@@ -8,6 +8,7 @@ use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Identity\Identifier;
 use Fight\Common\Domain\Messaging\Event\Event;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
+use Generator;
 
 /**
  * Class EventSourcedRepository
@@ -31,23 +32,21 @@ final readonly class EventSourcedRepository
     public function find(Identifier $id): ?EventSourcedAggregate
     {
         $streamId = new StreamId($this->definition->name(), $id->toString());
-        $events = [];
+        $events = $this->streamEvents($streamId);
 
-        foreach ($this->eventStore->readStream($streamId) as $storedEvent) {
-            /**
-             * @var Event $event
-             */
-            $event = $storedEvent->message()->payload();
-            $events[] = $event;
-        }
-
-        if ([] === $events) {
+        if (!$events->valid()) {
             return null;
         }
 
         $aggregateClass = $this->definition->aggregateClass();
+        $aggregate = $aggregateClass::reconstitute($events);
 
-        return $aggregateClass::reconstitute($events);
+        // Preserve read and hydration failures even if reconstitution returns before consuming all events.
+        while ($events->valid()) {
+            $events->next();
+        }
+
+        return $aggregate;
     }
 
     /**
@@ -77,5 +76,21 @@ final readonly class EventSourcedRepository
         $expectedVersion = $aggregate->version() - count($events);
 
         $this->eventStore->append($streamId, $expectedVersion, $messages);
+    }
+
+    /**
+     * Returns plain event payloads in stream order
+     *
+     * @return Generator<int, Event>
+     */
+    private function streamEvents(StreamId $streamId): Generator
+    {
+        foreach ($this->eventStore->readStream($streamId) as $storedEvent) {
+            /**
+             * @var Event $event
+             */
+            $event = $storedEvent->message()->payload();
+            yield $event;
+        }
     }
 }

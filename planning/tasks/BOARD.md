@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | ready-for-agent | — |
+| Active Work | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
@@ -43,7 +43,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 29 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | — (standalone bug) | ready-for-agent | — | — |
 | 30 | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | — (standalone bug) | ready-for-agent | — | — |
 | 31 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | — (standalone bug) | ready-for-agent | — | — |
-| 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | ready-for-agent | — | — |
 | 33 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | — (standalone bug) | ready-for-agent | — | — |
 | 34 | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | — (standalone bug) | ready-for-agent | — | — |
 | 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | ready-for-agent | — | — |

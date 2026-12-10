@@ -13,6 +13,7 @@ use Fight\Common\Domain\EventSourcing\EventMapping;
 use Fight\Common\Domain\EventSourcing\EventSourcedAggregate;
 use Fight\Common\Domain\EventSourcing\EventSourcedRepository;
 use Fight\Common\Domain\EventSourcing\EventStore;
+use Fight\Common\Domain\EventSourcing\StoredEvent;
 use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Identity\Identifier;
 use Fight\Common\Domain\Identity\UniqueId;
@@ -175,6 +176,64 @@ class EventSourcedRepositoryTest extends UnitTestCase
         self::assertSame('restored', $aggregate->name());
         self::assertSame(3, $aggregate->version());
         self::assertSame([], $aggregate->releaseEvents());
+    }
+
+    public function test_that_find_starts_replaying_before_reading_the_rest_of_the_stream(): void
+    {
+        $id = RepositoryAggregateId::fromString('6ff84280-669f-40ba-b974-dc27587b17aa');
+        $streamId = new StreamId('orders', $id->toString());
+        $eventStore = $this->mock(EventStore::class);
+        $eventStore->shouldReceive('readStream')->once()->andReturnUsing(static function () use ($streamId): iterable {
+            yield new StoredEvent(
+                $streamId,
+                'orders.renamed',
+                1,
+                1,
+                1,
+                EventMessage::create(new RepositoryAggregateRenamed('out of order')),
+            );
+
+            self::fail('The aggregate must reject this first event before the store reads another.');
+        });
+        $aggregateRepository = new EventSourcedRepository(
+            $eventStore,
+            new AggregateDefinition('orders', RepositoryAggregate::class),
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Aggregate history must begin with its creation event.');
+
+        $aggregateRepository->find($id);
+    }
+
+    public function test_that_find_propagates_a_read_failure_after_a_prefix_only_reconstitution(): void
+    {
+        $id = RepositoryAggregateId::fromString('6ff84280-669f-40ba-b974-dc27587b17aa');
+        $streamId = new StreamId('orders', $id->toString());
+        $failure = new RuntimeException('Stream read failed after the first event.');
+        $eventStore = $this->mock(EventStore::class);
+        $eventStore->shouldReceive('readStream')->once()->andReturnUsing(
+            static function () use ($id, $streamId, $failure): iterable {
+                yield new StoredEvent(
+                    $streamId,
+                    'orders.created',
+                    1,
+                    1,
+                    1,
+                    EventMessage::create(new RepositoryAggregateCreated($id, 'first')),
+                );
+
+                throw $failure;
+            },
+        );
+        $aggregateRepository = new EventSourcedRepository(
+            $eventStore,
+            new AggregateDefinition('orders', UnconfiguredAggregate::class),
+        );
+
+        $this->expectExceptionObject($failure);
+
+        $aggregateRepository->find($id);
     }
 
     public function test_that_find_returns_null_for_an_empty_stable_stream_without_reconstituting(): void
@@ -422,6 +481,12 @@ final class UnconfiguredAggregate implements EventSourcedAggregate
 
     public static function reconstitute(iterable $events): static
     {
-        throw new RuntimeException('Not needed by this test.');
+        foreach ($events as $event) {
+            if ($event instanceof RepositoryAggregateCreated) {
+                return new static($event->id);
+            }
+        }
+
+        throw new RuntimeException('Expected a creation event.');
     }
 }
