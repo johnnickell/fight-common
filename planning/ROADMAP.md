@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00311](tasks/00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | ready-for-agent | — |
+| Active Work | [TASK-00314](tasks/00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
