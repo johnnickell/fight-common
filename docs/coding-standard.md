@@ -145,9 +145,29 @@ The published consumer defaults remain governed by the
 [compatibility contract](https://github.com/johnnickell/fight-common/blob/develop/planning/adr/0004-coding-standard-compatibility.md);
 this repository's stricter composition does not silently tighten those defaults.
 
-Run `python3 scripts/qualify_phpcs_enforcement.py` from the checkout with Docker and the `fight-common` PHP
-image available to verify compliant source, rejected inline/misaligned docblocks, ineffective suppression
-annotations and exact, repeatable formatter output against real PHPCS/PHPCBF execution. This explicit maintainer qualification stays outside the default product build.
+Run `./bin/qualify-phpcs-enforcement` after preparing dependencies in the selected checkout. It uses the native
+Docker CLI and a local PHP image (`fight-common` by default). If you prepared an isolated checkout with
+`./bin/build`, set `FIGHT_COMMON_PHP_IMAGE` to that checkout's `<compose-project>-php` image. The qualifier
+neither pulls images nor mounts the Docker socket. It checks accepted source, rejected inline and misaligned
+docblocks, line-length warnings, ineffective suppression annotations, and byte-exact, repeatable formatter
+output. Each PHPCS or PHPCBF call uses stdin, a read-only checkout mount and a 60-second timeout.
+This standalone check stays outside the default product build.
+
+The qualifier runs on host PHP 8.5 or newer with JSON and process support. It prefers compatible `php` on
+`PATH` and runs without a PHP ini file or host Composer dependencies. If no installed PHP qualifies, prepare
+the fallback explicitly from the checkout, then retry:
+
+```sh
+./bin/host-php --setup
+./bin/qualify-phpcs-enforcement
+```
+
+Setup supports macOS and Linux on ARM64 and x86-64. It requires a POSIX shell, standard file utilities,
+`curl` with HTTPS access to `dl.static-php.dev`, `tar` with gzip support, and `sha256sum` or `shasum`.
+It verifies the pinned Static PHP CLI archive and executable before installation. Use a private,
+user-owned cache under `$XDG_CACHE_HOME` (absolute path) or `$HOME/.cache`. A valid bootstrap is reused
+offline; each fallback dispatch rechecks the executable's SHA-256 and CLI capabilities. The qualifier never
+downloads or repairs PHP. On other hosts, install a compatible PHP CLI on `PATH`.
 
 Fight Common owns behavioral fixtures for the published standard:
 
