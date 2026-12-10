@@ -87,7 +87,12 @@ focused test commands; do not run those against the same resources while a build
 After planning, a normal build checks for reuse before preparation. A hit may query Docker and probe
 running services, but does not build images, start services, run Composer update, or rerun the gate.
 Stopped or unavailable services cannot qualify. A miss reports its reason, then runs the usual preparation
-and full gate. `--force` skips reuse and invalidates the pointer before fresh execution; failures never
+and full gate. If initial source or runtime fingerprinting fails after preparation, the gate still runs.
+The receipt keeps the gate's actual `exit`, records a safe `verification_error` and publishes no cache
+pointer. If the gate passed, `verification_exit` and `./bin/build` still report failure because tested
+content could not be verified. A nonzero gate exit keeps its original status. This receipt alone is not
+verified evidence; see [Testing](standards/Testing.md#local-acceptance-and-hosted-delivery) for separately
+established evidence. `--force` skips reuse and invalidates the pointer before fresh execution; failures never
 publish a success. Runtime recreation invalidates reuse even when image layers are cached. Report fresh
 planning separately from the named original application receipt. A cache hit is not independent Review or QA
 acceptance and does not authorize publication or merge.
