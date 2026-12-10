@@ -13,6 +13,7 @@ use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Result;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStoreTables;
 use Fight\Common\Domain\EventSourcing\EventMapper;
@@ -26,7 +27,9 @@ use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use InvalidArgumentException;
+use JsonException;
 use LogicException;
+use RuntimeException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -254,21 +257,16 @@ final class DbalEventStoreUnitTest extends UnitTestCase
     {
         $connection = $this->sqliteConnection(2);
         $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(0);
-        $record = [
-            'aggregate_name' => 'order',
-            'aggregate_identifier' => 'order-42',
-            'event_name' => 'orders.placed',
-            'schema_version' => 1,
-            'stream_version' => 1,
-            'global_position' => 4,
-            'payload' => json_encode(['order_id' => 'order-42'], JSON_THROW_ON_ERROR),
-            'message_id' => '6ba7b847-9dad-11d1-80b4-00c04fd430c8',
-            'message_timestamp' => '2026-08-02T10:15:00.000018+00:00',
-            'message_meta' => json_encode(['trace' => 'test'], JSON_THROW_ON_ERROR),
-        ];
+        $record = $this->streamRecord();
+        $result = $this->mock(Result::class);
+        $result->shouldReceive('fetchAssociative')->twice()->andReturn($record, false);
+        $result->shouldReceive('free')->once();
+        $connection->shouldReceive('executeQuery')->once()->with(
+            'SELECT * FROM "event_store_events" WHERE aggregate_name = ? AND aggregate_identifier = ? ORDER BY stream_version ASC',
+            ['order', 'order-42'],
+        )->andReturn($result);
         $connection->shouldReceive('isTransactionActive')->andReturnFalse();
         $connection->shouldReceive('isAutoCommit')->andReturnTrue();
-        $connection->shouldReceive('fetchAllAssociative')->once()->andReturn([$record]);
         $connection->shouldReceive('fetchAllAssociative')->once()->with(
             'SELECT * FROM "event_store_events" WHERE global_position > ? ORDER BY global_position ASC LIMIT ?',
             [0, 10],
@@ -281,6 +279,52 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         self::assertSame(4, $events[0]->globalPosition());
         self::assertSame(['order_id' => 'order-42'], $events[0]->message()->payload()->toArray());
         self::assertSame(4, [...$eventStore->readAllAfter(0, 10)][0]->globalPosition());
+    }
+
+    public function test_that_stream_read_releases_its_result_when_the_consumer_stops_after_one_event(): void
+    {
+        $connection = $this->sqliteConnection();
+        $result = $this->mock(Result::class);
+        $result->shouldReceive('fetchAssociative')->once()->andReturn($this->streamRecord());
+        $result->shouldReceive('free')->once();
+        $connection->shouldReceive('executeQuery')->once()->andReturn($result);
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        foreach ($eventStore->readStream(new StreamId('order', 'order-42')) as $storedEvent) {
+            self::assertSame(4, $storedEvent->globalPosition());
+            break;
+        }
+    }
+
+    public function test_that_stream_read_releases_its_result_on_invalid_payload_json(): void
+    {
+        $connection = $this->sqliteConnection();
+        $result = $this->mock(Result::class);
+        $record = $this->streamRecord();
+        $record['payload'] = '{';
+        $result->shouldReceive('fetchAssociative')->once()->andReturn($record);
+        $result->shouldReceive('free')->once();
+        $connection->shouldReceive('executeQuery')->once()->andReturn($result);
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        $this->expectException(JsonException::class);
+
+        [...$eventStore->readStream(new StreamId('order', 'order-42'))];
+    }
+
+    public function test_that_stream_read_releases_its_result_on_a_failed_fetch(): void
+    {
+        $connection = $this->sqliteConnection();
+        $result = $this->mock(Result::class);
+        $failure = new RuntimeException('fetch failed');
+        $result->shouldReceive('fetchAssociative')->once()->andThrow($failure);
+        $result->shouldReceive('free')->once();
+        $connection->shouldReceive('executeQuery')->once()->andReturn($result);
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        $this->expectExceptionObject($failure);
+
+        [...$eventStore->readStream(new StreamId('order', 'order-42'))];
     }
 
     public function test_that_the_global_feed_rejects_negative_limits_before_querying(): void
@@ -411,6 +455,23 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         foreach (['exact', 'version', 'identity', 'unrelated'] as $outcome) {
             yield $outcome => [$outcome];
         }
+    }
+
+    /** @return array<string, mixed> */
+    private function streamRecord(): array
+    {
+        return [
+            'aggregate_name' => 'order',
+            'aggregate_identifier' => 'order-42',
+            'event_name' => 'orders.placed',
+            'schema_version' => 1,
+            'stream_version' => 1,
+            'global_position' => 4,
+            'payload' => json_encode(['order_id' => 'order-42'], JSON_THROW_ON_ERROR),
+            'message_id' => '6ba7b847-9dad-11d1-80b4-00c04fd430c8',
+            'message_timestamp' => '2026-08-02T10:15:00.000018+00:00',
+            'message_meta' => json_encode(['trace' => 'test'], JSON_THROW_ON_ERROR),
+        ];
     }
 
     private function sqliteConnection(int $platformCalls = 1): Connection
