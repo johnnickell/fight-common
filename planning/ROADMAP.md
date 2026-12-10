@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00309](tasks/00309-TASK.md) | Publish each certification handoff only once | ready-for-agent | — |
+| Ready Frontier | [TASK-00310](tasks/00310-TASK.md) | Replay event streams without holding two full copies | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
