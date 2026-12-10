@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\Repository\Doctrine;
 
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Configuration as DbalConfiguration;
@@ -11,12 +12,15 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Logging\Middleware;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\ORM\Configuration;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\Event\LoadClassMetadataEventArgs;
 use Doctrine\ORM\Events;
+use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Mapping\DefaultQuoteStrategy;
 use Doctrine\ORM\Mapping\Driver\SimplifiedXmlDriver;
 use Doctrine\ORM\Tools\SchemaTool;
 use Fight\Common\Adapter\Persistence\Doctrine\Type\AuditEntryIdDataType;
@@ -33,6 +37,7 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\AbstractLogger;
 use Stringable;
 
@@ -243,6 +248,92 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         }
     }
 
+    public function test_that_mapped_audit_pages_apply_compound_sorting_without_shadowing_the_table(): void
+    {
+        $entityManager = $this->entityManager($this->database(), auditTable: 'audit_matches');
+        $this->install($entityManager, AuditEntry::class);
+        $auditRepository = new DoctrineAuditRepository($entityManager);
+        $older = $this->entry('2026-01-01 00:00:00', action: 'beta');
+        $newerAlpha = $this->entry('2026-01-02 00:00:00', action: 'alpha');
+        $newerZulu = $this->entry('2026-01-02 00:00:00', action: 'zulu');
+        foreach ([$newerZulu, $older, $newerAlpha] as $entry) {
+            $auditRepository->add($entry);
+        }
+        $entityManager->flush();
+        $entityManager->clear();
+
+        $ascending = $auditRepository->getByActor('actor', Pagination::strict(1, 3, ['timestamp' => 'desc', 'action' => 'asc']));
+        $descending = $auditRepository->getByActor('actor', Pagination::strict(1, 3, ['timestamp' => 'desc', 'action' => 'desc']));
+
+        self::assertSame(3, $ascending->totalRecords());
+        self::assertSame(
+            ['alpha', 'zulu', 'beta'],
+            array_map(static fn (AuditEntry $entry): string => $entry->action(), $ascending->records()->toArray())
+        );
+        self::assertSame(
+            ['zulu', 'alpha', 'beta'],
+            array_map(static fn (AuditEntry $entry): string => $entry->action(), $descending->records()->toArray())
+        );
+    }
+
+    public function test_that_audit_pages_hydrate_with_consumer_column_aliases(): void
+    {
+        $entityManager = $this->entityManager($this->database());
+        $entityManager->getConfiguration()->setQuoteStrategy(new class extends DefaultQuoteStrategy {
+            public function getColumnAlias(string $columnName, int $counter, AbstractPlatform $platform, ?ClassMetadata $class = null): string
+            {
+                return match ($columnName) {
+                    'actor' => 'audit_total',
+                    'action' => 'AUDIT_POSITION',
+                    default => parent::getColumnAlias($columnName, $counter, $platform, $class)
+                };
+            }
+        });
+        $this->install($entityManager, AuditEntry::class);
+        $repository = new DoctrineAuditRepository($entityManager);
+        $entry = $this->entry('2026-01-02 12:00:00', 'expected-actor', 'expected-action');
+        $repository->add($entry);
+        $entityManager->flush();
+        $entityManager->clear();
+
+        $page = $repository->getByActor('expected-actor', new Pagination());
+
+        self::assertSame(1, $page->totalRecords());
+        self::assertSame(1, $page->count());
+        self::assertSame($entry->toArray(), $page->records()->first()->toArray());
+    }
+
+    public function test_that_audit_page_stays_consistent_when_the_first_match_commits_between_reads(): void
+    {
+        $writerConnection = $this->database();
+        $databasePath = $this->databasePaths[array_key_last($this->databasePaths)];
+        $writer = $this->entityManager($writerConnection);
+        $this->install($writer, AuditEntry::class);
+        (new DoctrineAuditRepository($writer))->add($this->entry('2026-01-02 12:00:00'));
+        $committed = false;
+        $commit = static function () use ($writer, &$committed): void {
+            $writer->flush();
+            $committed = true;
+        };
+        $reads = 0;
+        $readerConnection = $this->connect($databasePath, static function (string $sql) use (&$reads, &$committed, $commit): void {
+            if (preg_match('/^(SELECT|WITH)\b/i', $sql) === 1 && ++$reads === 2 && !$committed) {
+                $commit();
+            }
+        });
+        $repository = new DoctrineAuditRepository($this->entityManager($readerConnection));
+
+        $before = $repository->getByActor('actor', new Pagination());
+        self::assertSame(1, $reads);
+        $commit();
+        $after = $repository->getByActor('actor', new Pagination());
+
+        self::assertTrue($before->isEmpty());
+        self::assertSame(0, $before->totalRecords());
+        self::assertSame(1, $after->count());
+        self::assertSame(1, $after->totalRecords());
+    }
+
     public function test_that_mapping_changes_do_not_create_or_transfer_storage_and_missing_nonce_storage_never_falls_back(): void
     {
         $connection = $this->database();
@@ -350,6 +441,48 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         }
     }
 
+    #[TestWith(['mysql'])]
+    #[TestWith(['postgresql'])]
+    #[Group('server-database')]
+    public function test_that_server_audit_pages_honor_a_caller_owned_transaction(string $backend): void
+    {
+        $dsn = getenv($backend === 'mysql' ? 'FIGHT_COMMON_MYSQL_DSN' : 'FIGHT_COMMON_POSTGRESQL_DSN');
+        self::assertIsString($dsn, 'The selected worktree disposable database is required.');
+        $params = (new DsnParser(['mysql' => 'pdo_mysql', 'postgresql' => 'pdo_pgsql']))->parse($dsn);
+        $connection = DriverManager::getConnection($params);
+        $this->connections[] = $connection;
+        $tableName = 'orm-audit-'.bin2hex(random_bytes(8));
+        $quotedTable = $connection->getDatabasePlatform()->quoteSingleIdentifier($tableName);
+        $manager = $this->entityManager($connection, auditTable: '`'.$tableName.'`');
+        $this->install($manager, AuditEntry::class);
+        $repository = new DoctrineAuditRepository($manager);
+        try {
+            $connection->beginTransaction();
+            $older = $this->entry('2026-01-01 00:00:00');
+            $newer = $this->entry('2026-01-02 00:00:00');
+            $repository->add($older);
+            $repository->add($newer);
+            $manager->flush();
+            $manager->clear();
+
+            $page = $repository->getByActor('actor', new Pagination(2, 1, ['timestamp' => 'DESC']));
+            $pastEnd = $repository->getByActor('actor', new Pagination(PHP_INT_MAX, 1));
+
+            self::assertSame(2, $page->totalRecords());
+            self::assertTrue($older->id()->equals($page->records()->first()->id()));
+            self::assertSame(2, $pastEnd->totalRecords());
+            self::assertTrue($pastEnd->isEmpty());
+            self::assertSame(1, $connection->getTransactionNestingLevel());
+            $connection->rollBack();
+            self::assertSame(0, $repository->getByActor('actor', new Pagination())->totalRecords());
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+            $connection->executeStatement('DROP TABLE IF EXISTS '.$quotedTable);
+        }
+    }
+
     protected function tearDown(): void
     {
         foreach ($this->connections as $connection) {
@@ -370,11 +503,11 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         return $this->connect($path);
     }
 
-    private function connect(string $path): Connection
+    private function connect(string $path, ?Closure $beforeStatement = null): Connection
     {
-        $logger = new class($this->executedSql) extends AbstractLogger {
+        $logger = new class($this->executedSql, $beforeStatement) extends AbstractLogger {
             /** @param list<string> $executedSql */
-            public function __construct(private array &$executedSql)
+            public function __construct(private array &$executedSql, private readonly ?Closure $beforeStatement)
             {
             }
 
@@ -382,6 +515,9 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
             {
                 if (isset($context['sql'])) {
                     $this->executedSql[] = $context['sql'];
+                    if ($this->beforeStatement !== null) {
+                        ($this->beforeStatement)($context['sql']);
+                    }
                 }
             }
         };

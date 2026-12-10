@@ -6,6 +6,7 @@ namespace Fight\Common\Adapter\Repository\Doctrine;
 
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 use Fight\Common\Adapter\Repository\DoctrineRepository;
 use Fight\Common\Domain\Collection\ArrayList;
@@ -86,23 +87,34 @@ class DoctrineAuditRepository extends DoctrineRepository implements AuditReposit
      */
     private function paginate(QueryBuilder $queryBuilder, Pagination $pagination): ResultSet
     {
-        $queryBuilder->setFirstResult($pagination->offset())
-            ->setMaxResults($pagination->limit());
-
-        foreach ($pagination->orderings() as $field => $direction) {
+        $orderings = $pagination->orderings() ?: ['id' => Pagination::ASC];
+        foreach ($orderings as $field => $direction) {
             $property = StringObject::create($field)->toCamelCase()->toString();
             $queryBuilder->addOrderBy(sprintf('e.%s', $property), $direction);
         }
 
-        $paginator = $this->createPaginator($queryBuilder);
-        $totalRecords = count($paginator);
-        $items = iterator_to_array($paginator);
-        $records = ArrayList::of(AuditEntry::class)->replace($items);
+        $offset = $pagination->offset();
+        $lastPosition = $offset + min($pagination->limit(), PHP_INT_MAX - $offset);
+        /**
+         * @var non-empty-list<array{0: AuditEntry|null, audit_total: int|string}> $rows
+         */
+        $rows = $queryBuilder->getQuery()
+            ->setHint(Query::HINT_CUSTOM_OUTPUT_WALKER, AuditPageSqlWalker::class)
+            ->setParameter(AuditPageSqlWalker::OFFSET, $offset)
+            ->setParameter(AuditPageSqlWalker::LAST_POSITION, $lastPosition)
+            ->getResult();
+
+        $records = ArrayList::of(AuditEntry::class);
+        foreach ($rows as $row) {
+            if ($row[0] !== null) {
+                $records->add($row[0]);
+            }
+        }
 
         return new ResultSet(
             $pagination->page(),
             $pagination->perPage(),
-            $totalRecords,
+            (int) $rows[0][AuditPageSqlWalker::TOTAL],
             $records
         );
     }
