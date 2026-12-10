@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | in-progress | — |
+| Ready Frontier | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 33 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -56,7 +56,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | — | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00314](00314-TASK.md) | — |
 | — | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00316](00316-TASK.md) | — |
-| — | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00318](00318-TASK.md), [TASK-00311](00311-TASK.md) | — |
+| — | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00318](00318-TASK.md) | — |
 | — | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
 | — | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
 | — | [TASK-00323](00323-TASK.md) | Validate the rendered README in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | [TASK-00322](00322-TASK.md) | — |
@@ -143,6 +143,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 27 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | — (standalone bug) | done | — | [PR #442](https://github.com/johnnickell/fight-common/pull/442) |
 | 28 | [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | — (standalone bug) | done | — | [PR #445](https://github.com/johnnickell/fight-common/pull/445) |
 | 29 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | — (standalone bug) | done | — | [PR #444](https://github.com/johnnickell/fight-common/pull/444) |
+| 33 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | — (standalone bug) | done | — | — |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
