@@ -85,8 +85,14 @@ def validate_build_job(build: dict[str, Any]) -> None:
         fail("build job must check out with actions/checkout@v4")
     if validate.get("run") != "./bin/docs validate":
         fail("build job must validate docs with ./bin/docs validate")
+    if "if" in validate:
+        fail("docs validation step must use the default success condition (omit if)")
+    if validate.get("continue-on-error", False) is not False:
+        fail("docs validation step must block upload on failure (omit continue-on-error or set it to false)")
     if upload.get("uses") != "actions/upload-pages-artifact@v5":
         fail("build job must upload with actions/upload-pages-artifact@v5")
+    if "if" in upload:
+        fail("artifact upload step must use the default success condition (omit if)")
     if upload.get("with") != {"path": "site"}:
         fail("upload-pages-artifact must upload exactly site/")
 
