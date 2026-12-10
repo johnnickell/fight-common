@@ -45,7 +45,8 @@ class DoctrineAuditRepositoryTest extends UnitTestCase
         $repository = $this->repository(
             ['user:1', 50, 75],
             ['id_4' => (string) $entry->id(), 'audit_total' => '51'],
-            $entry
+            $entry,
+            auditTable: 'AUDIT_MATCHES'
         );
 
         $resultSet = $repository->getByActor('user:1', Pagination::strict(3, 25, ['timestamp' => 'desc', 'action' => 'asc']));
@@ -97,8 +98,12 @@ class DoctrineAuditRepositoryTest extends UnitTestCase
         self::assertSame($query, $repository->paginate($query)->getQuery());
     }
 
-    private function repository(array $parameters, array $row, ?AuditEntry $managed = null): DoctrineAuditRepository
-    {
+    private function repository(
+        array $parameters,
+        array $row,
+        ?AuditEntry $managed = null,
+        ?string $auditTable = null
+    ): DoctrineAuditRepository {
         foreach (['audit_entry_id' => AuditEntryIdDataType::class, 'common_meta' => MetaDataType::class] as $name => $type) {
             if (!Type::hasType($name)) {
                 Type::addType($name, $type);
@@ -117,6 +122,9 @@ class DoctrineAuditRepositoryTest extends UnitTestCase
         ]));
         $configuration->enableNativeLazyObjects(true);
         $manager = new EntityManager($connection, $configuration);
+        if ($auditTable !== null) {
+            $manager->getClassMetadata(AuditEntry::class)->setPrimaryTable(['name' => $auditTable]);
+        }
         if ($managed !== null) {
             $manager->getUnitOfWork()->registerManaged($managed, ['id' => $managed->id()], []);
         }

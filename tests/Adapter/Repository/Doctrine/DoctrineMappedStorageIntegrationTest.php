@@ -245,6 +245,34 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
         }
     }
 
+    public function test_that_mapped_audit_pages_apply_compound_sorting_without_shadowing_the_table(): void
+    {
+        $entityManager = $this->entityManager($this->database(), auditTable: 'audit_matches');
+        $this->install($entityManager, AuditEntry::class);
+        $auditRepository = new DoctrineAuditRepository($entityManager);
+        $older = $this->entry('2026-01-01 00:00:00', action: 'beta');
+        $newerAlpha = $this->entry('2026-01-02 00:00:00', action: 'alpha');
+        $newerZulu = $this->entry('2026-01-02 00:00:00', action: 'zulu');
+        foreach ([$newerZulu, $older, $newerAlpha] as $entry) {
+            $auditRepository->add($entry);
+        }
+        $entityManager->flush();
+        $entityManager->clear();
+
+        $ascending = $auditRepository->getByActor('actor', Pagination::strict(1, 3, ['timestamp' => 'desc', 'action' => 'asc']));
+        $descending = $auditRepository->getByActor('actor', Pagination::strict(1, 3, ['timestamp' => 'desc', 'action' => 'desc']));
+
+        self::assertSame(3, $ascending->totalRecords());
+        self::assertSame(
+            ['alpha', 'zulu', 'beta'],
+            array_map(static fn (AuditEntry $entry): string => $entry->action(), $ascending->records()->toArray())
+        );
+        self::assertSame(
+            ['zulu', 'alpha', 'beta'],
+            array_map(static fn (AuditEntry $entry): string => $entry->action(), $descending->records()->toArray())
+        );
+    }
+
     public function test_that_audit_page_stays_consistent_when_the_first_match_commits_between_reads(): void
     {
         $writerConnection = $this->database();

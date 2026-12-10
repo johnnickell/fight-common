@@ -53,21 +53,30 @@ final class AuditPageSqlWalker extends SqlOutputWalker
         $offset = $this->walkInputParameter(new InputParameter(':'.self::OFFSET));
         $lastPosition = $this->walkInputParameter(new InputParameter(':'.self::LAST_POSITION));
 
+        // A CTE name takes precedence over an unqualified table name, including inside Doctrine filters.
+        $matchesRelation = 'audit_matches';
+        for ($suffix = 1; stripos($from.$where, $matchesRelation) !== false; $suffix++) {
+            $matchesRelation = 'audit_matches_'.$suffix;
+        }
+
         // The aggregate always produces a row, even if the requested page has no entries.
         return sprintf(
             <<<'SQL'
-            WITH audit_matches AS (%s, ROW_NUMBER() OVER (%s) AS audit_position%s%s)
-            SELECT audit_matches.*, audit_totals.%s
-            FROM (SELECT COUNT(*) AS %s FROM audit_matches) audit_totals
-            LEFT JOIN audit_matches ON audit_position > %s AND audit_position <= %s
+            WITH %s AS (%s, ROW_NUMBER() OVER (%s) AS audit_position%s%s)
+            SELECT audit_page.*, audit_totals.%s
+            FROM (SELECT COUNT(*) AS %s FROM %s) audit_totals
+            LEFT JOIN %s audit_page ON audit_position > %s AND audit_position <= %s
             ORDER BY audit_position
             SQL,
+            $matchesRelation,
             $select,
             trim($orderBy),
             $from,
             $where,
             $totalColumn,
             $totalColumn,
+            $matchesRelation,
+            $matchesRelation,
             $offset,
             $lastPosition
         );
