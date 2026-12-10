@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00315](tasks/00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | in-progress | — |
+| Ready Frontier | [TASK-00312](tasks/00312-TASK.md) | Require docs validation to block Pages artifact upload | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
