@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | ready-for-agent | — |
+| Active Work | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
@@ -43,7 +43,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | ready-for-agent | — | — |
 | 33 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | — (standalone bug) | ready-for-agent | — | — |
 | 34 | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | — (standalone bug) | ready-for-agent | — | — |
-| 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | ready-for-agent | — | — |
 | 36 | [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | — (standalone bug) | ready-for-agent | — | — |
 | 37 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | — | — |

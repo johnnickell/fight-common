@@ -1252,6 +1252,28 @@ quotas do not replace byte/depth bounds; none of these mechanics grants authoriz
 including no-read early rejection, exactly-at-limit Unicode input, excess bodies, partial-read failure and unchanged
 mirror/guard enforcement. These are package-owned scenarios, not a new blanket MCP conformance or upstream-I/O claim.
 
+### Signed MCP request bodies
+
+For a consumer-owned route using [HMAC request verification](../auth/index.md#hmacauthenticator),
+prepare the complete body **before** calling `HmacAuthenticator`:
+
+1. Enforce the route's byte budget on the actual encoded body at ingress, no higher than the MCP decoder's
+   `McpRequestLimits::maxBytes()`. When reading the body yourself, read in bounded chunks, up to the budget
+   plus one byte. Return an empty **413** on excess before verification; do not drain, truncate, or trust
+   `Content-Length` as proof of size. Reject incomplete or unreadable input before verification as well.
+2. Give verification and MCP the same complete bytes. Rewind a bounded, seekable body to its start, or copy
+   a non-seekable body from its start while enforcing the budget and attach a seekable stream containing the
+   exact copy to the PSR-7 request. Do not decode and re-encode the JSON. If you cannot supply a complete,
+   replayable body within budget, reject the request before calling the verifier.
+3. Verify the prepared request with the existing HMAC and nonce checks. Only after verification succeeds,
+   pass that prepared request to `McpRequestHandler`. Its byte/depth checks and the consumer's authorization
+   still apply. Do not log the signed body or credentials.
+
+Passing an unprepared non-seekable body through both components is unsupported: verification can read the
+stream to the end and consume the nonce, leaving no complete body for MCP to parse. The handler's own byte
+check runs too late to protect the verifier. `SignedMcpBodyJourneyTest` exercises the bounded-copy option with
+real signing and verification and the real MCP handler.
+
 ### Origins, guards, and diagnostics
 
 `ExactMcpOriginPolicy` canonicalizes configured HTTP/HTTPS origins with `McpOrigin::fromString()`: scheme/host case,
