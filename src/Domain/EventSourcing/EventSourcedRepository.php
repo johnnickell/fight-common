@@ -9,6 +9,7 @@ use Fight\Common\Domain\Identity\Identifier;
 use Fight\Common\Domain\Messaging\Event\Event;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Generator;
+use Throwable;
 
 /**
  * Class EventSourcedRepository
@@ -32,14 +33,22 @@ final readonly class EventSourcedRepository
     public function find(Identifier $id): ?EventSourcedAggregate
     {
         $streamId = new StreamId($this->definition->name(), $id->toString());
-        $events = $this->streamEvents($streamId);
+        $readFailure = null;
+        $events = $this->streamEvents($streamId, $readFailure);
 
         if (!$events->valid()) {
             return null;
         }
 
         $aggregateClass = $this->definition->aggregateClass();
-        $aggregate = $aggregateClass::reconstitute($events);
+        try {
+            $aggregate = $aggregateClass::reconstitute($events);
+        } finally {
+            // The caller must see a stream failure even if the aggregate catches it.
+            if (null !== $readFailure) {
+                throw $readFailure;
+            }
+        }
 
         // Preserve read and hydration failures even if reconstitution returns before consuming all events.
         while ($events->valid()) {
@@ -81,16 +90,23 @@ final readonly class EventSourcedRepository
     /**
      * Returns plain event payloads in stream order
      *
+     * @param-out Throwable|null $readFailure
+     *
      * @return Generator<int, Event>
      */
-    private function streamEvents(StreamId $streamId): Generator
+    private function streamEvents(StreamId $streamId, ?Throwable &$readFailure): Generator
     {
-        foreach ($this->eventStore->readStream($streamId) as $storedEvent) {
-            /**
-             * @var Event $event
-             */
-            $event = $storedEvent->message()->payload();
-            yield $event;
+        try {
+            foreach ($this->eventStore->readStream($streamId) as $storedEvent) {
+                /**
+                 * @var Event $event
+                 */
+                $event = $storedEvent->message()->payload();
+                yield $event;
+            }
+        } catch (Throwable $throwable) {
+            $readFailure = $throwable;
+            throw $throwable;
         }
     }
 }

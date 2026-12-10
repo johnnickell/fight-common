@@ -21,6 +21,7 @@ use Fight\Common\Domain\Messaging\Event\Event;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 
 #[CoversClass(EventSourcedRepository::class)]
@@ -206,7 +207,9 @@ class EventSourcedRepositoryTest extends UnitTestCase
         $aggregateRepository->find($id);
     }
 
-    public function test_that_find_propagates_a_read_failure_after_a_prefix_only_reconstitution(): void
+    #[TestWith([UnconfiguredAggregate::class], 'aggregate replays only the first event')]
+    #[TestWith([PartialReplayAggregate::class], 'aggregate catches the read failure and returns partial state')]
+    public function test_that_find_propagates_a_read_failure_even_if_reconstitution_returns(string $aggregateClass): void
     {
         $id = RepositoryAggregateId::fromString('6ff84280-669f-40ba-b974-dc27587b17aa');
         $streamId = new StreamId('orders', $id->toString());
@@ -228,12 +231,18 @@ class EventSourcedRepositoryTest extends UnitTestCase
         );
         $aggregateRepository = new EventSourcedRepository(
             $eventStore,
-            new AggregateDefinition('orders', UnconfiguredAggregate::class),
+            new AggregateDefinition('orders', $aggregateClass),
         );
 
-        $this->expectExceptionObject($failure);
+        try {
+            $aggregateRepository->find($id);
+        } catch (RuntimeException $exception) {
+            self::assertSame($failure, $exception);
 
-        $aggregateRepository->find($id);
+            return;
+        }
+
+        self::fail('A stream read failure should prevent returning an aggregate.');
     }
 
     public function test_that_find_returns_null_for_an_empty_stable_stream_without_reconstituting(): void
@@ -488,5 +497,30 @@ final class UnconfiguredAggregate implements EventSourcedAggregate
         }
 
         throw new RuntimeException('Expected a creation event.');
+    }
+}
+
+final class PartialReplayAggregate extends AggregateRoot
+{
+    public static function reconstitute(iterable $events): static
+    {
+        $aggregate = null;
+
+        try {
+            foreach ($events as $event) {
+                if ($event instanceof RepositoryAggregateCreated) {
+                    $aggregate = new static($event->id);
+                    $aggregate->replay($event);
+                }
+            }
+        } catch (RuntimeException) {
+            // This consumer returns what it has replayed even when advancing the stream fails.
+        }
+
+        return $aggregate ?? throw new RuntimeException('Expected a creation event.');
+    }
+
+    protected function apply(Event $event): void
+    {
     }
 }
