@@ -12,12 +12,15 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Logging\Middleware;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\ORM\Configuration;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\Event\LoadClassMetadataEventArgs;
 use Doctrine\ORM\Events;
+use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Mapping\DefaultQuoteStrategy;
 use Doctrine\ORM\Mapping\Driver\SimplifiedXmlDriver;
 use Doctrine\ORM\Tools\SchemaTool;
 use Fight\Common\Adapter\Persistence\Doctrine\Type\AuditEntryIdDataType;
@@ -271,6 +274,33 @@ final class DoctrineMappedStorageIntegrationTest extends UnitTestCase
             ['zulu', 'alpha', 'beta'],
             array_map(static fn (AuditEntry $entry): string => $entry->action(), $descending->records()->toArray())
         );
+    }
+
+    public function test_that_audit_pages_hydrate_with_consumer_column_aliases(): void
+    {
+        $entityManager = $this->entityManager($this->database());
+        $entityManager->getConfiguration()->setQuoteStrategy(new class extends DefaultQuoteStrategy {
+            public function getColumnAlias(string $columnName, int $counter, AbstractPlatform $platform, ?ClassMetadata $class = null): string
+            {
+                return match ($columnName) {
+                    'actor' => 'audit_total',
+                    'action' => 'AUDIT_POSITION',
+                    default => parent::getColumnAlias($columnName, $counter, $platform, $class)
+                };
+            }
+        });
+        $this->install($entityManager, AuditEntry::class);
+        $repository = new DoctrineAuditRepository($entityManager);
+        $entry = $this->entry('2026-01-02 12:00:00', 'expected-actor', 'expected-action');
+        $repository->add($entry);
+        $entityManager->flush();
+        $entityManager->clear();
+
+        $page = $repository->getByActor('expected-actor', new Pagination());
+
+        self::assertSame(1, $page->totalRecords());
+        self::assertSame(1, $page->count());
+        self::assertSame($entry->toArray(), $page->records()->first()->toArray());
     }
 
     public function test_that_audit_page_stays_consistent_when_the_first_match_commits_between_reads(): void

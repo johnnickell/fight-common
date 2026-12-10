@@ -12,7 +12,9 @@ use Doctrine\DBAL\Types\Type;
 use Doctrine\ORM\Configuration;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Mapping\DefaultQuoteStrategy;
 use Doctrine\ORM\Mapping\Driver\SimplifiedXmlDriver;
+use Doctrine\ORM\Mapping\QuoteStrategy;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Fight\Common\Adapter\Persistence\Doctrine\Type\AuditEntryIdDataType;
@@ -42,11 +44,16 @@ class DoctrineAuditRepositoryTest extends UnitTestCase
     public function test_that_get_by_actor_returns_the_page_and_total(): void
     {
         $entry = AuditEntry::record('user:1', 'login');
+        $quoteStrategy = $this->mock(DefaultQuoteStrategy::class)->makePartial();
+        $quoteStrategy->shouldReceive('getColumnAlias')->withArgs(
+            static fn (string $columnName): bool => $columnName === 'id'
+        )->andReturn('AUDIT_TOTAL');
         $repository = $this->repository(
             ['user:1', 50, 75],
-            ['id_4' => (string) $entry->id(), 'audit_total' => '51'],
+            ['AUDIT_TOTAL' => (string) $entry->id(), 'audit_total_1' => '51'],
             $entry,
-            auditTable: 'AUDIT_MATCHES'
+            auditTable: 'AUDIT_MATCHES',
+            quoteStrategy: $quoteStrategy
         );
 
         $resultSet = $repository->getByActor('user:1', Pagination::strict(3, 25, ['timestamp' => 'desc', 'action' => 'asc']));
@@ -102,7 +109,8 @@ class DoctrineAuditRepositoryTest extends UnitTestCase
         array $parameters,
         array $row,
         ?AuditEntry $managed = null,
-        ?string $auditTable = null
+        ?string $auditTable = null,
+        ?QuoteStrategy $quoteStrategy = null
     ): DoctrineAuditRepository {
         foreach (['audit_entry_id' => AuditEntryIdDataType::class, 'common_meta' => MetaDataType::class] as $name => $type) {
             if (!Type::hasType($name)) {
@@ -121,6 +129,9 @@ class DoctrineAuditRepositoryTest extends UnitTestCase
             dirname(__DIR__, 4).'/database/schema' => 'Fight\\Common\\Domain'
         ]));
         $configuration->enableNativeLazyObjects(true);
+        if ($quoteStrategy !== null) {
+            $configuration->setQuoteStrategy($quoteStrategy);
+        }
         $manager = new EntityManager($connection, $configuration);
         if ($auditTable !== null) {
             $manager->getClassMetadata(AuditEntry::class)->setPrimaryTable(['name' => $auditTable]);

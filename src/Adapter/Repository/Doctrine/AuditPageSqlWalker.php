@@ -44,11 +44,19 @@ final class AuditPageSqlWalker extends SqlOutputWalker
     protected function createSqlForFinalizer(SelectStatement $selectStatement): string
     {
         $select = $this->walkSelectClause($selectStatement->selectClause);
-        $orderBy = $this->walkOrderByClause($selectStatement->orderByClause);
+        $orderBy = trim($this->walkOrderByClause($selectStatement->orderByClause));
         $from = $this->walkFromClause($selectStatement->fromClause);
         $where = $this->walkWhereClause($selectStatement->whereClause);
-        $totalColumn = $this->getConnection()->getDatabasePlatform()->quoteSingleIdentifier(self::TOTAL);
-        $this->resultMapping->addScalarResult(self::TOTAL, self::TOTAL, Types::BIGINT);
+
+        $ormAliases = array_change_key_case(
+            $this->resultMapping->columnOwnerMap + $this->resultMapping->scalarMappings
+        );
+        $totalAlias = $this->unusedColumnAlias(self::TOTAL, $ormAliases);
+        $positionAlias = $this->unusedColumnAlias('audit_position', $ormAliases);
+        $platform = $this->getConnection()->getDatabasePlatform();
+        $totalColumn = $platform->quoteSingleIdentifier($totalAlias);
+        $positionColumn = $platform->quoteSingleIdentifier($positionAlias);
+        $this->resultMapping->addScalarResult($totalAlias, self::TOTAL, Types::BIGINT);
 
         $offset = $this->walkInputParameter(new InputParameter(':'.self::OFFSET));
         $lastPosition = $this->walkInputParameter(new InputParameter(':'.self::LAST_POSITION));
@@ -60,25 +68,28 @@ final class AuditPageSqlWalker extends SqlOutputWalker
         }
 
         // The aggregate always produces a row, even if the requested page has no entries.
-        return sprintf(
-            <<<'SQL'
-            WITH %s AS (%s, ROW_NUMBER() OVER (%s) AS audit_position%s%s)
-            SELECT audit_page.*, audit_totals.%s
-            FROM (SELECT COUNT(*) AS %s FROM %s) audit_totals
-            LEFT JOIN %s audit_page ON audit_position > %s AND audit_position <= %s
-            ORDER BY audit_position
-            SQL,
-            $matchesRelation,
-            $select,
-            trim($orderBy),
-            $from,
-            $where,
-            $totalColumn,
-            $totalColumn,
-            $matchesRelation,
-            $matchesRelation,
-            $offset,
-            $lastPosition
-        );
+        return <<<SQL
+            WITH {$matchesRelation} AS ({$select}, ROW_NUMBER() OVER ({$orderBy}) AS {$positionColumn}{$from}{$where})
+            SELECT audit_page.*, audit_totals.{$totalColumn}
+            FROM (SELECT COUNT(*) AS {$totalColumn} FROM {$matchesRelation}) audit_totals
+            LEFT JOIN {$matchesRelation} audit_page
+                ON audit_page.{$positionColumn} > {$offset} AND audit_page.{$positionColumn} <= {$lastPosition}
+            ORDER BY audit_page.{$positionColumn}
+            SQL;
+    }
+
+    /**
+     * Returns an internal column alias absent from Doctrine's case-folded result labels
+     *
+     * @phpstan-param array<string, string|int> $ormAliases
+     */
+    private function unusedColumnAlias(string $baseAlias, array $ormAliases): string
+    {
+        $alias = $baseAlias;
+        for ($suffix = 1; isset($ormAliases[$alias]); $suffix++) {
+            $alias = $baseAlias.'_'.$suffix;
+        }
+
+        return $alias;
     }
 }
