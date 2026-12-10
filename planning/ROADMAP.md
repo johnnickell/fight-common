@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00306](tasks/00306-TASK.md) | Keep distinct MySQL publication failure records separate | ready-for-agent | — |
+| Ready Frontier | [TASK-00310](tasks/00310-TASK.md) | Replay event streams without holding two full copies | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
