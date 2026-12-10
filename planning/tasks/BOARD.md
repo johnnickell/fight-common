@@ -163,7 +163,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | — (standalone chore) | done | — | [PR #409](https://github.com/johnnickell/fight-common/pull/409) |
 | — | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | — (standalone chore) | done | — | [PR #408](https://github.com/johnnickell/fight-common/pull/408) |
 | — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | done | — | [PR #410](https://github.com/johnnickell/fight-common/pull/410) |
-| — | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | — |
+| — | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | [PR #454](https://github.com/johnnickell/fight-common/pull/454) |
 <!-- /planning:board -->
 
 ## Wayfinder
