@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | ready-for-agent | — |
+| Ready Frontier | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,8 +40,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | — (standalone chore) | ready-for-agent | — | — |
-| 27 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | — (standalone bug) | ready-for-agent | — | — |
 | 29 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | — (standalone bug) | ready-for-agent | — | — |
 | 30 | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | — (standalone bug) | ready-for-agent | — | — |
 | 31 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | — (standalone bug) | ready-for-agent | — | — |
@@ -98,6 +96,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 1 | [TASK-00244](00244-TASK.md) | Build the Common 1.3 release archive from clean source | — (standalone bug) | done | — | [PR #354](https://github.com/johnnickell/fight-common/pull/354) |
 | 1 | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | — (standalone bug) | done | — | [PR #384](https://github.com/johnnickell/fight-common/pull/384) |
 | 1 | [TASK-00279](00279-TASK.md) | Shorten the full build by running independent tests in parallel and reducing repeated journeys | — (standalone chore) | done | — | [PR #415](https://github.com/johnnickell/fight-common/pull/415) |
+| 1 | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | — (standalone chore) | done | — | [PR #443](https://github.com/johnnickell/fight-common/pull/443) |
 | 2 | [TASK-00234](00234-TASK.md) | Align signed request body integrity checks in Common | — (standalone bug) | done | — | [PR #343](https://github.com/johnnickell/fight-common/pull/343) |
 | 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-common/pull/383) |
 | 2 | [TASK-00280](00280-TASK.md) | Carry forward the release certification checkout safeguards | — (standalone bug) | done | — | [PR #413](https://github.com/johnnickell/fight-common/pull/413) |
@@ -143,6 +142,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 24 | [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | — (standalone bug) | done | — | [PR #438](https://github.com/johnnickell/fight-common/pull/438) |
 | 25 | [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | — (standalone bug) | done | — | [PR #440](https://github.com/johnnickell/fight-common/pull/440) |
 | 26 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | — (standalone bug) | done | — | [PR #439](https://github.com/johnnickell/fight-common/pull/439) |
+| 27 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | — (standalone bug) | done | — | [PR #442](https://github.com/johnnickell/fight-common/pull/442) |
 | 28 | [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | — (standalone bug) | done | — | [PR #445](https://github.com/johnnickell/fight-common/pull/445) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
