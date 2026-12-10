@@ -80,7 +80,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | done | — |
 | [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | done | — |
 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | done | — |
-| [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
+| [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | done | — |
 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | ready-for-agent | — |
 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | ready-for-agent | — |
 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | ready-for-agent | — |

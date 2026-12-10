@@ -267,6 +267,8 @@ translates this to `e.timestamp >= :from AND e.timestamp <= :to` with the suppli
 implicitly convert to audit bounds. Direct unit tests retain query-translation proof;
 `DoctrineMappedStorageIntegrationTest` additionally exercises actual XML mapping, persist/flush, a reopened
 connection/EntityManager, actor/action/inclusive-time queries, pagination and existing Doctrine types on SQLite.
+The adapter reads the selected page and its total in one statement, including when an offset falls past the end.
+It uses the existing connection without opening, closing, or changing the caller's transaction.
 
 `DoctrineAuditRepository` defaults to `audit_entries` through the existing ORM XML mapping. Consumers retain native
 mapping/metadata overrides; no DBAL naming object or ordinary-name restriction applies. `add()` schedules persistence,
