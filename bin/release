@@ -181,7 +181,7 @@ require_clean_checkout 'before certification' || exit 3
 validate_changelog_version "${VERSION}"
 COMMIT="$(verified_head 'before certification')" || exit 3
 HANDOFF_DIR="${ROOT_DIR}/.runs/handoffs/release-${VERSION}-${COMMIT}"
-if [[ -e "${HANDOFF_DIR}" ]]; then
+if [[ -e "${HANDOFF_DIR}" || -L "${HANDOFF_DIR}" ]]; then
     echo "bin/release: certification handoff already exists: ${HANDOFF_DIR}" >&2
     exit 3
 fi
@@ -336,5 +336,30 @@ if [[ "${CURRENT_COMMIT}" != "${COMMIT}" ]]; then
         "${COMMIT}" "${CURRENT_COMMIT}" >&2
     exit 4
 fi
-mv "${STAGED_HANDOFF}" "${HANDOFF_DIR}"
+python3 - "${STAGED_HANDOFF}" "${HANDOFF_DIR}" <<'PY'
+import fcntl
+import os
+import shutil
+import sys
+import tempfile
+
+staged, destination = sys.argv[1:]
+parent = os.path.dirname(destination)
+try:
+    # Lock the parent through check and rename without leaving a lock file behind.
+    directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        if os.path.lexists(destination):
+            sys.exit(f'bin/release: certification handoff already exists: {destination}')
+        # Stage on the destination filesystem so the final rename cannot become a copy.
+        with tempfile.TemporaryDirectory(prefix='.certification-', dir=parent) as transfer:
+            ready = os.path.join(transfer, 'handoff')
+            shutil.move(staged, ready)
+            os.rename(ready, destination)
+    finally:
+        os.close(directory)
+except OSError as error:
+    sys.exit(f'bin/release: cannot place certification handoff at {destination}: {error}')
+PY
 printf 'Certified %s at %s\nEvidence: %s/certification.json\n' "${VERSION}" "${COMMIT}" "${HANDOFF_DIR}"

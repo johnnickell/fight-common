@@ -37,7 +37,8 @@ On success it writes the archive, `certification.json`, `composer.lock`, and `pr
 `.runs/handoffs/release-<version>-<full-commit>/`. The record includes the candidate commit, command outcomes
 and output digests, the lockfile digest and exact resolved package versions (including development packages),
 the archive digest, installed-consumer and package-surface results, and the immutable starter-receipt references
-accepted by T-00075.
+accepted by T-00075. If two runs reach final placement for the same version and commit, only one can
+install the handoff. The other stops without changing the existing handoff or reporting success.
 
 The `fight-common.release-certification/v3` record stores one resolution under `dependency_versions`, with
 `lock_sha256` and `packages`. Earlier three-lane records remain readable as issued: `dependency_versions`
