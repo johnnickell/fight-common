@@ -143,7 +143,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 30 | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | — (standalone bug) | done | — | [PR #446](https://github.com/johnnickell/fight-common/pull/446) |
 | 31 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | — (standalone bug) | done | — | [PR #447](https://github.com/johnnickell/fight-common/pull/447) |
 | 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | done | — | [PR #449](https://github.com/johnnickell/fight-common/pull/449) |
-| 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | done | — | — |
+| 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | done | — | [PR #451](https://github.com/johnnickell/fight-common/pull/451) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
