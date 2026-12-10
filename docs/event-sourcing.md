@@ -110,8 +110,10 @@ replay, and returns `null` when no stream exists:
 ```
 
 Reconstitution receives a single-pass iterable. Replay it in order during the call rather than retaining it
-or assuming it is an array. DBAL reads and hydrates stream rows as replay advances, but a database driver
-may buffer rows, and an aggregate may retain history in its own state. If you read directly from `readStream()`
+or assuming it is an array. If replay throws, `find()` reads and validates the rest without replaying it.
+A read or hydration failure takes precedence; otherwise `find()` rethrows the original replay error.
+DBAL reads and hydrates stream rows as needed, but a database driver may buffer rows, and an aggregate may
+retain history in its own state. If you read directly from `readStream()`
 and stop early, discard any reference to the iterator to release the DBAL result. On drivers with an unbuffered
 result, finish or release it before issuing another query on that connection.
 

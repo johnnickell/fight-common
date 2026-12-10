@@ -41,18 +41,26 @@ final readonly class EventSourcedRepository
         }
 
         $aggregateClass = $this->definition->aggregateClass();
+        $replayFailure = null;
         try {
             $aggregate = $aggregateClass::reconstitute($events);
-        } finally {
-            // The caller must see a stream failure even if the aggregate catches it.
-            if (null !== $readFailure) {
-                throw $readFailure;
-            }
+        } catch (Throwable $throwable) {
+            $aggregate = null;
+            $replayFailure = $throwable;
         }
 
-        // Preserve read and hydration failures even if reconstitution returns before consuming all events.
+        // The caller must see a stream failure even if the aggregate catches it.
+        if (null !== $readFailure) {
+            throw $readFailure;
+        }
+
+        // Finish validating the stream so read and hydration failures still take precedence over replay failures.
         while ($events->valid()) {
             $events->next();
+        }
+
+        if (null !== $replayFailure) {
+            throw $replayFailure;
         }
 
         return $aggregate;
