@@ -72,9 +72,12 @@ def validate_concurrency_contract(workflow: dict[str, Any]) -> None:
         fail("Documentation workflow must use pages for deployments and pages-pr-<number> for PRs, without cancellations")
 
 
-def validate_build_job(build: dict[str, Any]) -> None:
+def validate_build_job(build: dict[str, Any], workflow: dict[str, Any]) -> None:
     if build.get("permissions") != {"contents": "read"}:
         fail("build job permissions must be exactly {contents: read}")
+
+    if "if" in build:
+        fail("build job must use the default success condition for docs validation (omit if)")
 
     build_steps = steps(build, "build")
     if len(build_steps) != 3:
@@ -85,8 +88,22 @@ def validate_build_job(build: dict[str, Any]) -> None:
         fail("build job must check out with actions/checkout@v4")
     if validate.get("run") != "./bin/docs validate":
         fail("build job must validate docs with ./bin/docs validate")
+    if "if" in validate:
+        fail("docs validation step must use the default success condition (omit if)")
+    if validate.get("continue-on-error", False) is not False:
+        fail("docs validation step must block upload on failure (omit continue-on-error or set it to false)")
+    if "shell" in validate:
+        fail("docs validation step must use the default shell (omit shell)")
+    for scope, owner in (("build job", build), ("workflow", workflow)):
+        description = f"{scope} defaults for the docs validation step"
+        defaults = mapping(owner.get("defaults", {}), description)
+        run_defaults = mapping(defaults.get("run", {}), f"{description} (run)")
+        if "shell" in run_defaults:
+            fail(f"docs validation step must use the default shell (omit {scope} defaults.run.shell)")
     if upload.get("uses") != "actions/upload-pages-artifact@v5":
         fail("build job must upload with actions/upload-pages-artifact@v5")
+    if "if" in upload:
+        fail("artifact upload step must use the default success condition (omit if)")
     if upload.get("with") != {"path": "site"}:
         fail("upload-pages-artifact must upload exactly site/")
 
@@ -139,7 +156,7 @@ def validate(workflow_path: Path) -> None:
     jobs = mapping(workflow.get("jobs"), "jobs")
     if set(jobs) != {"build", "deploy"}:
         fail("Documentation workflow must contain only build and deploy jobs")
-    validate_build_job(mapping(jobs.get("build"), "build job"))
+    validate_build_job(mapping(jobs.get("build"), "build job"), workflow)
     validate_deploy_job(mapping(jobs.get("deploy"), "deploy job"))
 
 

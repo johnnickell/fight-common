@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | ready-for-agent | — |
+| Ready Frontier | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,7 +40,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 34 | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | — (standalone bug) | ready-for-agent | — | — |
 | 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | ready-for-agent | — | — |
 | 36 | [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | — (standalone bug) | ready-for-agent | — | — |
 | 37 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | — (standalone bug) | ready-for-agent | — | — |
@@ -58,7 +57,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
 | — | [TASK-00323](00323-TASK.md) | Validate the rendered README in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | [TASK-00322](00322-TASK.md) | — |
 | — | [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | [TASK-00322](00322-TASK.md) | — |
-| — | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | [TASK-00322](00322-TASK.md), [TASK-00312](00312-TASK.md) | — |
+| — | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | [TASK-00322](00322-TASK.md) | — |
 | — | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
 | — | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | ready-for-agent | [TASK-00317](00317-TASK.md), [TASK-00320](00320-TASK.md), [TASK-00321](00321-TASK.md), [TASK-00323](00323-TASK.md), [TASK-00324](00324-TASK.md), [TASK-00325](00325-TASK.md), [TASK-00326](00326-TASK.md) | — |
 
@@ -144,6 +143,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 31 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | — (standalone bug) | done | — | [PR #447](https://github.com/johnnickell/fight-common/pull/447) |
 | 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | done | — | [PR #449](https://github.com/johnnickell/fight-common/pull/449) |
 | 33 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | — (standalone bug) | done | — | [PR #448](https://github.com/johnnickell/fight-common/pull/448) |
+| 34 | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | — (standalone bug) | done | — | [PR #450](https://github.com/johnnickell/fight-common/pull/450) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
