@@ -59,7 +59,12 @@ final readonly class OAuthResourceMetadata
 
         if ($metadataUrl === null) {
             preg_match('~\A(https://[^/?]+)([^?]*)(.*)\z~i', $resource, $parts);
-            $metadataUrl = $parts[1].'/.well-known/oauth-protected-resource'.rtrim($parts[2], '/').$parts[3];
+            $path = $parts[2];
+            if (str_ends_with($path, '/')) {
+                $path = substr($path, 0, -1);
+            }
+
+            $metadataUrl = $parts[1].'/.well-known/oauth-protected-resource'.$path.$parts[3];
         }
 
         self::validateUrl($metadataUrl);
