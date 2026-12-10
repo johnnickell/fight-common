@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | ready-for-agent | — |
+| Ready Frontier | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,7 +40,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 29 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | — (standalone bug) | ready-for-agent | — | — |
 | 30 | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | — (standalone bug) | ready-for-agent | — | — |
 | 31 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | — (standalone bug) | ready-for-agent | — | — |
 | 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | ready-for-agent | — | — |
@@ -144,6 +143,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 26 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | — (standalone bug) | done | — | [PR #439](https://github.com/johnnickell/fight-common/pull/439) |
 | 27 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | — (standalone bug) | done | — | [PR #442](https://github.com/johnnickell/fight-common/pull/442) |
 | 28 | [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | — (standalone bug) | done | — | [PR #445](https://github.com/johnnickell/fight-common/pull/445) |
+| 29 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | — (standalone bug) | done | — | [PR #444](https://github.com/johnnickell/fight-common/pull/444) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |

@@ -20,6 +20,7 @@ use Fight\Common\Application\Mcp\Tool\McpToolInfo;
 use Fight\Common\Application\Mcp\Tool\McpToolInvocation;
 use Fight\Common\Application\Mcp\Tool\McpToolInvoker;
 use Fight\Common\Application\Mcp\Tool\McpToolRegistry;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Test\Common\TestCase\Mcp\Task\TaskFixture;
 use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\ServerRequest;
@@ -39,14 +40,14 @@ final class TaskEndpoint implements McpDiagnostics, McpInvocationGuard, McpToolA
     public readonly McpCapabilityRegistry $registry;
     public readonly McpRequestHandler $handler;
 
-    public function __construct(TaskFixture $fixture, int $budget = McpTasks::MAX_RESPONSE_BYTES, ?Closure $subscriptionCompositionFactory = null, string $scope = 'scope')
+    public function __construct(TaskFixture $fixture, int $budget = McpTasks::MAX_RESPONSE_BYTES, ?Closure $subscriptionCompositionFactory = null, string $scope = 'scope', ?CommandBus $commandBus = null, ?McpServerInfo $serverInfo = null)
     {
         $this->tool = new TaskTool($fixture);
-        $this->taskCapability = new McpTasks($fixture->queryBus, $fixture->commandBus, $scope, 'caller', $budget);
+        $this->taskCapability = new McpTasks($fixture->queryBus, $commandBus ?? $fixture->commandBus, $scope, 'caller', $budget);
         $toolRegistry = new McpToolRegistry([$this->tool]);
         $this->invoker = new McpToolInvoker($toolRegistry, $this, taskCapability: $this->taskCapability);
         $this->invocation = new McpToolInvocation($this->invoker);
-        $this->registry = new McpCapabilityRegistry(new McpServerInfo('Task fixture', '1'), [
+        $this->registry = new McpCapabilityRegistry($serverInfo ?? new McpServerInfo('Task fixture', '1'), [
             new McpToolDiscovery($toolRegistry, $this, str_repeat('task-fixture-key-', 4)), $this->invocation, $this->taskCapability
         ], $subscriptionCompositionFactory === null ? null : $subscriptionCompositionFactory($this->taskCapability));
         $factory = new HttpFactory();
@@ -57,13 +58,13 @@ final class TaskEndpoint implements McpDiagnostics, McpInvocationGuard, McpToolA
     public function allows(string $method, ?string $name): bool { $this->guardCalls[] = [$method, $name]; return $this->allowed; }
     public function isAvailable(McpToolInfo $tool): bool { return $this->available; }
 
-    public static function request(string $method = 'tools/call', array $params = ['name' => 'example.operation'], mixed $capabilities = null): ServerRequest
+    public static function request(string $method = 'tools/call', array $params = ['name' => 'example.operation'], mixed $capabilities = null, int|string $id = 7): ServerRequest
     {
         $capabilities ??= (object) ['extensions' => (object) [McpTasks::EXTENSION => (object) []], 'elicitation' => (object) ['form' => (object) []]];
         $headers = ['Content-Type' => 'application/json', 'Accept' => 'application/json, text/event-stream', 'Origin' => 'https://example.test', 'MCP-Protocol-Version' => '2026-07-28', 'Mcp-Method' => $method];
         if ($method === 'tools/call') { $headers['Mcp-Name'] = $params['name'] ?? 'example.operation'; }
         elseif (in_array($method, ['tasks/get', 'tasks/update', 'tasks/cancel'], true)) { $headers['Mcp-Name'] = $params['taskId'] ?? ''; }
-        return new ServerRequest('POST', 'http://localhost/mcp', $headers, json_encode(['jsonrpc' => '2.0', 'id' => 7, 'method' => $method, 'params' => $params + ['_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => $capabilities]]], JSON_THROW_ON_ERROR));
+        return new ServerRequest('POST', 'http://localhost/mcp', $headers, json_encode(['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => $params + ['_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => $capabilities]]], JSON_THROW_ON_ERROR));
     }
 
     public function call(string $method = 'tools/call', array $params = ['name' => 'example.operation'], mixed $capabilities = null): array

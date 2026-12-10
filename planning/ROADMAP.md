@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00307](tasks/00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | ready-for-agent | — |
+| Ready Frontier | [TASK-00308](tasks/00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
