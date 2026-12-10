@@ -50,14 +50,14 @@ final class SignedMcpBodyJourneyTest extends TestCase
             new McpResponseFactory($factory, $factory, $diagnostics),
             new McpRequestDecoder(new McpRequestLimits(maxBytes: $limit))
         );
-        $nonces = $this->createMock(NonceRepository::class);
-        $nonces->expects(self::once())->method('consume')->willReturnCallback(static function () use (&$nonceConsumed): void {
+        $nonceRepository = $this->createMock(NonceRepository::class);
+        $nonceRepository->expects(self::once())->method('consume')->willReturnCallback(static function () use (&$nonceConsumed): void {
             $nonceConsumed = true;
         });
         $verifierClockReads = 0;
         $secret = bin2hex(random_bytes(16));
         $signer = new HmacRequestService('fixture', $secret);
-        $authenticator = new HmacAuthenticator('fixture', $secret, 60, $nonces, clock: static function () use (&$verifierClockReads): int {
+        $authenticator = new HmacAuthenticator('fixture', $secret, 60, $nonceRepository, clock: static function () use (&$verifierClockReads): int {
             ++$verifierClockReads;
 
             return time();
