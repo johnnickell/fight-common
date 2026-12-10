@@ -30,7 +30,11 @@ def tree(path, exclude=None, seen=None):
     seen = seen | {path}
     mode = stat.S_IMODE(info.st_mode)
     if path.is_symlink():
-        target = path.resolve(strict=True)
+        try:
+            target = path.resolve(strict=True)
+        except RuntimeError:
+            # Python 3.12 and earlier report symlink loops as RuntimeError, not OSError.
+            raise Hold('Cyclic input link') from None
         return digest(['link', mode, os.readlink(path), tree(target, seen=seen)])
     if path.is_dir():
         return digest(['directory', mode, [(child.name, tree(child, exclude, seen))
@@ -135,6 +139,7 @@ def main(root):
         require(planning == tree(root / 'planning'), 'Planning changed during validation')
         reason = 'Explicit --force' if force else 'No qualifying successful receipt'
         if not force and cache.is_file():
+            check = 'cache pointer and original receipt'
             try:
                 pointer = json.loads(cache.read_text())
                 require(isinstance(pointer, dict) and isinstance(pointer.get('receipt'), str), 'Invalid cache pointer')
@@ -145,22 +150,26 @@ def main(root):
                         and evidence.get('verification_exit', 0) == 0, 'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
                 # Check ownership and the running services before reading mutable source trees.
+                check = 'runtime fingerprint'
                 _, runtime_fingerprint = runtime(root, config)
+                check = 'source fingerprint'
                 source_fingerprint = source(root, config)
                 require(evidence['source'] == source_fingerprint, 'Source/dependencies/instructions changed')
+                check = 'runtime fingerprint'
                 require(evidence['runtime'] == runtime_fingerprint, 'Runtime/environment/database changed')
+                check = 'generated artifacts and original log'
                 require(evidence['outputs'] == artifacts(root, config), 'Generated artifacts changed or missing')
                 require(evidence['log_sha256'] == tree(receipt.parent / 'build.log'), 'Original evidence changed')
+                check = 'input stability during reuse'
                 require(source_fingerprint == source(root, config) and runtime_fingerprint == runtime(root, config)[1],
                         'Inputs changed during reuse checks')
                 require(planning == tree(root / 'planning'), 'Planning changed during reuse checks')
                 checkpoint()
                 print('Planning validated freshly. Application gate reused: ' + str(receipt), flush=True)
                 return 0
-            except subprocess.TimeoutExpired:
-                reason = 'Cache qualification timed out'
-            except (Hold, OSError, ValueError, KeyError) as error:
-                reason = str(error)
+            except (Hold, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                # Qualification errors can include private paths or runtime arguments.
+                reason = f'Cache qualification failed: {check} ({type(error).__name__})'
         checkpoint()
         cache.unlink(missing_ok=True)
         print('Build cache miss: ' + reason, flush=True)
@@ -171,17 +180,24 @@ def main(root):
             checkpoint()
             require(status == 0, 'Build preparation failed (exit ' + str(status) + ')')
         # Preparation can change both installed inputs and the runtime. Snapshot them only now.
-        source_fingerprint = runtime_configuration_fingerprint = None
+        source_fingerprint = runtime_configuration_fingerprint = verification_error = None
+        fingerprint_input = 'source'
         try:
             source_fingerprint = source(root, config)
+            fingerprint_input = 'runtime'
             runtime_configuration_fingerprint, _ = runtime(root, config)
-        except (Hold, OSError, ValueError, KeyError) as error:
-            print('Build cache unavailable: ' + str(error) + '; executing full gate', flush=True)
+        except (Hold, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+            # Runtime exceptions can include private configuration or probe arguments.
+            verification_error = f'Initial {fingerprint_input} fingerprint failed ({type(error).__name__})'
+            print('Build verification incomplete: ' + verification_error + '; executing full gate',
+                  file=sys.stderr, flush=True)
         checkpoint()
         run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
         run_dir.mkdir(parents=True, exist_ok=False)
         started = time.time()
         receipt = {'schema': 1, 'command': config['gate'], 'started': started, 'exit': None, 'cache_miss': reason}
+        if verification_error is not None:
+            receipt['verification_error'] = verification_error
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
         with (run_dir / 'build.log').open('w') as log:
             process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE,
@@ -209,10 +225,10 @@ def main(root):
             except (Hold, OSError, ValueError, KeyError) as error:
                 receipt['verification_error'] = str(error)
                 print('Build verification incomplete: ' + str(error), file=sys.stderr, flush=True)
-                status = 1
                 cacheable = False
         checkpoint()
-        receipt['verification_exit'] = status
+        verification_status = status or (1 if 'verification_error' in receipt else 0)
+        receipt['verification_exit'] = verification_status
         receipt['cacheable'] = cacheable
         receipt_path = run_dir / 'receipt.json'
         with stage_private(receipt_path, json.dumps(receipt, indent=2) + '\n') as staged_receipt:
@@ -221,7 +237,7 @@ def main(root):
                 write_private(cache, json.dumps({'schema': 1, 'receipt': str(receipt_path.relative_to(root)),
                                                  'receipt_sha256': tree(staged_receipt)}) + '\n')
         print('Build receipt: ' + str(receipt_path), flush=True)
-        return status
+        return verification_status
 
 
 if __name__ == '__main__':
