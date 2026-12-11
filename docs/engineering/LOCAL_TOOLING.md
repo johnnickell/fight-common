@@ -55,19 +55,20 @@ returning; the outer supervisor removes run scratch after all descendants exit.
 Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
 and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate prepares the
 selected docs image, then uses it for the validators and strict MkDocs in one disposable container.
-Standalone `./bin/docs` commands prepare their own image and run the same validation. The host PHP runtime
-selects the checkout and dispatches Docker. Inside the docs image, the identity tools and generated-site
-validator use PHP CLI with DOM (and zlib for identity). The site validator reads `site` after strict MkDocs
-and fails the command if it finds a defect. The Pages workflow validator uses the same PHP CLI and Debian's
-`php-symfony-yaml` package. These checks need neither Composer nor a separate PHP service. MkDocs and the
-remaining Python checks also run in the docs image. Offline planning and receipt verification run on the host.
+Standalone `./bin/docs validate` prepares its own image and runs the same validation. The host PHP runtime
+selects the checkout and dispatches Docker. Inside the docs image, the identity tools and the README and
+site validators use PHP CLI with DOM (and zlib for identity). The README validator checks HTML from the
+installed Python-Markdown renderer. The site validator reads `site` after strict MkDocs and fails the command
+if it finds a defect. The Pages workflow validator uses the same PHP CLI and Debian's `php-symfony-yaml`
+package. These checks need neither Composer nor a separate PHP service. MkDocs and the Markdown renderer
+run in the docs image. Offline planning and receipt verification run on the host.
 
 For the host tooling migration ([TASK-00319](../../planning/tasks/00319-TASK.md)), keep the docs handoff:
 `bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker
 protocol before runtime fingerprinting. `bin/docs --validate-prepared` runs validation with that image and
 no rebuild, through `--build-phase docs-validation` and `scripts/build-step.sh`, which preserves the exit
 and clears the marker after the container finishes. Keep the checkout mount and image override intact.
-The host owns preparation and locking; PHP, MkDocs and the remaining Python validators run inside the docs image.
+The host owns preparation and locking; PHP, MkDocs and the Python-Markdown renderer run inside the docs image.
 See the [Python tooling inventory](PYTHON_INVENTORY.md) for the remaining host and docs helpers.
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.

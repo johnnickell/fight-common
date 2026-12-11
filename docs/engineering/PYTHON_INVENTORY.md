@@ -38,6 +38,10 @@ The docs image (`etc/docker/python/Dockerfile`, `requirements.txt`) supplies pin
 [TASK-00322](../../planning/tasks/00322-TASK.md) replaces the three Python identity helpers with the PHP
 generator, validator and shared geometry under `scripts/`. Its docs-image PHP path is shared by standalone
 and prepared validation; see the [maintainer commands](../identity.md#reproduction).
+[TASK-00323](../../planning/tasks/00323-TASK.md) replaces the README validator with PHP. The existing
+Python-Markdown command in the MkDocs image still renders Markdown and assigns heading IDs with the same
+extensions. PHP DOM checks the rendered README and mirrored site inputs without fetching links or images.
+No Python package was exclusive to the superseded validator.
 [TASK-00324](../../planning/tasks/00324-TASK.md) replaces the generated site validator with PHP. After strict
 MkDocs generation, `scripts/validate_docs_artifact.php` reads `site` and checks routes and links, parsed HTML
 and metadata, font and license hashes, identity SVGs, and CSS rules and contrast.
@@ -49,7 +53,6 @@ The checks below still use Python.
 
 | Tracked file or embedded path | Entry point or caller | Runtime and disposition |
 | --- | --- | --- |
-| `scripts/validate_readme.py` | `bin/docs validate` checks the repository README and mirrored site inputs. | **Retain.** It renders with the installed Python-Markdown engine before checking image variants, raw HTML, links and fragments. A text scanner misses rendered semantics; PHP DOM can inspect HTML but can't produce equivalent Markdown HTML itself. A separate PHP Markdown engine would need a parity suite for link, anchor, HTML and local preview behavior. |
 | `etc/docker/python/Dockerfile` | `bin/docs` and build preparation. | **Retain the two embedded assertions.** The pre-install command imports pip's vendored certifi to get its actual version and inspects Python's loaded OS roots; the post-install command imports installed certifi separately. `pip show certifi` cannot identify pip's vendored copy. Shell path or metadata guesses would not verify the modules pip and Python actually load. An OpenSSL CLI bundle scan could replace only the OS portion; it would not remove either Python call and would no longer exercise Python's default SSL context. |
 | `etc/docker/php/Dockerfile` | `bin/up`, build preparation and release certifier image preparation. | **Replace.** Use the base PHP CLI's OpenSSL support to parse certificate subjects in the same default OS bundle. No Composer packages, extension build or Python install is needed. The helper rejects unreadable, empty and malformed bundles as well as the affected common name. |
 | `docs/contributing.md` image audit | Manual network-disabled checks of the PHP and docs images. | **Split.** Use the PHP image's own bundle helper and Debian package metadata for that image. Retain Python only in the docs image, where actual import paths distinguish installed certifi from pip-vendored certifi and `ssl` loads each bundle independently. `openssl` and `sha256sum` could report bundle contents and hashes but cannot identify those modules or their bundle paths without Python. Missing certifi imports now fail the docs-image audit instead of silently omitting a store. |
