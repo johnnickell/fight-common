@@ -32,6 +32,7 @@ final class Native
      * @phpstan-param resource|null $output
      * @phpstan-param resource|null $lock
      * @phpstan-param resource|null $log
+     * @phpstan-param resource|null $errors
      */
     public static function status(
         array $command,
@@ -42,14 +43,18 @@ final class Native
         bool $detached = false,
         mixed $lock = null,
         mixed $log = null,
-        bool $pending = false
+        bool $pending = false,
+        mixed $errors = null,
+        bool $noInput = false
     ): int {
-        $descriptors = [];
+        $descriptors = $noInput ? [0 => ['file', '/dev/null', 'r']] : [];
         if ($output !== null) {
-            $descriptors = [1 => $output, 2 => ['file', '/dev/null', 'w']];
+            $descriptors[1] = $output;
+            $descriptors[2] = $errors ?? ['file', '/dev/null', 'w'];
         }
         if ($log !== null) {
-            $descriptors = [1 => ['pipe', 'w'], 2 => ['redirect', 1]];
+            $descriptors[1] = ['pipe', 'w'];
+            $descriptors[2] = ['redirect', 1];
         }
         if ($lock !== null) {
             $descriptors[3] = $lock;
@@ -135,6 +140,44 @@ final class Native
             if ($output !== null) {
                 fclose($output);
             }
+        }
+    }
+
+    /**
+     * Returns a noninteractive command result and captured diagnostics
+     *
+     * @phpstan-param non-empty-list<string> $command
+     *
+     * @return array{int, string, string}
+     */
+    public static function observe(array $command, string $directory, int $timeout): array
+    {
+        $output = @tmpfile();
+        self::require($output !== false, 'Cannot capture command output');
+        try {
+            $errors = @tmpfile();
+            self::require($errors !== false, 'Cannot capture command diagnostics');
+            try {
+                $status = self::status(
+                    $command,
+                    $directory,
+                    timeout: $timeout,
+                    output: $output,
+                    errors: $errors,
+                    noInput: true
+                );
+                rewind($output);
+                rewind($errors);
+                $text = stream_get_contents($output);
+                $diagnostics = stream_get_contents($errors);
+                self::require($text !== false && $diagnostics !== false, 'Cannot read command result');
+
+                return [$status, $text, $diagnostics];
+            } finally {
+                fclose($errors);
+            }
+        } finally {
+            fclose($output);
         }
     }
 

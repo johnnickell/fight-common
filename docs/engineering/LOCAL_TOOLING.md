@@ -5,9 +5,10 @@ access. Build, quality, docs and native runtime commands also need host PHP CLI 
 and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
 explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands never download PHP.
 
-Python 3 on the host is still needed for `runtime finish`, `runtime check-consumers`, historical database
-receipt recovery when receipts exist, archive planning and release certification. Worktrunk is needed only for
-guarded source removal and must support `remove --foreground --format=json --yes`.
+`runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
+needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
+GitHub CLI for read-only PR verification. Host Python 3 is still needed for historical database receipt
+recovery when receipts exist, archive planning and release certification.
 
 ## Select the checkout
 
@@ -197,9 +198,11 @@ After successful retirement, repeat using the original absolute path; do not red
 
 ## Runtime-free qualification fixtures
 
-An owning qualification caller can pass `runtime_free_fixture=True` to
-`scripts/local_tooling/worktrunk.py`'s guarded `remove` with the fixture's canonical primary, exact linked
-checkout and expected commit. This is for generated local Git fixtures. The caller must establish ownership.
+Qualification code can call `Fight\Common\Tooling\LocalTooling\WorktreeRemoval::removeFixture($root, $path, $oid)`
+from `scripts/LocalTooling/WorktreeRemoval.php` with the fixture's canonical primary, exact absolute linked
+checkout path and full expected commit OID. This is a PHP helper, not a `finish` option. It is only for
+generated local Git fixtures, and the caller must establish ownership. Load the `Native`, `Checkout`,
+`Runtime`, `SourceProtection` and `WorktreeRemoval` classes from `scripts/LocalTooling`; Composer is not needed.
 The guard requires absent remotes, application declarations, runtime settings and project Docker resources,
 successful native inventories and absent effective removal hooks. The existing source, ancestry, consumer
 and protection checks still apply. Retry only with the original absolute path. Published delivery and
@@ -217,12 +220,11 @@ For Common alone, finish with `./bin/down --worktree "$PWD"` from the isolated c
 ## Maintainer ownership
 
 `etc/local-tooling.json` binds the local service set, gate, artifact paths and runtime probes. Update it whenever
-those contracts change. `scripts/LocalTooling` owns host build and native runtime commands;
-`scripts/local_tooling` retains the Python guards and release inventory helpers. Guarded native removal modules
-(`resources.py`, `source.py`, `publication.py`, `worktrunk.py`) were adopted verbatim from Fight Agent OS
-`scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5` (2026-11-02). Runtime selection and
-build evidence are local adaptations, not copied provider application services. Changes require explicit
-comparison and qualification; no private-path dependency, symlink or automatic synchronization is installed.
+those contracts change. `scripts/LocalTooling` owns host build, native runtime and guarded worktree removal.
+[TASK-00320](../../planning/tasks/00320-TASK.md) ports the guarded removal checks originally adopted from
+Fight Agent OS `scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5`.
+`scripts/local_tooling` still supplies release inventory helpers; `bin/release` owns those callers.
+No private-path dependency, symlink or automatic synchronization is installed.
 Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
 
 Common starts its owned MySQL/PostgreSQL test services in the same project, with disposable tmpfs data and no host database ports. Cache qualification includes both actual database dumps. `bin/phpunit --fast` still excludes `server-database`; the complete path uses this worktree’s databases. Build preparation uses `composer update`, including the release certifier’s fresh build of the exported candidate. `FIGHT_COMMON_DOCS_PYTHON_IMAGE` remains an explicit docs-image override whose actual image identity is covered. Development PHP images are selected per project; certification uses its exported candidate's project for the full build. Historical per-run database receipts remain readable by their original guarded Python cleanup owner; no receipt is invented or replayed for another checkout.

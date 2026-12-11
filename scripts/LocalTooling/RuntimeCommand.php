@@ -17,7 +17,6 @@ final class RuntimeCommand
     public static function run(string $root, array $arguments): int
     {
         umask(0077);
-        $original = $arguments;
         $phase = null;
         if (($arguments[0] ?? null) === '--build-phase') {
             Native::require(count($arguments) >= 3, 'Missing build phase');
@@ -36,8 +35,7 @@ final class RuntimeCommand
             $selector = $root;
         }
         if ($action === 'check-consumers' || $action === 'finish') {
-            // These actions still belong to the adopted source-removal guard.
-            return Native::status(['python3', '-B', '-m', 'scripts.local_tooling.runtime', ...$original], $root);
+            return self::removal($root, $action, $selector, $buildOnly, $argv);
         }
         if ($action === 'docker' && !in_array($argv[0] ?? null, ['compose', 'run', 'ps'], true)) {
             if ($selector !== null) {
@@ -147,6 +145,7 @@ final class RuntimeCommand
                     'Expected runtime action: up, down, inspect, docker, image-name, check-consumers or finish'
                 );
                 if ($action === 'check-consumers' || $action === 'finish') {
+                    $argv = array_slice($arguments, $index + 1);
                     break;
                 }
             } else {
@@ -156,6 +155,83 @@ final class RuntimeCommand
         Native::require($action !== '', 'Expected a runtime action; see ./bin/runtime --help');
 
         return [$action, $selector, $buildOnly, $argv];
+    }
+
+    /**
+     * Dispatches guarded checkout actions without forwarding their options to Docker
+     *
+     * @phpstan-param list<string> $arguments
+     */
+    private static function removal(
+        string $root,
+        string $action,
+        ?string $selector,
+        bool $buildOnly,
+        array $arguments
+    ): int {
+        $options = ['--worktree' => $selector, '--outcome' => null, '--published-oid' => null, '--pr' => null];
+        $unexpected = false;
+        for ($index = 0; $index < count($arguments); $index++) {
+            $argument = $arguments[$index];
+            if ($argument === '--') {
+                $unexpected = true;
+                break;
+            }
+            if ($argument === '--help' || $argument === '-h') {
+                echo 'Usage: ./bin/runtime check-consumers --worktree PATH'.PHP_EOL;
+                $finish = './bin/runtime finish --worktree PATH --outcome PATH --published-oid FULL_OID --pr URL';
+                echo '       '.$finish.PHP_EOL;
+
+                return 0;
+            }
+            if ($argument === '--build-only') {
+                $buildOnly = true;
+                continue;
+            }
+            [$name, $value] = array_pad(explode('=', $argument, 2), 2, null);
+            if (!array_key_exists($name, $options)) {
+                $unexpected = true;
+                continue;
+            }
+            if ($value === null) {
+                $value = $arguments[++$index] ?? null;
+                if ($value === null || ($value !== '-' && str_starts_with($value, '-'))) {
+                    fwrite(STDERR, 'Expected a value for '.$name.PHP_EOL);
+
+                    return 2;
+                }
+            }
+            $options[$name] = $value;
+        }
+        $path = $options['--worktree'];
+        $outcome = $options['--outcome'];
+        $oid = $options['--published-oid'];
+        $pr = $options['--pr'];
+        if ($action === 'check-consumers') {
+            Native::require(
+                !$unexpected && !$buildOnly && $path !== null && $path !== ''
+                && ($outcome ?? '') === '' && ($oid ?? '') === '' && ($pr ?? '') === '',
+                'check-consumers requires only --worktree PATH'
+            );
+            $checkout = Checkout::resolve($root, $path);
+            Native::require(
+                $checkout->path === $path,
+                'Expected the absolute path of a live registered linked worktree'
+            );
+            $checkout->verifyLinked();
+            new SourceProtection($checkout)->checkConsumers();
+            echo Native::encode(['checkout' => $path, 'consumers_absent' => true]).PHP_EOL;
+
+            return 0;
+        }
+        Native::require(
+            !$unexpected && $path !== null && $path !== '' && $outcome !== null && $outcome !== ''
+            && $oid !== null && $oid !== '' && $pr !== null && $pr !== '',
+            'finish requires --worktree, --outcome, --published-oid and --pr'
+        );
+        WorktreeRemoval::finish($root, $path, $oid, $outcome, $pr);
+
+        return 0;
     }
 
     /**
