@@ -125,8 +125,13 @@ final readonly class Runtime
     {
         $checkout = $this->checkout;
         $safe = $checkout->safe;
-        $legacy = Checkout::configuration($root)['legacy_down'] ?? [];
-        $legacyFailure = $this->legacyFailure($root, $legacy);
+        $legacyFailure = null;
+        try {
+            LegacyDatabaseReceipt::recoverCheckout($checkout);
+        } catch (RuntimeException $runtimeException) {
+            $legacyFailure = $runtimeException->getMessage();
+            fwrite(STDERR, 'Historical cleanup held: '.$legacyFailure.PHP_EOL);
+        }
         $this->guard();
         $state = $checkout->state();
         if (
@@ -201,36 +206,6 @@ final readonly class Runtime
                 ($network['NetworkID'] ?? null) !== $resource['Id'],
                 'Network has a foreign/stopped consumer'
             );
-        }
-    }
-
-    /**
-     * Runs the original legacy reader only when receipts exist
-     *
-     * @phpstan-param list<string> $command
-     */
-    private function legacyFailure(string $root, array $command): ?string
-    {
-        if ($command === []) {
-            return null;
-        }
-        $directory = $this->checkout->safe.'/.runs/database-runs';
-        try {
-            if (!is_dir($directory)) {
-                return null;
-            }
-            $entries = @scandir($directory);
-            Native::require($entries !== false, 'Cannot inspect historical database receipts');
-            foreach ($entries as $entry) {
-                if (str_ends_with($entry, '.json')) {
-                    Native::run([...$command, $this->checkout->path], $root);
-                    break;
-                }
-            }
-
-            return null;
-        } catch (RuntimeException $runtimeException) {
-            return $runtimeException->getMessage();
         }
     }
 

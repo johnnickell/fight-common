@@ -7,8 +7,8 @@ explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands ne
 
 `runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
 needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
-GitHub CLI for read-only PR verification. Host Python 3 is still needed for historical database receipt
-recovery when receipts exist, archive planning and release certification.
+GitHub CLI for read-only PR verification. Host Python 3 is still needed for archive planning and release
+certification, not for recovering historical database receipts.
 
 ## Select the checkout
 
@@ -227,7 +227,7 @@ Fight Agent OS `scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891
 No private-path dependency, symlink or automatic synchronization is installed.
 Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
 
-Common starts its owned MySQL/PostgreSQL test services in the same project, with disposable tmpfs data and no host database ports. Cache qualification includes both actual database dumps. `bin/phpunit --fast` still excludes `server-database`; the complete path uses this worktree’s databases. Build preparation uses `composer update`, including the release certifier’s fresh build of the exported candidate. `FIGHT_COMMON_DOCS_PYTHON_IMAGE` remains an explicit docs-image override whose actual image identity is covered. Development PHP images are selected per project; certification uses its exported candidate's project for the full build. Historical per-run database receipts remain readable by their original guarded Python cleanup owner; no receipt is invented or replayed for another checkout.
+Common starts its owned MySQL/PostgreSQL test services in the same project, with disposable tmpfs data and no host database ports. Cache qualification includes both actual database dumps. `bin/phpunit --fast` still excludes `server-database`; the complete path uses this worktree’s databases. Build preparation uses `composer update`, including the release certifier’s fresh build of the exported candidate. `FIGHT_COMMON_DOCS_PYTHON_IMAGE` remains an explicit docs-image override whose actual image identity is covered. Development PHP images are selected per project; certification uses its exported candidate's project for the full build. Historical per-run database receipts retain their original format and recorded creator when recovered in PHP.
 
 Local development builds set native `BUILDX_NO_DEFAULT_ATTESTATIONS=1` for the build command so cached executable layers retain a stable immutable image identity instead of a timestamped attestation index. Release/publication commands retain their own policy. Layers and actual image IDs remain verified; this does not permit publishing local images.
 
@@ -236,13 +236,28 @@ The installed CodeIgniter dependency’s native `vendor/codeigniter4/framework/w
 The PHP image installs `local.ini` with explicit readable permissions. A restrictive checkout umask must not
 prevent the non-root gate user from loading its coverage mode and 512 MiB PHP memory limit.
 
-The legacy cleanup adapter looks for receipts in the canonical checkout's ignored `.runs/database-runs/`.
-For an interrupted legacy run, inspect the exact receipt from its owning checkout and resolve its named holds.
-Resume that receipt with `python3 bin/.disposable-database-lifecycle.py cleanup --receipt /absolute/path/to/receipt.json`.
-Use `--docker` only for the same qualified Docker endpoint/tool. Never replay creation against an existing
-receipt. Changed identity, failed inspection, shared consumers or creation interrupted before the container ID
-was captured can still hold cleanup. Preserve these receipts through review and delivery.
+### Recover a historical database receipt
 
-A historical database-receipt cleanup hold is reported separately: it cannot suppress native Compose teardown for this checkout. The public down command still fails until that historical hold is resolved.
+`./bin/down` looks in the canonical checkout's ignored `.runs/database-runs/` directory. It handles
+receipts in filename order, only for the exact selected creator checkout, and stops historical recovery
+at the first hold. A historical hold cannot suppress independently qualified native Compose teardown.
+The public `down` command still returns nonzero and names the receipt that held.
+
+To resume a known receipt without scanning other receipts or running Compose teardown:
+
+```sh
+./bin/recover-database --receipt /absolute/path/to/receipt.json
+```
+
+Run this from its recorded creator checkout, or add `--worktree /absolute/path/to/creator` from a checkout
+with the PHP tool. The selector must resolve to a registered checkout or a retired checkout with a verified
+runtime locator. The receipt must be a private regular file owned by the caller. Use `--docker` only for
+an executable that addresses the original qualified Docker endpoint. The receipt's `source` still names the
+historical Python script; do not edit it to match the PHP command.
+
+Inspect the latest `attempts` entry for specific holds. Changed identity, failed inspection, shared or stopped
+consumers and uncertain allocation all hold affected cleanup. Missing mount evidence can be completed only
+while the exact recorded creator still exists. Resolve those holds and retry with the same receipt. Never
+replay creation or discard the receipt to bypass a hold. Preserve receipts through review and delivery.
 
 Use `./bin/runtime docker ps` to list all selected-checkout containers and their published ports, including plain-run tool previews. `docker compose ps` lists Compose services only.
