@@ -41,13 +41,17 @@ The docs image (`etc/docker/python/Dockerfile`, `requirements.txt`) supplies pin
 
 [TASK-00322](../../planning/tasks/00322-TASK.md) replaces the three Python identity helpers with the PHP
 generator, validator and shared geometry under `scripts/`. Its docs-image PHP path is shared by standalone
-and prepared validation; see the [maintainer commands](../identity.md#reproduction). The checks below still
-use Python.
+and prepared validation; see the [maintainer commands](../identity.md#reproduction).
+[TASK-00323](../../planning/tasks/00323-TASK.md) replaces the README validator with PHP. The existing
+Python-Markdown command in the MkDocs image still renders Markdown and assigns heading IDs with the same
+extensions. PHP DOM checks the rendered README and mirrored site inputs without fetching links or images.
+No Python package was exclusive to the superseded validator.
+[TASK-00324](../../planning/tasks/00324-TASK.md) replaces the generated site validator with PHP. After strict
+MkDocs generation, `scripts/validate_docs_artifact.php` reads `site` and checks routes and links, parsed HTML
+and metadata, font and license hashes, identity SVGs, and CSS rules and contrast. The checks below still use Python.
 
 | Tracked file or embedded path | Entry point or caller | Runtime and disposition |
 | --- | --- | --- |
-| `scripts/validate_readme.php` | `bin/docs validate` checks the repository README and mirrored site inputs. | **Migrated.** PHP owns the validator and inspects rendered HTML with DOM. The existing Python-Markdown command in the MkDocs image still renders Markdown and assigns heading IDs with the same extensions. It runs locally without fetching links or images. No Python package was exclusive to the superseded validator. |
-| `scripts/validate_docs_artifact.py` | `bin/docs validate` checks generated `site` after MkDocs. | **Retain.** It checks routes and internal links, HTML elements and metadata, font hashes, SVG and CSS rules including contrast. PHP DOM and URL helpers cover some parsing, not the current HTML-parser events and path normalization or the CSS contracts. A future port can reuse the docs-image PHP path and the same site output; grep cannot replace route and structure checks. |
 | `scripts/validate_docs_workflow.py` | `bin/docs validate` checks `.github/workflows/docs.yml`. | **Retain.** The existing PyYAML dependency handles structured YAML with a local resolver that keeps unquoted `on` as a key and `false` as a boolean. The default PyYAML loader does not preserve that key. Shell text matching would miss semantic changes. Porting to the docs-image PHP path still requires a parser with qualified resolver behavior. |
 | `etc/docker/python/Dockerfile` | `bin/docs` and build preparation. | **Retain the two embedded assertions.** The pre-install command imports pip's vendored certifi to get its actual version and inspects Python's loaded OS roots; the post-install command imports installed certifi separately. `pip show certifi` cannot identify pip's vendored copy. Shell path or metadata guesses would not verify the modules pip and Python actually load. An OpenSSL CLI bundle scan could replace only the OS portion; it would not remove either Python call and would no longer exercise Python's default SSL context. |
 | `etc/docker/php/Dockerfile` | `bin/up`, build preparation and release certifier image preparation. | **Replace.** Use the base PHP CLI's OpenSSL support to parse certificate subjects in the same default OS bundle. No Composer packages, extension build or Python install is needed. The helper rejects unreadable, empty and malformed bundles as well as the affected common name. |
