@@ -19,9 +19,13 @@ final readonly class ArchiveLinks
         (?:[^\n]*+\n)*?(?:^[ ]{0,3}(?(backtick)\k<backtick>`*|\k<tilde>~*)[ \t]*\r?$|[^\n]*+\z)
         (*SKIP)(*F)
         | \\[\\`] (*SKIP)(*F)
-        # Code spans close on an equal-length run, within the same paragraph.
+        # Scan each ATX heading by itself without its line ending.
+        | (?(DEFINE)(?<atx>^[ ]{0,3}\#{1,6}(?=[ \t]|\r?$)))
+          (?<heading>(?&atx)[^\r\n]*)(?=\r?\n)
+        # Code spans close on an equal-length run without crossing a block boundary.
         | (?<!`)(?<ticks>`++)
-          (?:[^`\r\n]++|\r?\n(?![ \t]*\r?$|[ ]{0,3}(?:`{3,}|~{3,}))|`++)*?(?<!`)\k<ticks>(?!`)
+          (?:[^`\r\n]++|\r?\n(?!(?&atx)|[ \t]*\r?$|[ ]{0,3}(?:`{3,}|~{3,}|(?:=+|-+)[ \t]*\r?$))|`++)*?
+          (?<!`)\k<ticks>(?!`)
           (*SKIP)(*F)
         | (?<prefix>!?\[[^\]]*\]\((?<angle><)?)
           (?<target>(?(angle)[^<>\r\n]*|[^\s)]+))(?(angle)>)
@@ -58,14 +62,7 @@ final readonly class ArchiveLinks
         foreach (array_keys($this->documents) as $source) {
             $destination = $moves[$source] ?? $source;
             $text        = Markdown::read($source);
-            $rewritten   = preg_replace_callback(
-                self::INLINE_LINK,
-                fn (array $matches): string => $this->rebase($matches, $source, $destination, $moves),
-                $text
-            );
-            if ($rewritten === null) {
-                throw new RuntimeException('Cannot rebase Markdown links in '.$source);
-            }
+            $rewritten   = $this->rewrite($text, $source, $destination, $moves);
             if ($rewritten !== $text) {
                 if (!is_writable($source)) {
                     throw new RuntimeException('Cannot rewrite Markdown links in '.$source);
@@ -145,6 +142,31 @@ final readonly class ArchiveLinks
         }
 
         return $paths;
+    }
+
+    /**
+     * Updates affected links without treating code or separate headings as continuous text
+     *
+     * @phpstan-param array<string, string> $moves
+     */
+    private function rewrite(string $text, string $source, string $destination, array $moves): string
+    {
+        $rewritten = preg_replace_callback(
+            self::INLINE_LINK,
+            function (array $matches) use ($source, $destination, $moves): string {
+                if (($matches['heading'] ?? '') !== '') {
+                    return $this->rewrite($matches['heading'], $source, $destination, $moves);
+                }
+
+                return $this->rebase($matches, $source, $destination, $moves);
+            },
+            $text
+        );
+        if ($rewritten === null) {
+            throw new RuntimeException('Cannot rebase Markdown links in '.$source);
+        }
+
+        return $rewritten;
     }
 
     /**
