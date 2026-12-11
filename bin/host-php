@@ -1,0 +1,122 @@
+#!/usr/bin/env sh
+set -eu
+
+probe_php() {
+    "$1" -n -r '
+        if (PHP_SAPI !== "cli" || PHP_VERSION_ID < 80500) {
+            exit(1);
+        }
+        foreach (["proc_open", "proc_get_status", "proc_terminate", "proc_close", "tmpfile", "hrtime", "json_decode"] as $function) {
+            if (!function_exists($function)) {
+                exit(1);
+            }
+        }
+    ' >/dev/null 2>&1
+}
+
+need_php() {
+    printf '%s\n' 'Host PHP CLI 8.5 or newer with JSON and process support is required.' \
+        'Install compatible PHP on PATH or run ./bin/host-php --setup explicitly from this checkout.' >&2
+    exit 1
+}
+
+case "${1:-}" in
+    --setup) [ "$#" -eq 1 ] || exit 2 ;;
+    --help|'') printf '%s\n' 'Usage: ./bin/host-php --setup | SCRIPT.php [ARG ...]'; exit 0 ;;
+    *)
+        if probe_php php; then
+            script=$1
+            shift
+            exec php -n -f "$script" -- "$@"
+        fi
+        ;;
+esac
+
+version=8.5.8
+case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64)
+        platform=macos-aarch64
+        archive_hash=cba9bd8b38b51ef2c7cebf02af689e4481bbd07f65edc0b63d3a43b04e0c9db7
+        binary_hash=acd7ecd062382ce5b9726cf99157b12df51fb4932bd64338c55021cddfb580af
+        ;;
+    Darwin-x86_64)
+        platform=macos-x86_64
+        archive_hash=05751000c6643f82e8377ed19d55bc159f84bbed46ace1fcc6f62be9866c787c
+        binary_hash=e9c9d0218008abfb13f968b739badcfeb7d149ac185b4d6ce05962e2148cf176
+        ;;
+    Linux-aarch64)
+        platform=linux-aarch64
+        archive_hash=af995ef6b3187b39932a00714dfb97e44bfa40a9243c4c29f61f19d583950753
+        binary_hash=4258fd5858b50893cf5426077d57c2bba5f275e0230d182aeb2ec07a8a9a1298
+        ;;
+    Linux-x86_64)
+        platform=linux-x86_64
+        archive_hash=517a18e0f0874de35669fe134eb3c52508e128a6d1da5bf890760cb800ada410
+        binary_hash=7c7ca108f7fabd0055a0bc96eacb3ebc2d96086fb66a2c542d1da1978ea4573a
+        ;;
+    *) printf '%s\n' 'No pinned host PHP bootstrap is available for this OS/architecture.' >&2; need_php ;;
+esac
+
+cache_home=${XDG_CACHE_HOME:-${HOME:+${HOME}/.cache}}
+case "$cache_home" in
+    /*) ;;
+    *) printf '%s\n' 'Set XDG_CACHE_HOME to an absolute cache path or set HOME.' >&2; need_php ;;
+esac
+cache="$cache_home/fight-common/host-php/$version-$platform"
+binary="$cache/php"
+
+verify_hash() {
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    if command -v sha256sum >/dev/null 2>&1; then
+        checksum=$(sha256sum < "$1") || return 1
+    elif command -v shasum >/dev/null 2>&1; then
+        checksum=$(shasum -a 256 < "$1") || return 1
+    else
+        printf '%s\n' 'Install sha256sum or shasum to verify the host PHP bootstrap.' >&2
+        return 1
+    fi
+    [ "${checksum%% *}" = "$2" ]
+}
+
+if [ "$1" = --setup ]; then
+    if [ -x "$binary" ] && verify_hash "$binary" "$binary_hash" && probe_php "$binary"; then
+        printf 'Verified and reused %s\n' "$binary"
+        exit 0
+    fi
+    umask 077
+    mkdir -p "$cache"
+    stage=$(mktemp -d "$cache/.setup.XXXXXXXX")
+    trap 'rm -rf -- "$stage"' 0
+    trap 'exit 1' HUP INT TERM
+    asset="php-$version-cli-$platform.tar.gz"
+    curl --disable --fail --silent --show-error --location --max-time 120 \
+        --proto '=https' --proto-redir '=https' \
+        "https://dl.static-php.dev/static-php-cli/common/$asset" --output "$stage/artifact.tar.gz"
+    if ! verify_hash "$stage/artifact.tar.gz" "$archive_hash"; then
+        printf 'Rejected host PHP archive: SHA-256 does not match pinned %s\n' "$asset" >&2
+        exit 1
+    fi
+    tar -xOzf "$stage/artifact.tar.gz" php > "$stage/php"
+    if ! verify_hash "$stage/php" "$binary_hash"; then
+        printf '%s\n' 'Rejected host PHP binary: SHA-256 does not match the pin.' >&2
+        exit 1
+    fi
+    chmod 700 "$stage/php"
+    if ! probe_php "$stage/php"; then
+        printf '%s\n' 'The pinned PHP binary cannot run with the required CLI capabilities on this host.' >&2
+        need_php
+    fi
+    mv -f "$stage/php" "$cache/"
+    printf 'Prepared %s\n' "$binary"
+    exit 0
+fi
+
+if [ -x "$binary" ] && verify_hash "$binary" "$binary_hash" && probe_php "$binary"; then
+    script=$1
+    shift
+    exec "$binary" -n -f "$script" -- "$@"
+fi
+if [ -e "$binary" ] || [ -L "$binary" ]; then
+    printf '%s\n' 'Cached host PHP failed checksum or CLI qualification; it was not selected.' >&2
+fi
+need_php
