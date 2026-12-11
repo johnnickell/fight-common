@@ -37,7 +37,7 @@ Demonstrate host PHP selection, explicit bootstrap preparation and reuse, and cl
 |---|---|---|
 | [TASK-00318](../tasks/00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | done |
 | [TASK-00319](../tasks/00319-TASK.md) | Run builds and native checkout runtimes on PHP | done |
-| [TASK-00320](../tasks/00320-TASK.md) | Guard delivered worktree removal in PHP | ready-for-agent |
+| [TASK-00320](../tasks/00320-TASK.md) | Guard delivered worktree removal in PHP | in-progress |
 | [TASK-00321](../tasks/00321-TASK.md) | Recover historical database receipts in PHP | ready-for-agent |
 <!-- /planning:children -->
 

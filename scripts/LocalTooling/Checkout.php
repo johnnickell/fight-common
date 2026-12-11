@@ -70,14 +70,7 @@ final readonly class Checkout
         );
         $project = self::identity($safe, $selector);
         $selection = new self($safe, $selector, $project, null);
-        $locator = $selection->state().'/locator.json';
-        if (is_file($locator)) {
-            $entry = Native::decode(Native::read($locator));
-            Native::require(
-                ($entry['path'] ?? null) === $selector && ($entry['project'] ?? null) === $project,
-                'Locator identity mismatch'
-            );
-        }
+        $selection->locator();
 
         return $selection;
     }
@@ -94,6 +87,92 @@ final readonly class Checkout
             static fn (string $key): bool => !str_starts_with($key, 'COMPOSE_'),
             ARRAY_FILTER_USE_KEY
         );
+    }
+
+    /**
+     * Reads NUL-delimited native registrations without path unquoting
+     *
+     * @return non-empty-list<array{path: string, branch: string}>
+     */
+    public static function registrations(string $root): array
+    {
+        clearstatcache(true);
+        $raw = Native::run(['git', 'worktree', 'list', '--porcelain', '-z'], $root, capture: true);
+        $registrations = [];
+        foreach (explode("\0\0", $raw) as $block) {
+            $fields = [];
+            foreach (explode("\0", $block) as $field) {
+                [$key, $value] = array_pad(explode(' ', $field, 2), 2, '');
+                $fields[$key] = $value;
+            }
+            if (isset($fields['worktree'])) {
+                $branch = $fields['branch'] ?? '';
+                $registrations[] = [
+                    'path'   => Native::physical($fields['worktree']),
+                    'branch' => str_starts_with($branch, 'refs/heads/') ? substr($branch, 11) : $branch
+                ];
+            }
+        }
+        Native::require($registrations !== [], 'No registered Git worktrees');
+
+        return $registrations;
+    }
+
+    /**
+     * Checks for a full Git object identifier without accepting a revision expression
+     */
+    public static function isFullOid(string $oid): bool
+    {
+        return preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/', $oid) === 1;
+    }
+
+    /**
+     * Reads the surviving locator of an exact retired source path
+     *
+     * @return array{path: string, branch: string}|null
+     */
+    public function locatedRegistration(): ?array
+    {
+        clearstatcache(true);
+        $path = $this->state().'/locator.json';
+        Native::require(!is_link($path) && (!file_exists($path) || is_file($path)), 'Unexpected runtime locator');
+        $entry = $this->locator();
+        if ($entry === null) {
+            return null;
+        }
+        $branch = $entry['branch'] ?? null;
+        Native::require(is_string($branch), 'Runtime locator branch unavailable; retain source and ref');
+
+        return ['path' => $this->path, 'branch' => $branch];
+    }
+
+    /**
+     * Verifies both sides of a live linked checkout registration
+     */
+    public function verifyLinked(): void
+    {
+        clearstatcache(true);
+        $marker = $this->path.'/.git';
+        Native::require(
+            $this->registration !== null && $this->isolated() && is_file($marker) && !is_link($marker),
+            'Expected the absolute path of a live registered linked worktree'
+        );
+        $identity = Native::run([
+            'git', 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir', '--absolute-git-dir'
+        ], $this->path, capture: true);
+        [$top, $common, $admin] = array_pad(explode("\n", $identity, 3), 3, '');
+        $expected = Native::run(
+            ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+            $this->safe,
+            capture: true
+        );
+        Native::require(
+            $top === $this->path && $common === $expected && dirname($admin) === $common.'/worktrees',
+            'Checkout registration mismatch'
+        );
+        $backlink = rtrim(Native::read($admin.'/gitdir'), "\n");
+        $backlink = str_starts_with($backlink, '/') ? $backlink : $admin.'/'.$backlink;
+        Native::require(realpath($backlink) === $marker, 'Checkout registration points elsewhere');
     }
 
     /**
@@ -177,31 +256,23 @@ final readonly class Checkout
     }
 
     /**
-     * Reads NUL-delimited native registrations without path unquoting
+     * Reads the path and project binding used by native runtime teardown
      *
-     * @return non-empty-list<array{path: string, branch: string}>
+     * @return array<mixed>|null
      */
-    private static function registrations(string $root): array
+    private function locator(): ?array
     {
-        $raw = Native::run(['git', 'worktree', 'list', '--porcelain', '-z'], $root, capture: true);
-        $registrations = [];
-        foreach (explode("\0\0", $raw) as $block) {
-            $fields = [];
-            foreach (explode("\0", $block) as $field) {
-                [$key, $value] = array_pad(explode(' ', $field, 2), 2, '');
-                $fields[$key] = $value;
-            }
-            if (isset($fields['worktree'])) {
-                $branch = $fields['branch'] ?? '';
-                $registrations[] = [
-                    'path'   => Native::physical($fields['worktree']),
-                    'branch' => str_starts_with($branch, 'refs/heads/') ? substr($branch, 11) : $branch
-                ];
-            }
+        $locator = $this->state().'/locator.json';
+        if (!is_file($locator)) {
+            return null;
         }
-        Native::require($registrations !== [], 'No registered Git worktrees');
+        $entry = Native::decode(Native::read($locator));
+        Native::require(
+            ($entry['path'] ?? null) === $this->path && ($entry['project'] ?? null) === $this->project,
+            'Locator identity mismatch'
+        );
 
-        return $registrations;
+        return $entry;
     }
 
     /**

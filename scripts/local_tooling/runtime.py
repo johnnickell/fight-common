@@ -1,12 +1,8 @@
-"""Retained release inventory and guarded source-removal actions."""
-import argparse
+"""Retained release inventory; native checkout operations live in host PHP."""
 import json
-import os
 from pathlib import Path
-import subprocess
-import sys
 
-from .preparation import live_linked_checkout, resolve
+from .preparation import resolve
 from .resources import Hold, native_ids, query, require, text
 
 
@@ -66,43 +62,3 @@ def guard(root, checkout, project):
 def image_tags(root, project):
     expected = {project + '-' + role + ':latest' for role in configuration(root).get('images', [])}
     return expected & set(text(['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], root).splitlines())
-
-
-def main(root):
-    os.umask(0o077)
-    parser = argparse.ArgumentParser(prog='runtime.py', description=__doc__)
-    parser.add_argument('action', choices=('check-consumers', 'finish'))
-    parser.add_argument('--worktree')
-    parser.add_argument('--build-only', action='store_true')
-    parser.add_argument('--outcome')
-    parser.add_argument('--published-oid')
-    parser.add_argument('--pr')
-    args, argv = parser.parse_known_args()
-    if args.action == 'check-consumers':
-        from .source import check_consumers
-        require(args.worktree and not (argv or args.build_only or args.outcome or args.published_oid or args.pr),
-                'check-consumers requires only --worktree PATH')
-        safe, checkout = live_linked_checkout(root, args.worktree)
-        check_consumers(checkout, safe)
-        print(json.dumps({'checkout': str(checkout), 'consumers_absent': True}))
-        return 0
-    require(not argv and args.worktree and args.outcome and args.published_oid and args.pr,
-            'finish requires --worktree, --outcome, --published-oid and --pr')
-    from .worktrunk import remove
-    from .publication import published
-
-    def delivery(safe, checkout, ref):
-        outcome = Path(args.outcome).resolve()
-        require(outcome.is_file() and checkout not in outcome.parents,
-                'Record final outcomes outside disposable source first')
-        published({'safe': str(safe), 'ref': ref}, args.published_oid, ref, args.pr)
-
-    return remove(root, args.worktree, args.published_oid, delivery)
-
-
-if __name__ == '__main__':
-    try:
-        sys.exit(main(Path.cwd().resolve()))
-    except (Hold, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-        print('Runtime incomplete: ' + str(error), file=sys.stderr)
-        sys.exit(1)
