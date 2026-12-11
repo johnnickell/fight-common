@@ -94,7 +94,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
 | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
 | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
-| [TASK-00322](00322-TASK.md) | Generate and validate identity assets in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
+| [TASK-00322](00322-TASK.md) | Generate and validate identity assets in PHP | done | [TICKET-00063](../tickets/00063-TICKET.md) |
 | [TASK-00323](00323-TASK.md) | Validate the rendered README in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
 | [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
 | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
