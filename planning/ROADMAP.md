@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00322](tasks/00322-TASK.md) | Generate and validate identity assets in PHP | in-progress | — |
+| Ready Frontier | [TASK-00317](tasks/00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
