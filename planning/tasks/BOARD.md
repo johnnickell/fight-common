@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | ready-for-agent | — |
+| Ready Frontier | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,9 +40,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | ready-for-agent | — | — |
-| 36 | [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | — (standalone bug) | ready-for-agent | — | — |
-| 37 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00322](00322-TASK.md) | Generate and validate identity assets in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | — | — |
 
@@ -50,8 +48,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00314](00314-TASK.md) | — |
-| — | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00316](00316-TASK.md) | — |
 | — | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
 | — | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
 | — | [TASK-00323](00323-TASK.md) | Validate the rendered README in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | [TASK-00322](00322-TASK.md) | — |
@@ -143,6 +139,9 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | done | — | [PR #449](https://github.com/johnnickell/fight-common/pull/449) |
 | 33 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | — (standalone bug) | done | — | [PR #448](https://github.com/johnnickell/fight-common/pull/448) |
 | 34 | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | — (standalone bug) | done | — | [PR #450](https://github.com/johnnickell/fight-common/pull/450) |
+| 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | done | — | [PR #451](https://github.com/johnnickell/fight-common/pull/451) |
+| 36 | [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | — (standalone bug) | done | — | [PR #452](https://github.com/johnnickell/fight-common/pull/452) |
+| 37 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | — (standalone bug) | done | — | [PR #453](https://github.com/johnnickell/fight-common/pull/453) |
 | — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
 | — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
 | — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
@@ -163,6 +162,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | — (standalone chore) | done | — | [PR #409](https://github.com/johnnickell/fight-common/pull/409) |
 | — | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | — (standalone chore) | done | — | [PR #408](https://github.com/johnnickell/fight-common/pull/408) |
 | — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | done | — | [PR #410](https://github.com/johnnickell/fight-common/pull/410) |
+| — | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | done | — | [PR #455](https://github.com/johnnickell/fight-common/pull/455) |
 | — | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | [PR #454](https://github.com/johnnickell/fight-common/pull/454) |
 <!-- /planning:board -->
 

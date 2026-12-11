@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,6 +125,8 @@ def load_records() -> tuple[dict, list[str]]:
     for identifier in records:
         visit(identifier)
     decisions = sorted((PLANNING / "wayfinder/tickets").rglob("WF-*.md"))
+    decisions_by_path = {decision.resolve(): decision for decision in decisions}
+    decision_dependencies = TopologicalSorter()
     decision_ids = set()
     for decision in decisions:
         identifier = decision.name[:6]
@@ -138,9 +141,17 @@ def load_records() -> tuple[dict, list[str]]:
         if not map_path or not map_path.is_file() or not re.search(r"^\*\*Label:\*\*.*wayfinder:map", map_path.read_text(), re.M):
             errors.append(f"{decision.relative_to(ROOT)}: requires an owning Wayfinder map")
         for target in LINK.findall(metadata(decision, "Depends on")):
-            dependency = (decision.parent / target).resolve()
-            if dependency not in [path.resolve() for path in decisions]:
+            dependency = decisions_by_path.get((decision.parent / target).resolve())
+            if dependency is None:
                 errors.append(f"{decision.relative_to(ROOT)}: invalid Wayfinder dependency {target}")
+            else:
+                decision_dependencies.add(decision, dependency)
+    try:
+        decision_dependencies.prepare()
+    except CycleError as error:
+        # Display the cycle in "depends on" order, not prerequisite-first order.
+        cycle = " -> ".join(decision.name[:6] for decision in reversed(error.args[1]))
+        errors.append(f"Wayfinder dependency cycle: {cycle}")
     return records, errors
 
 

@@ -59,6 +59,7 @@ final class OAuthConfigurationTest extends UnitTestCase
         yield ['https://resource.test', 'https://resource.test/.well-known/oauth-protected-resource'];
         yield ['https://resource.test/', 'https://resource.test/.well-known/oauth-protected-resource'];
         yield ['https://resource.test/tenant/mcp/?id=1', 'https://resource.test/.well-known/oauth-protected-resource/tenant/mcp?id=1'];
+        yield 'repeated trailing slash' => ['https://resource.test/tenant/mcp//?id=1', 'https://resource.test/.well-known/oauth-protected-resource/tenant/mcp/?id=1'];
         yield ['HTTPS://RESOURCE.TEST:8443/Mcp', 'HTTPS://RESOURCE.TEST:8443/.well-known/oauth-protected-resource/Mcp'];
         yield ['https://resource.test/a%2Fb', 'https://resource.test/.well-known/oauth-protected-resource/a%2Fb'];
     }

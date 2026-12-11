@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00313](tasks/00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | ready-for-agent | — |
+| Ready Frontier | [TASK-00317](tasks/00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority

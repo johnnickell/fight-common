@@ -4,7 +4,7 @@ Use this checklist to qualify a Fight Common change and to see what a consumer m
 
 ## Run the existing checks
 
-From the selected checkout, use the [local tooling prerequisites and setup](LOCAL_TOOLING.md). On a clean checkout, `./bin/build` prepares the selected Compose project and dependencies on a cache miss. It also runs `./bin/planning-check`. Once ready, the same project's wrappers can repeat focused checks without a host PHP or an HTTP server.
+From the selected checkout, use the [offline planning prerequisites](LOCAL_TOOLING.md#offline-planning). `./bin/build` runs read-only planning before preparing the selected Compose project and dependencies on a cache miss. Once ready, the same project's wrappers can repeat focused checks without host PHP or an HTTP server.
 
 | Rule and command | Inputs, exclusions and result |
 |---|---|

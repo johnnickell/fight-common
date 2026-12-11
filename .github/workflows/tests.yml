@@ -16,5 +16,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Prepare host PHP for offline planning preflight
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: none
+
       - name: Run complete pre-submit gate
         run: ./bin/build

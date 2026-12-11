@@ -35,10 +35,10 @@ Compare all three runtime choices and the no-runtime failure without `vendor/`, 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00316](../tasks/00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | ready-for-agent |
+| [TASK-00316](../tasks/00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | done |
 | [TASK-00317](../tasks/00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
-The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the two-TASK split. The planning cutover uses the accepted Wayfinder cycle fix as its baseline; archive follows the planning cutover. Execution is pending, and the Board owns work selection.
+The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the two-TASK split. The planning cutover was accepted against the Python baseline that includes the Wayfinder cycle fix. The archive cutover remains open under [TASK-00317](../tasks/00317-TASK.md). The Board owns work selection.

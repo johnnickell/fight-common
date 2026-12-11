@@ -52,6 +52,30 @@ See the [Python tooling inventory](PYTHON_INVENTORY.md) for the remaining host a
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
 
+## Offline planning
+
+`./bin/planning-check` validates records and generated views without writing. Use `./bin/planning-check --write`
+to close eligible parents and refresh views after validation. Both work without Composer dependencies.
+
+The command prefers host PHP CLI 8.5 or later with `proc_open` and `proc_close`; with that PHP and Git, no
+Docker access is needed. Otherwise it uses the running PHP service with the exact checkout mounted, or a
+network-disabled disposable container from that checkout's prepared local PHP image. The disposable checkout
+mount is read-only unless `--write` is requested. Linked worktrees also need their Git metadata mounted read-only.
+Running services keep their existing user and mount permissions; validation does not ask for write access.
+
+```text
+planning-check
+  |-- compatible host PHP -----------------------> run planner
+  |-- else, exact running service qualifies -----> run planner
+  |-- else, local image with exact mounts -------> run planner
+  `-- else --------------------------------------> explain setup
+```
+
+Once the planner starts, its exit is final. If neither container route is ready, explicitly prepare the image: `./bin/up --worktree "$(pwd -P)" --build-only`.
+Use this setup before `./bin/build` if host PHP is unavailable: build validates planning before preparing its runtime.
+Planning never starts Compose, builds or pulls images, or retries a command that has started. The rest of the
+build and the archive command still use host Python 3.
+
 ## Two caches with different lifetimes
 
 Docker's ordinary shared builder retains downloaded layers and build cache across worktrees. Lifecycle down
