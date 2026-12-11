@@ -41,7 +41,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 37 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00322](00322-TASK.md) | Generate and validate identity assets in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | — | — |
 
@@ -49,7 +49,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00316](00316-TASK.md) | — |
 | — | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00318](00318-TASK.md) | — |
 | — | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
 | — | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
@@ -164,6 +163,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | — (standalone chore) | done | — | [PR #409](https://github.com/johnnickell/fight-common/pull/409) |
 | — | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | — (standalone chore) | done | — | [PR #408](https://github.com/johnnickell/fight-common/pull/408) |
 | — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | done | — | [PR #410](https://github.com/johnnickell/fight-common/pull/410) |
+| — | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | done | — | [PR #455](https://github.com/johnnickell/fight-common/pull/455) |
 <!-- /planning:board -->
 
 ## Wayfinder

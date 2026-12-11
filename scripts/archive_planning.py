@@ -182,7 +182,8 @@ def main() -> int:
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(source, destination)
     rewrite_links(moves)
-    return subprocess.run([str(ROOT / "bin/planning-check"), "--write"], cwd=ROOT, check=False).returncode
+    # Keep archive apply on its existing runtime until TASK-00317 migrates it.
+    return subprocess.run([sys.executable, "scripts/planning_portfolio.py", "--write"], cwd=ROOT, check=False).returncode
 
 
 if __name__ == "__main__":
