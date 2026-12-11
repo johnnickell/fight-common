@@ -14,14 +14,11 @@ use RuntimeException;
 final readonly class ArchiveLinks
 {
     private const string QUOTE_MARKER = '[ ]{0,3}>[ \t]?';
-    private const string INLINE_LINK = <<<'REGEX'
-        @
-          \\[\\`] (*SKIP)(*F)
-        # Each subject is one inline block; equal-length runs can match across wrapped lines.
-        | (?<!`)(?<ticks>`++)
-          (?:[^`]++|`++)*?
-          (?<!`)\k<ticks>(?!`)
-          (*SKIP)(*F)
+    private const string INLINE_CODE = <<<'REGEX'
+        \\[\\`|] (*SKIP)(*F)
+        | (?<!`)(?<ticks>`++) (?:[^`]++|`++)*? (?<!`)\k<ticks>(?!`) (*SKIP)(*F)
+        REGEX;
+    private const string INLINE_LINK = '@'.self::INLINE_CODE.<<<'REGEX'
         | (?<prefix>!?\[[^\]]*\]\((?<angle><)?)
           (?<target>(?(angle)[^<>\r\n]*|[^\s)]+))(?(angle)>)
           (?:\h+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\)
@@ -173,7 +170,7 @@ final readonly class ArchiveLinks
      */
     private function blocks(string $text): Generator
     {
-        $paragraph     = '';
+        $paragraph     = [];
         $quoteDepth    = 0;
         $itemIndent    = 0;
         $itemQuotes    = 0;
@@ -228,7 +225,7 @@ final readonly class ArchiveLinks
             $outdent   = !$newQuote && $indent < $itemIndent;
             if (!$separator && ($relative <= 3 || $outdent)) {
                 // An ordered list with a start other than 1 cannot interrupt a paragraph.
-                $canStart = $paragraph === '' || $newQuote || $outdent;
+                $canStart = $paragraph === [] || $newQuote || $outdent;
                 $number   = $canStart ? '[0-9]{1,9}' : '0{0,8}1';
                 $padding  = $canStart ? '(?:[ \t]+|$)' : '[ \t]+(?=\S)';
                 if (preg_match('~^(?:[-+*]|'.$number.'[.)])'.$padding.'~D', $content, $marker) === 1) {
@@ -246,12 +243,12 @@ final readonly class ArchiveLinks
             $opensFence = ($newItem || $relative <= 3)
                 && preg_match('~^(`{3,}+)[^`]*$|^(\x7e{3,}+).*~D', $content, $opening) === 1;
             if ($newQuote || $newItem || $separator || $heading || $opensFence) {
-                if ($paragraph !== '') {
-                    yield [$paragraph, true];
-                    $paragraph = '';
+                if ($paragraph !== []) {
+                    yield from $this->inlineBlocks($paragraph);
+                    $paragraph = [];
                 }
             }
-            if ($paragraph === '') {
+            if ($paragraph === []) {
                 $quoteDepth = $depth;
                 if (!$newItem && !$inItemQuote && ($newQuote || (!$separator && $indent < $itemIndent))) {
                     $itemIndent = 0;
@@ -268,12 +265,96 @@ final readonly class ArchiveLinks
             if ($separator || $opensFence || $heading) {
                 yield [$original, $heading];
             } else {
-                $paragraph .= $original;
+                $paragraph[] = [$original, $content];
             }
         }
-        if ($paragraph !== '') {
-            yield [$paragraph, true];
+        if ($paragraph !== []) {
+            yield from $this->inlineBlocks($paragraph);
         }
+    }
+
+    /**
+     * Returns a wrapped paragraph or the separate inline cells of a pipe table
+     *
+     * @phpstan-param  non-empty-list<array{string, string}> $paragraph
+     * @phpstan-return Generator<int, array{string, bool}>
+     */
+    private function inlineBlocks(array $paragraph): Generator
+    {
+        if (!$this->isTable($paragraph)) {
+            yield [implode('', array_column($paragraph, 0)), true];
+
+            return;
+        }
+        foreach ($paragraph as [$original]) {
+            foreach ($this->splitCells($original) as $column => $cell) {
+                if ($column !== 0) {
+                    yield ['|', false];
+                }
+                yield [$cell, true];
+            }
+        }
+    }
+
+    /**
+     * Checks for a pipe table header and separator with the same number of columns
+     *
+     * @phpstan-param non-empty-list<array{string, string}> $paragraph
+     */
+    private function isTable(array $paragraph): bool
+    {
+        $separator = trim($paragraph[1][1] ?? '');
+        if ($separator === '' || strspn($separator, ' |:-') !== strlen($separator)) {
+            return false;
+        }
+        $header   = $this->splitCells(trim($paragraph[0][1]));
+        $bordered = $header[0] === '' || end($header) === '';
+        $columns  = $this->columnCount($header, $bordered);
+        if ($columns !== $this->columnCount(explode('|', $separator), $bordered)) {
+            return false;
+        }
+        // Common's Markdown renderer requires a border on every row of a one-column table.
+        if ($columns === 1) {
+            foreach ($paragraph as [, $content]) {
+                $cells = $this->splitCells(trim($content));
+                if (count($cells) === 1 || ($cells[0] !== '' && end($cells) !== '')) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Returns the number of columns without optional border pipes
+     *
+     * @phpstan-param non-empty-list<string> $cells
+     */
+    private function columnCount(array $cells, bool $bordered): int
+    {
+        $count = count($cells);
+        if ($bordered && $count > 1) {
+            $count -= (int) ($cells[0] === '');
+            $count -= (int) ($count > 1 && end($cells) === '');
+        }
+
+        return $count;
+    }
+
+    /**
+     * Returns the cells separated by pipes outside escapes and code spans
+     *
+     * @phpstan-return non-empty-list<string>
+     */
+    private function splitCells(string $row): array
+    {
+        $cells = preg_split('@'.self::INLINE_CODE.'| \\| @x', $row);
+        if ($cells === false) {
+            throw new RuntimeException('Cannot split Markdown table cells');
+        }
+
+        return $cells;
     }
 
     /**
