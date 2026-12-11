@@ -294,6 +294,7 @@ final class Validator
         foreach ($document->getElementsByTagName('a') as $link) {
             $target = $link->getAttribute('href') ?? '';
             $targets[] = $target;
+            $this->validateBracketedHttpsHost($target);
             $url = parse_url($target);
             if (
                 $url === false || (isset($url['scheme']) && strtolower($url['scheme']) !== 'https')
@@ -337,6 +338,40 @@ final class Validator
         }
 
         return $targets;
+    }
+
+    /**
+     * Validates bracketed HTTPS link hosts
+     */
+    private function validateBracketedHttpsHost(string $target): void
+    {
+        // parse_url() can lose brackets or reject the URL before exposing its host.
+        if (preg_match('~\Ahttps://([^/?#]*)~i', $target, $authority) !== 1) {
+            return;
+        }
+        $hostAndPort = $authority[1];
+        $userInfoEnd = strrpos($hostAndPort, '@');
+        if ($userInfoEnd !== false) {
+            $hostAndPort = substr($hostAndPort, $userInfoEnd + 1);
+        }
+        if (strpbrk($hostAndPort, '[]') === false) {
+            return;
+        }
+        if (preg_match('/\A\[([^\[\]]+)\](?::[^\[\]]*)?\z/', $hostAndPort, $host) === 1) {
+            $literal = $host[1];
+            if (preg_match('/\Av[0-9a-f]+\.[a-z0-9._~!$&\'()*+,;=:\-]+\z/i', $literal) === 1) {
+                return;
+            }
+            $addressAndZone = explode('%', $literal);
+            if (
+                count($addressAndZone) <= 2 && ($addressAndZone[1] ?? null) !== ''
+                && filter_var($addressAndZone[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false
+            ) {
+                return;
+            }
+        }
+
+        throw new RuntimeException("README link has an invalid bracketed HTTPS host: $target");
     }
 
     /**
