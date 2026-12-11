@@ -155,7 +155,7 @@ final readonly class ArchiveLinks
     {
         $parts = explode('#', $target, 2);
         $path  = $parts[0];
-        if ($path === '' || preg_match('~^(?:/|[a-z][a-z0-9+.-]*:)~i', $path) === 1) {
+        if ($path === '' || preg_match('~^(?:/|https?:|mailto:)~', $path) === 1) {
             return $target;
         }
         $original = PlanningFiles::normalize(dirname($source).'/'.$path);
