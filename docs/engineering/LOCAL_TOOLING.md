@@ -55,10 +55,11 @@ Run `./bin/quality` from the checkout you want to check. Its only option, `--ser
 and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate prepares the
 selected docs image, then uses it for the validators and strict MkDocs in one disposable container.
 Standalone `./bin/docs` commands prepare their own image and run the same validation. The host PHP runtime
-selects the checkout and dispatches Docker. The identity tools and the generated-site validator use PHP CLI
-with DOM (and zlib for identity) inside the docs image; they need neither Composer nor a separate PHP service.
-The site validator reads `site` after strict MkDocs and fails the command if it finds a defect. Offline
-planning and receipt verification run on the host.
+selects the checkout and dispatches Docker. Inside the docs image, the identity tools and generated-site
+validator use PHP CLI with DOM (and zlib for identity). The site validator reads `site` after strict MkDocs
+and fails the command if it finds a defect. The Pages workflow validator uses the same PHP CLI and Debian's
+`php-symfony-yaml` package. These checks need neither Composer nor a separate PHP service. MkDocs and the
+remaining Python checks also run in the docs image. Offline planning and receipt verification run on the host.
 
 For the host tooling migration ([TASK-00319](../../planning/tasks/00319-TASK.md)), keep the docs handoff:
 `bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker
