@@ -28,8 +28,48 @@ final class Validator
             throw new RuntimeException('Documentation workflow cannot be read: '.$path);
         }
 
+        // Check YAML's printable range before parsing can discard comments and whitespace.
+        $forbiddenCharacters = '/[^\x09\x0A\x0D\x20-\x7E\x{85}\x{A0}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u';
+        if (preg_match($forbiddenCharacters, $source) !== 0) {
+            throw new RuntimeException(
+                'Documentation workflow YAML is invalid: expected valid UTF-8 without forbidden raw characters'
+            );
+        }
+
+        $this->validateWorkflow($this->parse($source), $source);
+
+        // Symfony also resolves spellings such as FaLsE as booleans. Require the same contract to
+        // pass when noncanonical spellings resolve as strings instead. Keep the original parse
+        // authoritative; the second view can only reject, and neither view rewrites the file.
+        $disambiguated = preg_replace_callback(
+            '/\b(?:false|true)(?=_*\b)/i',
+            static function (array $match): string {
+                $spelling = $match[0];
+                if (in_array($spelling, ['false', 'False', 'FALSE', 'true', 'True', 'TRUE'], true)) {
+                    return $spelling;
+                }
+
+                // Also extend occurrences inside identifiers so anchors and aliases stay paired
+                // without making separate names like FaLsE and FaLsE_ collide.
+                return $spelling.'_';
+            },
+            $source
+        );
+        if ($disambiguated === null) {
+            throw new RuntimeException('Documentation workflow YAML boolean spellings could not be checked');
+        }
+        if ($disambiguated !== $source) {
+            $this->validateWorkflow($this->parse($disambiguated), $source);
+        }
+    }
+
+    /**
+     * Parses the YAML without running workflow steps
+     */
+    private function parse(string $source): mixed
+    {
         try {
-            $parsed = Yaml::parse($source, Yaml::PARSE_OBJECT_FOR_MAP | Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
+            return Yaml::parse($source, Yaml::PARSE_OBJECT_FOR_MAP | Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
         } catch (ParseException $parseException) {
             throw new RuntimeException(
                 'Documentation workflow YAML is invalid: '.$parseException->getMessage(),
@@ -37,7 +77,13 @@ final class Validator
                 $parseException
             );
         }
+    }
 
+    /**
+     * Validates the parsed workflow contract
+     */
+    private function validateWorkflow(mixed $parsed, string $source): void
+    {
         $workflow = $this->mapping($parsed, 'root');
         if (array_key_exists('permissions', $workflow)) {
             throw new RuntimeException('Documentation workflow must scope permissions to each job');
