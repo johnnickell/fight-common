@@ -130,9 +130,12 @@ final readonly class ArchiveLinks
      */
     private function rewrite(string $text, string $source, string $destination, array $moves): string
     {
+        if (preg_match_all(Markdown::LINK, $text, $matches, PREG_OFFSET_CAPTURE) === false) {
+            throw new RuntimeException('Cannot match Markdown links in '.$source);
+        }
         $rewritten = '';
         $cursor    = 0;
-        foreach (new MarkdownLinks()->targets($text, $source) as $offset => $target) {
+        foreach ($matches[1] as [$target, $offset]) {
             $updated = $this->rebase($target, $source, $destination, $moves);
             if ($updated !== $target) {
                 $rewritten .= substr($text, $cursor, $offset - $cursor).$updated;
