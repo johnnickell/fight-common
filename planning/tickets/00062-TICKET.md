@@ -36,11 +36,13 @@ Demonstrate host PHP selection, explicit bootstrap preparation and reuse, and cl
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00318](../tasks/00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | done |
-| [TASK-00319](../tasks/00319-TASK.md) | Run builds and native checkout runtimes on PHP | ready-for-agent |
+| [TASK-00319](../tasks/00319-TASK.md) | Run builds and native checkout runtimes on PHP | done |
 | [TASK-00320](../tasks/00320-TASK.md) | Guard delivered worktree removal in PHP | ready-for-agent |
 | [TASK-00321](../tasks/00321-TASK.md) | Recover historical database receipts in PHP | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
-The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the four-TASK split. The build and runtime cutover follows explicit host setup and the build-evidence fix. Guarded worktree removal and historical receipt recovery can proceed in parallel after that cutover. Execution is pending, and the Board owns work selection.
+The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the four-TASK split.
+Host setup and the build and native-runtime cutover are complete. Guarded worktree removal and historical
+receipt recovery are still open and can proceed in parallel. The Board owns work selection.
