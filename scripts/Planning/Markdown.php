@@ -80,9 +80,9 @@ final readonly class Markdown
      *
      * @phpstan-return array<string, string>
      */
-    public static function frontmatter(string $path): array
+    public static function frontmatter(string $text): array
     {
-        [$header] = self::splitHeader(self::read($path));
+        [$header] = self::splitHeader($text);
         $fields = [];
         $lines  = preg_split('/[\n\v\f\x{1c}-\x{1e}\x{85}\x{2028}\x{2029}]/u', $header) ?: [];
         if (end($lines) === '') {

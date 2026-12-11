@@ -21,8 +21,12 @@ final readonly class Views
      * @phpstan-param array<string, PlanningRecord> $records
      * @phpstan-param array<string, Decision>       $decisions
      */
-    public function __construct(private string $planning, private array $records, private array $decisions)
-    {
+    public function __construct(
+        private string $planning,
+        private array $records,
+        private array $decisions,
+        private PlanningFiles $files
+    ) {
     }
 
     /**
@@ -280,15 +284,15 @@ final readonly class Views
     {
         $directory = $this->planning.'/wayfinder';
         $indexes   = ['README.md' => [], 'archive/maps/README.md' => []];
-        foreach (Markdown::paths($directory) as $path) {
+        foreach ($this->files->paths($directory) as $path) {
             if (str_starts_with(basename($path), '_')) {
                 continue;
             }
-            $text = Markdown::read($path);
+            $text = $this->files->read($path);
             if (preg_match(Markdown::MAP_LABEL, $text) !== 1) {
                 continue;
             }
-            $realPath = realpath($path);
+            $realPath = $this->files->resolve($path);
             $rows     = [];
             foreach ($this->decisions as $decision => $data) {
                 if ($data['owner'] !== $realPath) {

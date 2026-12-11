@@ -1,5 +1,82 @@
 #!/usr/bin/env sh
-set -eu
+set -efu
 
-cd "$(dirname "$0")/.."
-exec python3 scripts/archive_planning.py "$@"
+case "$0" in */*) script_dir=${0%/*} ;; *) script_dir=. ;; esac
+usage='usage: archive-planning [-h] [--apply]
+                        {tasks,tickets,epics,wayfinder}
+                        identifiers [identifiers ...]'
+cli_help() {
+    printf '%s\n' "$usage" '' 'Archive explicitly selected terminal planning records and repair local' \
+        'Markdown links.' '' 'positional arguments:' '  {tasks,tickets,epics,wayfinder}' '  identifiers' '' \
+        'options:' '  -h, --help            show this help message and exit' \
+        '  --apply               perform the validated archive move'
+    exit 0
+}
+
+cli_error() {
+    printf '%s\narchive-planning: error: %s\n' "$usage" "$1" >&2
+    exit 2
+}
+
+explicit_argument() {
+    . "$script_dir/../scripts/planning-argument-unicode.sh"
+    cli_error "argument $1: ignored explicit argument $(quote_argument "$2")"
+}
+
+writing=no
+kind=
+awaiting_kind=yes
+literal=no
+ended_identifiers=no
+unknown=
+for option do
+    shift
+    if [ "$literal" = no ]; then
+        case "$option" in
+            --h|--he|--hel|--help) cli_help ;;
+            -h*)
+                rest=${option#-}
+                while [ "${rest#h}" != "$rest" ]; do rest=${rest#h}; done
+                case "$rest" in
+                    =*) explicit_argument -h/--help "${rest#=}" ;;
+                    -*) explicit_argument -h/--help "$rest" ;;
+                    *) cli_help ;;
+                esac ;;
+            --a|--ap|--app|--appl|--apply)
+                writing=yes
+                if [ "$awaiting_kind" = no ] && [ "${have_identifiers:-no}" = yes ]; then ended_identifiers=yes; fi
+                continue ;;
+            --a=*|--ap=*|--app=*|--appl=*|--apply=*) explicit_argument --apply "${option#*=}" ;;
+            --h=*|--he=*|--hel=*|--help=*) explicit_argument -h/--help "${option#*=}" ;;
+            --=*) cli_error "ambiguous option: $option could match --help, --apply" ;;
+            --) literal=yes; continue ;;
+            -?*)
+                unknown="$unknown $option"
+                if [ "${have_identifiers:-no}" = yes ]; then ended_identifiers=yes; fi
+                continue ;;
+        esac
+    fi
+    if [ "$awaiting_kind" = yes ]; then
+        case "$option" in
+            tasks|tickets|epics|wayfinder) kind=$option ;;
+            *)
+                . "$script_dir/../scripts/planning-argument-unicode.sh"
+                cli_error "argument kind: invalid choice: $(quote_argument "$option") (choose from 'tasks', 'tickets', 'epics', 'wayfinder')" ;;
+        esac
+        awaiting_kind=no
+    elif [ "$ended_identifiers" = yes ]; then
+        unknown="$unknown $option"
+    else
+        set -- "$@" "$option"
+        have_identifiers=yes
+    fi
+done
+if [ "$awaiting_kind" = yes ]; then cli_error 'the following arguments are required: kind, identifiers'; fi
+if [ "${have_identifiers:-no}" = no ]; then cli_error 'the following arguments are required: identifiers'; fi
+if [ -n "$unknown" ]; then cli_error "unrecognized arguments:$unknown"; fi
+if [ "$kind" = wayfinder ] && [ "$#" -ne 1 ]; then
+    printf '%s\n' 'Archive refused: archive wayfinder accepts exactly one map name' >&2
+    exit 2
+fi
+set -- archive-planning.php "$writing" "$kind" "$@"
+. "$script_dir/../scripts/planning-runtime.sh"
