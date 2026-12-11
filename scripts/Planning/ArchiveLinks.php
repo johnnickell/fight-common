@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Common\Tooling\Planning;
 
+use Generator;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -12,19 +13,13 @@ use RuntimeException;
  */
 final readonly class ArchiveLinks
 {
+    private const string QUOTE_MARKER = '[ ]{0,3}>[ \t]?';
     private const string INLINE_LINK = <<<'REGEX'
         @
-        # Skip top-level fenced blocks, including a block left open at EOF.
-        ^[ ]{0,3}(?:(?<backtick>`{3,}+)[^`\r\n]*|(?<tilde>~{3,}+)[^\r\n]*)\r?\n
-        (?:[^\n]*+\n)*?(?:^[ ]{0,3}(?(backtick)\k<backtick>`*|\k<tilde>~*)[ \t]*\r?$|[^\n]*+\z)
-        (*SKIP)(*F)
-        | \\[\\`] (*SKIP)(*F)
-        # Scan each ATX heading by itself without its line ending.
-        | (?(DEFINE)(?<atx>^[ ]{0,3}\#{1,6}(?=[ \t]|\r?$)))
-          (?<heading>(?&atx)[^\r\n]*)(?=\r?\n)
-        # Code spans close on an equal-length run without crossing a block boundary.
+          \\[\\`] (*SKIP)(*F)
+        # Each subject is one inline block; equal-length runs can match across wrapped lines.
         | (?<!`)(?<ticks>`++)
-          (?:[^`\r\n]++|\r?\n(?!(?&atx)|[ \t]*\r?$|[ ]{0,3}(?:`{3,}|~{3,}|(?:=+|-+)[ \t]*\r?$))|`++)*?
+          (?:[^`]++|`++)*?
           (?<!`)\k<ticks>(?!`)
           (*SKIP)(*F)
         | (?<prefix>!?\[[^\]]*\]\((?<angle><)?)
@@ -145,28 +140,138 @@ final readonly class ArchiveLinks
     }
 
     /**
-     * Updates affected links without treating code or separate headings as continuous text
+     * Updates affected links one inline block at a time
      *
      * @phpstan-param array<string, string> $moves
      */
     private function rewrite(string $text, string $source, string $destination, array $moves): string
     {
-        $rewritten = preg_replace_callback(
-            self::INLINE_LINK,
-            function (array $matches) use ($source, $destination, $moves): string {
-                if (($matches['heading'] ?? '') !== '') {
-                    return $this->rewrite($matches['heading'], $source, $destination, $moves);
-                }
-
-                return $this->rebase($matches, $source, $destination, $moves);
-            },
-            $text
-        );
-        if ($rewritten === null) {
-            throw new RuntimeException('Cannot rebase Markdown links in '.$source);
+        $rewritten = '';
+        foreach ($this->blocks($text) as [$block, $inline]) {
+            if (!$inline) {
+                $rewritten .= $block;
+                continue;
+            }
+            $updated = preg_replace_callback(
+                self::INLINE_LINK,
+                fn (array $matches): string => $this->rebase($matches, $source, $destination, $moves),
+                $block
+            );
+            if ($updated === null) {
+                throw new RuntimeException('Cannot rebase Markdown links in '.$source);
+            }
+            $rewritten .= $updated;
         }
 
         return $rewritten;
+    }
+
+    /**
+     * Returns potentially wrapped inline text apart from headings, block separators and fences
+     *
+     * @phpstan-return Generator<int, array{string, bool}>
+     */
+    private function blocks(string $text): Generator
+    {
+        $paragraph     = '';
+        $quoteDepth    = 0;
+        $itemIndent    = 0;
+        $itemQuotes    = 0;
+        $fence         = '';
+        $fencePrefix   = '';
+        $fenceBlank    = '';
+        foreach (explode("\n", $text) as $index => $line) {
+            $original = ($index === 0 ? '' : "\n").$line;
+            if ($fence !== '') {
+                if (preg_match('~^(?:'.$fencePrefix.'(.*)|'.$fenceBlank.')$~D', $line, $inFence) === 1) {
+                    yield [$original, false];
+                    $closing = preg_quote($fence, '~').preg_quote($fence[0], '~').'*';
+                    if (preg_match('~^[ ]{0,3}'.$closing.'[ \t]*$~D', $inFence[1] ?? '') === 1) {
+                        $fence = '';
+                    }
+                    continue;
+                }
+                $fence      = '';
+                $itemIndent = 0;
+            }
+
+            $beforeItem = '(?:'.self::QUOTE_MARKER.'){'.$itemQuotes.'}';
+            $inItemQuote = false;
+            if (
+                $itemIndent > 0 && preg_match(
+                    '~^'.$beforeItem.'[ ]{'.$itemIndent.'}((?:'.self::QUOTE_MARKER.')+)([ ]*)~',
+                    $line,
+                    $prefixes
+                ) === 1
+            ) {
+                $inItemQuote = true;
+            } else {
+                preg_match('~^((?:'.self::QUOTE_MARKER.')*)([ ]*)~', $line, $prefixes);
+            }
+            $depth    = substr_count($prefixes[1], '>') + ($inItemQuote ? $itemQuotes : 0);
+            $indent   = strlen($prefixes[2]) + ($inItemQuote ? $itemIndent : 0);
+            $content  = substr($line, strlen($prefixes[0]));
+            // Fewer quote markers can be a lazy paragraph continuation, not a new block.
+            $newQuote = $depth > $quoteDepth;
+            $relative = $indent;
+            if (($inItemQuote || !$newQuote) && $indent >= $itemIndent) {
+                $relative -= $itemIndent;
+            }
+
+            $separator = trim($content, " \t") === '' || ($relative <= 3 && preg_match(
+                '~^(?:=+|-+|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,})[ \t]*$~D',
+                $content
+            ) === 1);
+            $newItem   = false;
+            $outdent   = !$newQuote && $indent < $itemIndent;
+            if (!$separator && ($relative <= 3 || $outdent)) {
+                // An ordered list with a start other than 1 cannot interrupt a paragraph.
+                $canStart = $paragraph === '' || $newQuote || $outdent;
+                $number   = $canStart ? '[0-9]{1,9}' : '0{0,8}1';
+                $padding  = $canStart ? '(?:[ \t]+|$)' : '[ \t]+(?=\S)';
+                if (preg_match('~^(?:[-+*]|'.$number.'[.)])'.$padding.'~D', $content, $marker) === 1) {
+                    $newItem    = true;
+                    $itemIndent = $indent + strlen($marker[0]);
+                    $itemQuotes = $depth;
+                    $content    = substr($content, strlen($marker[0]));
+                    preg_match('~^(?:'.self::QUOTE_MARKER.')*~', $content, $nestedQuote);
+                    $depth   += substr_count($nestedQuote[0], '>');
+                    $content  = substr($content, strlen($nestedQuote[0]));
+                }
+            }
+
+            $heading = ($newItem || $relative <= 3) && preg_match('~^#{1,6}(?:[ \t]|$)~D', $content) === 1;
+            $opensFence = ($newItem || $relative <= 3)
+                && preg_match('~^(`{3,}+)[^`]*$|^(\x7e{3,}+).*~D', $content, $opening) === 1;
+            if ($newQuote || $newItem || $separator || $heading || $opensFence) {
+                if ($paragraph !== '') {
+                    yield [$paragraph, true];
+                    $paragraph = '';
+                }
+            }
+            if ($paragraph === '') {
+                $quoteDepth = $depth;
+                if (!$newItem && !$inItemQuote && ($newQuote || (!$separator && $indent < $itemIndent))) {
+                    $itemIndent = 0;
+                }
+            }
+            if ($opensFence) {
+                $fence = $opening[1] !== '' ? $opening[1] : $opening[2];
+                $outerQuotes = $itemIndent === 0 ? $depth : $itemQuotes;
+                $innerQuotes = max(0, $depth - $outerQuotes);
+                $outerPrefix = '(?:'.self::QUOTE_MARKER.'){'.$outerQuotes.'}';
+                $fencePrefix = $outerPrefix.'[ ]{'.$itemIndent.'}(?:'.self::QUOTE_MARKER.'){'.$innerQuotes.'}';
+                $fenceBlank  = $innerQuotes === 0 ? $outerPrefix.'[ \t]*' : $fencePrefix.'[ \t]*';
+            }
+            if ($separator || $opensFence || $heading) {
+                yield [$original, $heading];
+            } else {
+                $paragraph .= $original;
+            }
+        }
+        if ($paragraph !== '') {
+            yield [$paragraph, true];
+        }
     }
 
     /**
