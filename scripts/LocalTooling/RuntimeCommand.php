@@ -123,14 +123,17 @@ final class RuntimeCommand
             if (($action !== 'docker' || $argv === []) && ($argument === '--help' || $argument === '-h')) {
                 return ['help', null, false, []];
             }
-            if ($argument === '--worktree') {
-                $selector = $arguments[++$index] ?? null;
-                Native::require(
-                    $selector !== null && !str_starts_with($selector, '--'),
-                    'Expected a --worktree selector'
-                );
-            } elseif (str_starts_with($argument, '--worktree=')) {
-                $selector = substr($argument, 11);
+            if ($argument === '--worktree' || str_starts_with($argument, '--worktree=')) {
+                if ($argument === '--worktree') {
+                    $selector = $arguments[++$index] ?? null;
+                    Native::require(
+                        $selector !== null && !str_starts_with($selector, '--'),
+                        'Expected a --worktree selector'
+                    );
+                } else {
+                    $selector = substr($argument, 11);
+                }
+                Native::require($selector !== '', 'Expected a --worktree selector');
             } elseif ($argument === '--build-only' && ($action !== 'docker' || $argv === [])) {
                 $buildOnly = true;
             } elseif ($action === '') {

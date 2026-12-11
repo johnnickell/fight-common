@@ -41,6 +41,7 @@ final readonly class Checkout
      */
     public static function resolve(string $root, ?string $selector, bool $main = false, bool $removed = false): self
     {
+        Native::require($selector !== '', 'Expected a --worktree selector');
         $registrations = self::registrations($root);
         $primary = $registrations[0];
         $safe = $primary['path'];
