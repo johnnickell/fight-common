@@ -14,6 +14,7 @@ use RuntimeException;
 final readonly class ArchiveLinks
 {
     private const string QUOTE_MARKER = '[ ]{0,3}>[ \t]?';
+    private const string FENCE_OPENING = '~^(`{3,}+)[^`]*$|^(\x7e{3,}+).*~D';
     private const string INLINE_CODE = <<<'REGEX'
         \\[\\`|] (*SKIP)(*F)
         | (?<!`)(?<ticks>`++) (?:[^`]++|`++)*? (?<!`)\k<ticks>(?!`) (*SKIP)(*F)
@@ -177,6 +178,7 @@ final readonly class ArchiveLinks
         $fence         = '';
         $fencePrefix   = '';
         $fenceBlank    = '';
+        $wideTable     = false;
         foreach (explode("\n", $text) as $index => $line) {
             $original = ($index === 0 ? '' : "\n").$line;
             // Expand tabs for block decisions only; link matching and output use the original bytes.
@@ -192,6 +194,7 @@ final readonly class ArchiveLinks
                 }
                 $fence      = '';
                 $itemIndent = 0;
+                $wideTable  = false;
             }
 
             $beforeItem = '(?:'.self::QUOTE_MARKER.'){'.$itemQuotes.'}';
@@ -217,7 +220,23 @@ final readonly class ArchiveLinks
                 $relative -= $itemIndent;
             }
 
-            $separator = trim($content, " \t") === '' || ($relative <= 3 && preg_match(
+            $blank = trim($content, " \t\r") === '';
+            $opensFence = $relative <= 3 && preg_match(self::FENCE_OPENING, $content, $opening) === 1;
+            if ($depth < $quoteDepth || $indent < $itemIndent || ($blank && !$newQuote)) {
+                $wideTable = false;
+            } elseif (!$newQuote && count($paragraph) === 1 && $this->tableColumns($paragraph[0][1], $content) > 1) {
+                yield from $this->tableRow($paragraph[0][0]);
+                $paragraph = [];
+                $wideTable = true;
+            }
+            // MkDocs consumes the rest of a multi-column table's block as rows, even without pipes.
+            // SuperFences replaces a fence in that block with one row; keep its source bytes opaque.
+            if ($wideTable && (!$opensFence || $newQuote)) {
+                yield from $this->tableRow($original);
+                continue;
+            }
+
+            $separator = $blank || ($relative <= 3 && preg_match(
                 '~^(?:=+|-+|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,})[ \t]*$~D',
                 $content
             ) === 1);
@@ -240,8 +259,9 @@ final readonly class ArchiveLinks
             }
 
             $heading = ($newItem || $relative <= 3) && preg_match('~^#{1,6}(?:[ \t]|$)~D', $content) === 1;
-            $opensFence = ($newItem || $relative <= 3)
-                && preg_match('~^(`{3,}+)[^`]*$|^(\x7e{3,}+).*~D', $content, $opening) === 1;
+            if ($newItem) {
+                $opensFence = preg_match(self::FENCE_OPENING, $content, $opening) === 1;
+            }
             if ($newQuote || $newItem || $separator || $heading || $opensFence) {
                 if ($paragraph !== []) {
                     yield from $this->inlineBlocks($paragraph);
@@ -287,30 +307,34 @@ final readonly class ArchiveLinks
             return;
         }
         foreach ($paragraph as [$original]) {
-            foreach ($this->splitCells($original) as $column => $cell) {
-                if ($column !== 0) {
-                    yield ['|', false];
-                }
-                yield [$cell, true];
-            }
+            yield from $this->tableRow($original);
         }
     }
 
     /**
-     * Checks for a pipe table header and separator with the same number of columns
+     * Returns each table cell and its delimiter without changing the original bytes
+     *
+     * @phpstan-return Generator<int, array{string, bool}>
+     */
+    private function tableRow(string $row): Generator
+    {
+        foreach ($this->splitCells($row) as $column => $cell) {
+            if ($column !== 0) {
+                yield ['|', false];
+            }
+            yield [$cell, true];
+        }
+    }
+
+    /**
+     * Checks for a pipe table in a buffered paragraph
      *
      * @phpstan-param non-empty-list<array{string, string}> $paragraph
      */
     private function isTable(array $paragraph): bool
     {
-        $separator = trim($paragraph[1][1] ?? '');
-        if ($separator === '' || strspn($separator, ' |:-') !== strlen($separator)) {
-            return false;
-        }
-        $header   = $this->splitCells(trim($paragraph[0][1]));
-        $bordered = $header[0] === '' || end($header) === '';
-        $columns  = $this->columnCount($header, $bordered);
-        if ($columns !== $this->columnCount(explode('|', $separator), $bordered)) {
+        $columns = $this->tableColumns($paragraph[0][1], $paragraph[1][1] ?? '');
+        if ($columns === 0) {
             return false;
         }
         // Common's Markdown renderer requires a border on every row of a one-column table.
@@ -324,6 +348,22 @@ final readonly class ArchiveLinks
         }
 
         return true;
+    }
+
+    /**
+     * Returns the number of table columns when header and divider agree
+     */
+    private function tableColumns(string $header, string $divider): int
+    {
+        $divider = trim($divider);
+        if ($divider === '' || strspn($divider, ' |:-') !== strlen($divider)) {
+            return 0;
+        }
+        $headerCells = $this->splitCells(trim($header));
+        $bordered    = $headerCells[0] === '' || end($headerCells) === '';
+        $columns     = $this->columnCount($headerCells, $bordered);
+
+        return $columns === $this->columnCount(explode('|', $divider), $bordered) ? $columns : 0;
     }
 
     /**
