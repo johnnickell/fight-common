@@ -182,6 +182,8 @@ final readonly class ArchiveLinks
         $fenceBlank    = '';
         foreach (explode("\n", $text) as $index => $line) {
             $original = ($index === 0 ? '' : "\n").$line;
+            // Expand tabs for block decisions only; link matching and output use the original bytes.
+            $line = $this->expandTabs($line);
             if ($fence !== '') {
                 if (preg_match('~^(?:'.$fencePrefix.'(.*)|'.$fenceBlank.')$~D', $line, $inFence) === 1) {
                     yield [$original, false];
@@ -272,6 +274,20 @@ final readonly class ArchiveLinks
         if ($paragraph !== '') {
             yield [$paragraph, true];
         }
+    }
+
+    /**
+     * Returns a line with tabs expanded to four-column stops for block parsing
+     */
+    private function expandTabs(string $line): string
+    {
+        $segments = explode("\t", $line);
+        $expanded = array_shift($segments);
+        foreach ($segments as $segment) {
+            $expanded .= str_repeat(' ', 4 - strlen($expanded) % 4).$segment;
+        }
+
+        return $expanded;
     }
 
     /**
