@@ -31,13 +31,13 @@ final class TaskLiveFixture implements McpSubscriptionAdmission, McpTaskDisclosu
     public array $guardedStates = [];
     public array $writers = [];
 
-    public function __construct(Connection $connection, int $frameBytes = 65536, bool $mixed = false, ?McpSubscriptionStore $subscriptionStore = null, int $lifetime = 1, string $scope = 'scope', LifecycleTables $tables = new LifecycleTables(), bool $installSchema = true)
+    public function __construct(Connection $connection, int $frameBytes = 65536, bool $mixed = false, ?McpSubscriptionStore $subscriptionStore = null, int $lifetime = 1, string $scope = 'scope', LifecycleTables $tables = new LifecycleTables(), bool $installSchema = true, int $waitMicroseconds = 10000)
     {
         $this->taskFixture = new TaskFixture($connection, $tables->task);
         $this->subscriptionFixture = new SubscriptionFixture($connection, noticeTables: $tables->notice, subscriptionTables: $tables->subscription, installSchema: $installSchema);
         $this->endpoint = new TaskEndpoint($this->taskFixture, subscriptionCompositionFactory: fn (McpTasks $taskCapability) => new McpSubscriptions(
             $this->subscriptionFixture->queryBus, $subscriptionStore ?? $this->subscriptionFixture->subscriptionStore, $this, NoticeSelection::create([$scope]),
-            tools: $mixed, resources: false, lifetimeSeconds: $lifetime, waitMicroseconds: 10000,
+            tools: $mixed, resources: false, lifetimeSeconds: $lifetime, waitMicroseconds: $waitMicroseconds,
             maxFrameBytes: $frameBytes, taskCapability: $taskCapability, taskDisclosureGuard: $this
         ), scope: $scope);
     }

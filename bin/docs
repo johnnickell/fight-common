@@ -3,14 +3,14 @@
 set -euo pipefail
 
 usage() {
-    echo 'Usage: ./bin/docs {preview|build|validate}' >&2
+    echo 'Usage: ./bin/docs {preview|build|validate|identity-generate|identity-check|identity-validate}' >&2
     exit 2
 }
 
 (( $# == 1 )) || usage
 mode="${1}"
 case "${mode}" in
-    preview|build|validate|--prepare-image|--validate-prepared) ;;
+    preview|build|validate|identity-generate|identity-check|identity-validate|--prepare-image|--validate-prepared) ;;
     *) usage ;;
 esac
 
@@ -31,13 +31,17 @@ fi
 
 run_docs() {
     local phase=()
+    local mount=delegated
+    case "${mode}" in
+        identity-check|identity-validate) mount=ro ;;
+    esac
     if [[ "${mode}" == '--validate-prepared' ]]; then
         phase=(--build-phase docs-validation)
         set -- "$1" sh scripts/build-step.sh "${@:2}"
     fi
-    "${ROOT_DIR}/bin/runtime" "${phase[@]}" docker run \
+    "${ROOT_DIR}/bin/runtime" ${phase[@]+"${phase[@]}"} docker run \
         --rm \
-        -v "${ROOT_DIR}:/app:delegated" \
+        -v "${ROOT_DIR}:/app:${mount}" \
         -w /app \
         --user "$("${ID_BIN}" -u):$("${ID_BIN}" -g)" \
         "$@"
@@ -52,10 +56,19 @@ case "${mode}" in
         rm -rf "${ROOT_DIR}/site"
         run_docs "${PYTHON_IMAGE}" mkdocs build --strict --site-dir site
         ;;
+    identity-generate)
+        run_docs "${PYTHON_IMAGE}" php scripts/generate_identity_assets.php
+        ;;
+    identity-check)
+        run_docs "${PYTHON_IMAGE}" php scripts/generate_identity_assets.php --check
+        ;;
+    identity-validate)
+        run_docs "${PYTHON_IMAGE}" php scripts/validate_identity_assets.php docs/assets/identity
+        ;;
     validate|--validate-prepared)
         run_docs "${PYTHON_IMAGE}" sh -exc '
-            python scripts/generate_identity_assets.py --check
-            python scripts/validate_identity_assets.py docs/assets/identity
+            php scripts/generate_identity_assets.php --check
+            php scripts/validate_identity_assets.php docs/assets/identity
             python scripts/validate_readme.py .
             rm -rf site
             mkdocs build --strict --site-dir site

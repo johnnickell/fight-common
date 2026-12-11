@@ -54,7 +54,16 @@ returning; the outer supervisor removes run scratch after all descendants exit.
 Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
 and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate builds the selected docs image during preparation, then uses it
 for all five validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
-image. Planning and receipt verification run on the host; the docs validators and MkDocs still run in the docs image.
+image. The host PHP runtime selects the checkout and dispatches Docker. The identity tools use PHP CLI with
+DOM and zlib inside the docs image; they need neither Composer nor a separate PHP service. The remaining
+validators and MkDocs also run in the docs image. Offline planning and receipt verification run on the host.
+
+For the host tooling migration ([TASK-00319](../../planning/tasks/00319-TASK.md)), keep the docs handoff:
+`bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker
+protocol before runtime fingerprinting. `bin/docs --validate-prepared` runs validation with that image and
+no rebuild, through `--build-phase docs-validation` and `scripts/build-step.sh`, which preserves the exit
+and clears the marker after the container finishes. Keep the checkout mount and image override intact.
+The host owns preparation and locking; PHP, MkDocs and the remaining Python validators run inside the docs image.
 See the [Python tooling inventory](PYTHON_INVENTORY.md) for the remaining host and docs helpers.
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
