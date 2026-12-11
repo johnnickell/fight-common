@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | ready-for-agent | — |
+| Active Work | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | in-progress | — | — |
 
 ## Ready Frontier
 
@@ -45,7 +45,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00323](00323-TASK.md) | Validate the rendered README in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting

@@ -38,7 +38,7 @@ Compare generated asset bytes and site output, and exercise controlled failures 
 | [TASK-00322](../tasks/00322-TASK.md) | Generate and validate identity assets in PHP | done |
 | [TASK-00323](../tasks/00323-TASK.md) | Validate the rendered README in PHP | ready-for-agent |
 | [TASK-00324](../tasks/00324-TASK.md) | Validate the generated MkDocs site in PHP | ready-for-agent |
-| [TASK-00325](../tasks/00325-TASK.md) | Validate the Pages workflow in PHP | ready-for-agent |
+| [TASK-00325](../tasks/00325-TASK.md) | Validate the Pages workflow in PHP | in-progress |
 <!-- /planning:children -->
 
 ## Decisions and progress

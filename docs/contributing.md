@@ -272,8 +272,10 @@ Use the pinned documentation runtime:
 ```
 
 `preview` allocates a loopback port by default; set `FIGHT_COMMON_DOCS_PORT` for an explicit port and inspect the selected project with `./bin/runtime docker ps`. `build` creates the disposable, ignored `site/` artifact.
-`validate` performs the strict render and current artifact checks. Review changed routes in the supported viewport
-and color-scheme combinations before treating the documentation as accepted.
+`validate` renders the site in strict mode and checks the site artifact, README, identity assets, and Pages
+workflow. It runs `php scripts/validate_docs_workflow.php .github/workflows/docs.yml` in the docs image to
+check that validation must succeed before upload. Review changed routes in the supported viewport and
+color-scheme combinations before treating the documentation as accepted.
 
 Pull requests validate documentation but do not deploy it. The hosted workflow deploys only after a push to
 `main`; a local artifact, successful build, or uploaded workflow artifact is not production publication evidence.
