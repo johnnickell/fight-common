@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fight\Common\Tooling\Planning;
+
+use RuntimeException;
+
+/**
+ * Class PlanningCheck
+ */
+final readonly class PlanningCheck
+{
+    private const string BLOCK = '~<!-- planning:([a-z-]+) -->\n[\s\S]*?<!-- /planning:\1 -->~';
+
+    /**
+     * Constructs PlanningCheck
+     */
+    public function __construct(private string $root)
+    {
+    }
+
+    /**
+     * Validates records and views before applying any requested writes
+     */
+    public function run(bool $writing): int
+    {
+        $planning      = $this->root.'/planning';
+        $recordLoader  = new Records($this->root);
+        [$records, $errors] = $recordLoader->load();
+        [$decisions, $decisionErrors] = new Wayfinder($this->root)->load();
+        $errors = [...$errors, ...$decisionErrors, ...$this->linkErrors($planning)];
+        if (!$this->ignoresScratch()) {
+            $errors[] = '.runs/ must be gitignored';
+        }
+        $closures = [];
+        $pending  = [];
+        if ($errors === []) {
+            $closures = $recordLoader->closures($records);
+            if ($writing) {
+                $pending = $closures;
+            } else {
+                foreach (array_keys($closures) as $path) {
+                    $guidance = 'parent completion out of sync; run ./bin/planning-check --write';
+                    $errors[] = $this->relative($path).': '.$guidance;
+                }
+            }
+            foreach (new Views($planning, $records, $decisions)->blocks() as [$path, $name, $content]) {
+                $this->checkBlock($path, $name, $content, $writing, $pending, $errors);
+            }
+            foreach (array_keys($pending) as $path) {
+                $resolved = realpath($path);
+                if ($resolved === false || !str_starts_with($resolved, $planning.'/') || !is_writable($resolved)) {
+                    $errors[] = $this->relative($path).': cannot write view or record in this checkout';
+                }
+            }
+        }
+        if ($errors !== []) {
+            echo "Planning validation failed:\n- ".implode("\n- ", $errors)."\n";
+
+            return 1;
+        }
+        foreach ($pending as $path => $text) {
+            if (file_put_contents($path, $text) !== strlen($text)) {
+                throw new RuntimeException('Could not write '.$this->relative($path));
+            }
+        }
+        foreach (array_keys($closures) as $path) {
+            echo 'Completed parent: '.$this->relative($path)."\n";
+        }
+        $active = array_filter(
+            $records,
+            static fn (array $record): bool => !Records::terminal($record['fields']['status'])
+        );
+        printf(
+            "Local planning validation passed (offline): %d records, %d active; generated views %s\n",
+            count($records),
+            count($active),
+            $writing ? 'refreshed' : 'current'
+        );
+
+        return 0;
+    }
+
+    /**
+     * Checks a generated block or stages its replacement in memory
+     *
+     * @phpstan-param array<string, string> $pending
+     * @phpstan-param list<string>          $errors
+     */
+    private function checkBlock(
+        string $path,
+        string $name,
+        string $content,
+        bool $writing,
+        array &$pending,
+        array &$errors
+    ): void {
+        if (!is_file($path)) {
+            $errors[] = 'missing view: '.$this->relative($path);
+
+            return;
+        }
+        $text = $pending[$path] ?? Markdown::read($path);
+        preg_match_all(self::BLOCK, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $blocks = array_values(array_filter($matches, static fn (array $match): bool => $match[1][0] === $name));
+        if (count($blocks) !== 1) {
+            $errors[] = $this->relative($path).': requires one planning:'.$name.' block';
+
+            return;
+        }
+        [$found, $offset] = $blocks[0][0];
+        $expected = '<!-- planning:'.$name." -->\n".$content."\n<!-- /planning:".$name.' -->';
+        if ($found !== $expected) {
+            if ($writing) {
+                $pending[$path] = substr_replace($text, $expected, $offset, strlen($found));
+            } else {
+                $errors[] = $this->relative($path).': stale '.$name.' view; run ./bin/planning-check --write';
+            }
+        }
+    }
+
+    /**
+     * Reports missing destinations of local Markdown links
+     *
+     * @phpstan-return list<string>
+     */
+    private function linkErrors(string $planning): array
+    {
+        $errors = [];
+        foreach (Markdown::paths($planning) as $path) {
+            if (str_starts_with(basename($path), '_')) {
+                continue;
+            }
+            foreach (Markdown::links(Markdown::read($path)) as $target) {
+                $destination = explode('#', $target, 2)[0];
+                if (
+                    str_ends_with($destination, '.md') && preg_match('~^(?:/|https?:|mailto:)~', $destination) !== 1
+                    && !is_file(dirname($path).'/'.$destination)
+                ) {
+                    $errors[] = $this->relative($path).': broken local Markdown link '.$target;
+                }
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Checks the actual checkout's Git ignore rules without querying a remote
+     */
+    private function ignoresScratch(): bool
+    {
+        $command = ['git', '-c', 'safe.directory='.$this->root, 'check-ignore', '-q', '.runs/planning-check'];
+        $process = proc_open($command, [], $pipes, $this->root);
+
+        return $process !== false && proc_close($process) === 0;
+    }
+
+    /**
+     * Returns the checkout-relative diagnostic path
+     */
+    private function relative(string $path): string
+    {
+        return substr($path, strlen($this->root) + 1);
+    }
+}
