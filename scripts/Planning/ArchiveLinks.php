@@ -13,7 +13,20 @@ use RuntimeException;
 final readonly class ArchiveLinks
 {
     private const string INLINE_LINK = <<<'REGEX'
-        ~!?\[[^\]]*\]\(([^\s)]+)(?:\h+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\)~u
+        @
+        # Skip top-level fenced blocks, including a block left open at EOF.
+        ^[ ]{0,3}(?:(?<backtick>`{3,}+)[^`\r\n]*|(?<tilde>~{3,}+)[^\r\n]*)\r?\n
+        (?:[^\n]*+\n)*?(?:^[ ]{0,3}(?(backtick)\k<backtick>`*|\k<tilde>~*)[ \t]*\r?$|[^\n]*+\z)
+        (*SKIP)(*F)
+        | \\[\\`] (*SKIP)(*F)
+        # Code spans close on an equal-length run, within the same paragraph.
+        | (?<!`)(?<ticks>`++)
+          (?:[^`\r\n]++|\r?\n(?![ \t]*\r?$|[ ]{0,3}(?:`{3,}|~{3,}))|`++)*?(?<!`)\k<ticks>(?!`)
+          (*SKIP)(*F)
+        | (?<prefix>!?\[[^\]]*\]\((?<angle><)?)
+          (?<target>(?(angle)[^<>\r\n]*|[^\s)]+))(?(angle)>)
+          (?:\h+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\)
+        @xmu
         REGEX;
 
     /**
@@ -48,8 +61,7 @@ final readonly class ArchiveLinks
             $rewritten   = preg_replace_callback(
                 self::INLINE_LINK,
                 fn (array $matches): string => $this->rebase($matches, $source, $destination, $moves),
-                $text,
-                flags: PREG_OFFSET_CAPTURE
+                $text
             );
             if ($rewritten === null) {
                 throw new RuntimeException('Cannot rebase Markdown links in '.$source);
@@ -138,12 +150,13 @@ final readonly class ArchiveLinks
     /**
      * Updates one affected local link while keeping its original fragment and title
      *
-     * @phpstan-param array{array{string, int}, array{string, int}} $matches
+     * @phpstan-param array<int|string, string> $matches
      * @phpstan-param array<string, string> $moves
      */
     private function rebase(array $matches, string $source, string $destination, array $moves): string
     {
-        [[$link, $linkOffset], [$target, $targetOffset]] = $matches;
+        $link   = $matches[0];
+        $target = $matches['target'];
         $parts = explode('#', $target, 2);
         $path  = $parts[0];
         if ($path === '' || preg_match('~^(?:/|[a-z][a-z0-9+.-]*:)~i', $path) === 1) {
@@ -168,6 +181,6 @@ final readonly class ArchiveLinks
             $relative .= '#'.$parts[1];
         }
 
-        return substr_replace($link, $relative, $targetOffset - $linkOffset, strlen($target));
+        return substr_replace($link, $relative, strlen($matches['prefix']), strlen($target));
     }
 }
