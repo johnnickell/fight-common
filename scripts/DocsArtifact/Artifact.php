@@ -216,6 +216,9 @@ final readonly class Artifact
                 return null;
             }
             $path = substr($path, strlen('/fight-common/'));
+            if (str_starts_with($path, '/')) {
+                throw self::escapingReference($document, $url, $hyperlink);
+            }
         } else {
             if ($path === '' && (!$hyperlink || $fragment === '')) {
                 return null;
@@ -229,11 +232,7 @@ final readonly class Artifact
             }
             if ($part === '..') {
                 if (array_pop($relative) === null) {
-                    $description = 'Static asset escapes the artifact';
-                    if ($hyperlink) {
-                        $description = "Generated document link escapes the artifact: $document";
-                    }
-                    throw new RuntimeException("$description: $url");
+                    throw self::escapingReference($document, $url, $hyperlink);
                 }
                 continue;
             }
@@ -245,5 +244,18 @@ final readonly class Artifact
         }
 
         return [$target, $fragment];
+    }
+
+    /**
+     * Creates the diagnostic for a reference that escapes the artifact
+     */
+    private static function escapingReference(string $document, string $url, bool $hyperlink): RuntimeException
+    {
+        $description = 'Static asset escapes the artifact';
+        if ($hyperlink) {
+            $description = "Generated document link escapes the artifact: $document";
+        }
+
+        return new RuntimeException("$description: $url");
     }
 }
