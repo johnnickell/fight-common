@@ -50,6 +50,8 @@ for option do
             --h=*|--he=*|--hel=*|--help=*) explicit_argument -h/--help "${option#*=}" ;;
             --=*) cli_error "ambiguous option: $option could match --help, --apply" ;;
             --) literal=yes; continue ;;
+            # Like the previous parser, treat a negative-number prefix as positional.
+            -[0123456789]*|-.[0123456789]*) ;;
             -?*)
                 unknown="$unknown $option"
                 if [ "${have_identifiers:-no}" = yes ]; then ended_identifiers=yes; fi

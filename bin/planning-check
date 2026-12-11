@@ -38,7 +38,7 @@ for option do
             esac ;;
         --w|--wr|--wri|--writ|--write) writing=yes ;;
         --w=*|--wr=*|--wri=*|--writ=*|--write=*) explicit_argument --write "${option#*=}" ;;
-        --h=*|--he=*|--hel=*|--help=*) explicit_argument --h/--help "${option#*=}" ;;
+        --h=*|--he=*|--hel=*|--help=*) explicit_argument -h/--help "${option#*=}" ;;
         --=*) cli_error "ambiguous option: $option could match --help, --write" ;;
         --) unknown="$unknown $*"; break ;;
         *) unknown="$unknown $option" ;;

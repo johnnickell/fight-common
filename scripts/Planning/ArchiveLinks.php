@@ -31,6 +31,7 @@ final readonly class ArchiveLinks
         if (array_diff(array_keys($moves), $documents) !== []) {
             throw new InvalidArgumentException('cannot move an ignored planning record');
         }
+        $this->checkDestinations(array_values($moves));
         $rewrites = [];
         foreach ($documents as $source) {
             $destination = $moves[$source] ?? $source;
@@ -52,6 +53,30 @@ final readonly class ArchiveLinks
         }
 
         return $rewrites;
+    }
+
+    /**
+     * Checks prospective archive paths against the checkout's Git ignore rules
+     *
+     * @phpstan-param list<string> $destinations
+     */
+    private function checkDestinations(array $destinations): void
+    {
+        $command = ['git', '-c', 'safe.directory='.$this->root, 'check-ignore', '--no-index', '--'];
+        foreach ($destinations as $destination) {
+            $command[] = substr($destination, strlen($this->root) + 1);
+        }
+        $process = proc_open($command, [1 => ['file', '/dev/null', 'w']], $pipes, $this->root);
+        if ($process === false) {
+            throw new RuntimeException('Cannot check archive destinations with Git');
+        }
+        $status = proc_close($process);
+        if ($status === 0) {
+            throw new InvalidArgumentException('an archive destination is ignored by Git');
+        }
+        if ($status !== 1) {
+            throw new RuntimeException('Cannot check archive destinations with Git');
+        }
     }
 
     /**
