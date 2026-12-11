@@ -15,11 +15,12 @@ final readonly class ArchiveLinks
 {
     private const string QUOTE_MARKER = '[ ]{0,3}>[ \t]?';
     private const string FENCE_OPENING = '~^(`{3,}+)[^`]*$|^(\x7e{3,}+).*~D';
-    private const string INLINE_CODE = <<<'REGEX'
-        \\[\\`|] (*SKIP)(*F)
-        | (?<!`)(?<ticks>`++) (?:[^`]++|`++)*? (?<!`)\k<ticks>(?!`) (*SKIP)(*F)
+    private const string INLINE_OPAQUE = <<<'REGEX'
+        \\[\\`|<] (*SKIP)(*F)
+        | (?<comment><!--(?s:.*?)-->) (*SKIP)(*F)
+        | (?<!`)(?<ticks>`++) (?> (?&comment) | [^`<]++ | < | `++ )*? (?<!`)\k<ticks>(?!`) (*SKIP)(*F)
         REGEX;
-    private const string INLINE_LINK = '@'.self::INLINE_CODE.<<<'REGEX'
+    private const string INLINE_LINK = '@'.self::INLINE_OPAQUE.<<<'REGEX'
         | (?<prefix>!?\[[^\]]*\]\((?<angle><)?)
           (?<target>(?(angle)[^<>\r\n]*|[^\s)]+))(?(angle)>)
           (?:\h+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\)
@@ -165,7 +166,7 @@ final readonly class ArchiveLinks
     }
 
     /**
-     * Returns potentially wrapped inline text apart from headings, block separators and fences
+     * Returns inline blocks and opaque Markdown regions
      *
      * @phpstan-return Generator<int, array{string, bool}>
      */
@@ -175,12 +176,29 @@ final readonly class ArchiveLinks
         $quoteDepth    = 0;
         $itemIndent    = 0;
         $itemQuotes    = 0;
+        $bodyIndent    = 0;
+        $nextLine      = 0;
+        $commentEnd    = 0;
         $fence         = '';
         $fencePrefix   = '';
         $fenceBlank    = '';
         $wideTable     = false;
         foreach (explode("\n", $text) as $index => $line) {
             $original = ($index === 0 ? '' : "\n").$line;
+            $lineStart = $nextLine;
+            $lineEnd   = $lineStart + strlen($line);
+            $nextLine  = $lineEnd + 1;
+            if ($commentEnd > $lineStart) {
+                if ($commentEnd > $lineEnd) {
+                    yield [$original, false];
+                    continue;
+                }
+                $length = $commentEnd - $lineStart;
+                yield [substr($original, 0, $length + 1), false];
+                $line = substr($line, $length);
+                $original = $line;
+                $lineStart = $commentEnd;
+            }
             // Expand tabs for block decisions only; link matching and output use the original bytes.
             $line = $this->expandTabs($line);
             if ($fence !== '') {
@@ -221,6 +239,7 @@ final readonly class ArchiveLinks
             }
 
             $blank = trim($content, " \t\r") === '';
+            $startsComment = $relative <= 3 && str_starts_with($content, '<!--');
             $opensFence = $relative <= 3 && preg_match(self::FENCE_OPENING, $content, $opening) === 1;
             if ($depth < $quoteDepth || $indent < $itemIndent || ($blank && !$newQuote)) {
                 $wideTable = false;
@@ -231,9 +250,48 @@ final readonly class ArchiveLinks
             }
             // MkDocs consumes the rest of a multi-column table's block as rows, even without pipes.
             // SuperFences replaces a fence in that block with one row; keep its source bytes opaque.
-            if ($wideTable && (!$opensFence || $newQuote)) {
+            if ($wideTable && !$startsComment && (!$opensFence || $newQuote)) {
                 yield from $this->tableRow($original);
                 continue;
+            }
+
+            // Python-Markdown strips four columns per list or extension body before testing for code.
+            $bodyColumns = $inItemQuote ? strlen($prefixes[2]) : $indent - ($newQuote ? 0 : $bodyIndent);
+            if (!$blank && !$inItemQuote && ($newQuote || $indent < $bodyIndent) && $depth >= $quoteDepth) {
+                $bodyIndent = $newQuote ? 0 : intdiv($indent, 4) * 4;
+            }
+            if (($paragraph === [] || $newQuote) && $bodyColumns >= 4) {
+                if ($paragraph !== []) {
+                    yield from $this->inlineBlocks($paragraph);
+                    $paragraph = [];
+                }
+                $quoteDepth = $depth;
+                yield [$original, false];
+                continue;
+            }
+            if ($bodyColumns < 4 && str_starts_with($content, '<!--')) {
+                // A standalone comment splits paragraphs even with no adjacent blank line.
+                $raw = ltrim($original, "\n");
+                $open = strpos($raw, '<!--');
+                $end = $open === false ? false : strpos($text, '-->', $lineStart + $open + 4);
+                if ($end !== false) {
+                    if ($paragraph !== []) {
+                        yield from $this->inlineBlocks($paragraph);
+                        $paragraph = [];
+                    }
+                    $commentEnd = $end + 3;
+                    $quoteDepth = $depth;
+                    $wideTable  = false;
+                    if ($commentEnd >= $lineEnd) {
+                        yield [$original, false];
+                        continue;
+                    }
+                    $length = $commentEnd - $lineStart + (int) str_starts_with($original, "\n");
+                    yield [substr($original, 0, $length), false];
+                    $original = substr($original, $length);
+                    $content = ltrim($this->expandTabs($original));
+                    $blank = $content === '';
+                }
             }
 
             $separator = $blank || ($relative <= 3 && preg_match(
@@ -251,6 +309,7 @@ final readonly class ArchiveLinks
                     $newItem    = true;
                     $itemIndent = $indent + strlen($marker[0]);
                     $itemQuotes = $depth;
+                    $bodyIndent = (intdiv($indent, 4) + 1) * 4;
                     $content    = substr($content, strlen($marker[0]));
                     preg_match('~^(?:'.self::QUOTE_MARKER.')*~', $content, $nestedQuote);
                     $depth   += substr_count($nestedQuote[0], '>');
@@ -258,11 +317,15 @@ final readonly class ArchiveLinks
                 }
             }
 
+            $bodyOpening = $bodyColumns < 4 && preg_match('~^(?:(?:!!!|\?\?\?\+?) +[\w-]+|=== +")~', $content) === 1;
+            if ($bodyOpening) {
+                $bodyIndent = $indent + 4;
+            }
             $heading = ($newItem || $relative <= 3) && preg_match('~^#{1,6}(?:[ \t]|$)~D', $content) === 1;
             if ($newItem) {
                 $opensFence = preg_match(self::FENCE_OPENING, $content, $opening) === 1;
             }
-            if ($newQuote || $newItem || $separator || $heading || $opensFence) {
+            if ($newQuote || $newItem || $separator || $heading || $opensFence || $bodyOpening) {
                 if ($paragraph !== []) {
                     yield from $this->inlineBlocks($paragraph);
                     $paragraph = [];
@@ -282,8 +345,8 @@ final readonly class ArchiveLinks
                 $fencePrefix = $outerPrefix.'[ ]{'.$itemIndent.'}(?:'.self::QUOTE_MARKER.'){'.$innerQuotes.'}';
                 $fenceBlank  = $innerQuotes === 0 ? $outerPrefix.'[ \t]*' : $fencePrefix.'[ \t]*';
             }
-            if ($separator || $opensFence || $heading) {
-                yield [$original, $heading];
+            if ($separator || $opensFence || $heading || $bodyOpening) {
+                yield [$original, $heading || $bodyOpening];
             } else {
                 $paragraph[] = [$original, $content];
             }
@@ -383,13 +446,13 @@ final readonly class ArchiveLinks
     }
 
     /**
-     * Returns the cells separated by pipes outside escapes and code spans
+     * Returns the cells separated by pipes outside escapes, comments and code spans
      *
      * @phpstan-return non-empty-list<string>
      */
     private function splitCells(string $row): array
     {
-        $cells = preg_split('@'.self::INLINE_CODE.'| \\| @x', $row);
+        $cells = preg_split('@'.self::INLINE_OPAQUE.'| \\| @x', $row);
         if ($cells === false) {
             throw new RuntimeException('Cannot split Markdown table cells');
         }
