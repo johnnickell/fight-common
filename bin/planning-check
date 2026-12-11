@@ -2,31 +2,83 @@
 set -efu
 
 usage='usage: planning-check [-h] [--write]'
+cli_help() {
+    printf '%s\n' "$usage" '' 'Validate planning and refresh record-derived views offline.' '' \
+        'options:' '  -h, --help  show this help message and exit' \
+        '  --write     close eligible parents and refresh generated views after' \
+        '              validating records'
+    exit 0
+}
+
+cli_error() {
+    printf '%s\nplanning-check: error: %s\n' "$usage" "$1" >&2
+    exit 2
+}
+
+# Match argparse's quote choice and escape control bytes without starting a runtime.
+quote_argument() (
+    export LC_ALL=C
+    rest=$1
+    tab=$(printf '\t')
+    carriage_return=$(printf '\r')
+    quote="'"
+    case "$rest" in
+        *\"*) ;;
+        *\'*) quote='"' ;;
+    esac
+    printf '%s' "$quote"
+    while [ -n "$rest" ]; do
+        char=${rest%"${rest#?}"}
+        rest=${rest#?}
+        case "$char" in
+            "$quote"|\\) printf '\\%s' "$char" ;;
+            "$tab") printf '\\t' ;;
+            "$carriage_return") printf '\\r' ;;
+            '
+') printf '\\n' ;;
+            [[:print:]]) printf '%s' "$char" ;;
+            *)
+                byte=$(printf '%d' "'$char")
+                byte=$((byte & 255))
+                if [ "$byte" -lt 32 ] || [ "$byte" -eq 127 ]; then
+                    printf '\\x%02x' "$byte"
+                else
+                    printf '%s' "$char"
+                fi ;;
+        esac
+    done
+    printf '%s' "$quote"
+)
+
+explicit_argument() {
+    cli_error "argument $1: ignored explicit argument $(quote_argument "$2")"
+}
+
 writing=no
 unknown=
 for option do
     case "$option" in
-        -h|--h|--he|--hel|--help)
-            printf '%s\n' "$usage" '' 'Validate planning and refresh record-derived views offline.' '' \
-                'options:' '  -h, --help  show this help message and exit' \
-                '  --write     close eligible parents and refresh generated views after' \
-                '              validating records'
-            exit 0 ;;
+        --h|--he|--hel|--help) cli_help ;;
+        -h*)
+            # The cluster can consume more -h flags before an explicit value.
+            rest=${option#-}
+            while [ "${rest#h}" != "$rest" ]; do rest=${rest#h}; done
+            case "$rest" in
+                =*) explicit_argument -h/--help "${rest#=}" ;;
+                -*) explicit_argument -h/--help "$rest" ;;
+                *) cli_help ;;
+            esac ;;
         --w|--wr|--wri|--writ|--write) writing=yes ;;
-        --w=*|--wr=*|--wri=*|--writ=*|--write=*)
-            printf '%s\nplanning-check: error: argument --write: ignored explicit argument '\''%s'\''\n' "$usage" "${option#*=}" >&2
-            exit 2 ;;
-        -h=*|--h=*|--he=*|--hel=*|--help=*)
-            printf '%s\nplanning-check: error: argument -h/--help: ignored explicit argument '\''%s'\''\n' "$usage" "${option#*=}" >&2
-            exit 2 ;;
+        --w=*|--wr=*|--wri=*|--writ=*|--write=*) explicit_argument --write "${option#*=}" ;;
+        --h=*|--he=*|--hel=*|--help=*) explicit_argument -h/--help "${option#*=}" ;;
+        --=*) cli_error "ambiguous option: $option could match --help, --write" ;;
         --) unknown="$unknown $*"; break ;;
         *) unknown="$unknown $option" ;;
     esac
     shift
 done
 if [ -n "$unknown" ]; then
-    printf '%s\nplanning-check: error: unrecognized arguments:%s\n' "$usage" "$unknown" >&2
-    exit 2
+    cli_error "unrecognized arguments:$unknown"
 fi
 
 CDPATH= cd -P "$(dirname "$0")/.."

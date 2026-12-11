@@ -6,10 +6,10 @@ The quality runner moved from Bash to PHP without removing Python. This inventor
 
 | Tracked file | Entry point or caller | Runtime and disposition |
 | --- | --- | --- |
-| `scripts/planning_portfolio.py` | Superseded by PHP under `bin/planning-check`; build preflight and final validation still call the wrapper read-only. | **Baseline only.** Retained for parity until TASK-00317 removes it. See [offline planning setup](LOCAL_TOOLING.md#offline-planning) for the PHP runtime choices. |
-| `scripts/archive_planning.py` | `bin/archive-planning` (dry run or explicit `--apply`); apply invokes `bin/planning-check --write` after moves and link rewrites. | **Retain.** The Python 3 standard library handles terminal-state checks, filesystem moves and relative Markdown links. Apply uses Git's NUL-separated file list to include tracked and unignored Markdown, preserves link anchors and delegates view refresh to the planner. The refresh now runs in PHP; archive itself still requires host Python until TASK-00317. |
+| `scripts/planning_portfolio.py` | Retained for archive apply and parity. Build preflight and final validation call the PHP `bin/planning-check` wrapper read-only. | **Retain until TASK-00317.** See [offline planning setup](LOCAL_TOOLING.md#offline-planning) for the PHP runtime choices. |
+| `scripts/archive_planning.py` | `bin/archive-planning` (dry run or explicit `--apply`); apply invokes `scripts/planning_portfolio.py --write` using the same Python interpreter. | **Retain.** The Python 3 standard library handles terminal-state checks, filesystem moves and relative Markdown links. Apply includes tracked and unignored Markdown, preserves link anchors and refreshes views without PHP or Docker. |
 
-The original TASK-00222 disposition retained both commands in Python. TASK-00316 supersedes that disposition for validation and view refresh only; the public wrapper names and ordinary read-only check are unchanged.
+TASK-00316 moved `bin/planning-check` to PHP. TASK-00317 owns the archive cutover and removal of the retained Python planner. The public wrapper names and ordinary read-only check are unchanged.
 
 [The original TASK record](../../planning/tasks/archive/00222-TASK.md#completion-notes) summarizes the offline command comparisons, including refused writes, byte-equivalent generated views and archive apply on synthetic records only.
 
