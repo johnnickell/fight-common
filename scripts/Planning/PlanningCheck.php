@@ -160,11 +160,12 @@ final readonly class PlanningCheck
     private function linkErrors(string $planning): array
     {
         $errors = [];
+        $links  = new MarkdownLinks();
         foreach ($this->files->paths($planning) as $path) {
             if (str_starts_with(basename($path), '_')) {
                 continue;
             }
-            foreach (Markdown::links($this->files->read($path)) as $target) {
+            foreach ($links->targets($this->files->read($path), $path) as $target) {
                 $destination = explode('#', $target, 2)[0];
                 if (
                     str_ends_with($destination, '.md') && preg_match('~^(?:/|https?:|mailto:)~', $destination) !== 1

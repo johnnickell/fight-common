@@ -119,7 +119,7 @@ final readonly class Markdown
     }
 
     /**
-     * Returns the linked destinations in order of appearance
+     * Returns linked destinations from a Wayfinder metadata field
      *
      * @phpstan-return list<string>
      */
