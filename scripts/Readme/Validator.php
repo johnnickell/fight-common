@@ -61,7 +61,7 @@ final class Validator
         $this->validateRawHtml($source);
         $html = Markdown::render($root.'/README.md');
         $document = Markdown::document($html);
-        $this->validateIdentity($root, $document);
+        $this->validateIdentity($root, $document, $html);
         $this->validateBadges($source, $document);
         $targets = $this->validateTargets($root, $document);
         $this->validateContent($root, $source, $targets);
@@ -148,7 +148,7 @@ final class Validator
     /**
      * Validates the rendered picture, source and accessible fallback
      */
-    private function validateIdentity(string $root, HTMLDocument $document): void
+    private function validateIdentity(string $root, HTMLDocument $document, string $html): void
     {
         $picture = $document->getElementsByTagName('picture')->item(0);
         $themeSource = $document->getElementsByTagName('source')->item(0);
@@ -173,9 +173,10 @@ final class Validator
             throw new RuntimeException('README fallback identity image must be '.self::LIGHT);
         }
         $fallback = $fallbackImages[0];
+        $alternative = $this->fallbackAlternative($fallback, $html);
         // Match Python str.strip(): Unicode separators, ASCII whitespace and the extra control separators.
         $whitespace = '[\p{Z}\x{0009}-\x{000D}\x{001C}-\x{001F}\x{0085}]';
-        $alternative = preg_replace("/\A$whitespace+|$whitespace+\z/u", '', $fallback->getAttribute('alt') ?? '') ?? '';
+        $alternative = preg_replace("/\A$whitespace+|$whitespace+\z/u", '', $alternative) ?? '';
         if (preg_match('/^.{20}/us', $alternative) !== 1 || !str_contains($alternative, 'Fight Common')) {
             throw new RuntimeException('README identity fallback needs meaningful alternative text');
         }
@@ -188,6 +189,54 @@ final class Validator
                 throw new RuntimeException("README identity asset does not exist: $asset");
             }
         }
+    }
+
+    /**
+     * Returns the DOM alternative text with numeric references discarded by Python excluded
+     */
+    private function fallbackAlternative(Element $fallback, string $html): string
+    {
+        $alternative = $fallback->getAttribute('alt') ?? '';
+        if (!str_contains($html, '&#')) {
+            return $alternative;
+        }
+        // Leave a marker until after parsing: deleting a reference early could join its neighbors into another one.
+        $markerBody = '!';
+        while (str_contains($alternative, '~'.$markerBody.'+')) {
+            $markerBody .= '!';
+        }
+        $marker = '~'.$markerBody.'+';
+        $probe = preg_replace_callback(
+            <<<'REGEX'
+                ~<img(?=[ \t\r\n\f/>])(?:[^"'<>]++|"[^"]*"|'[^']*')*+(?:>|(?=<))~i
+                REGEX,
+            fn (array $tag): string => preg_replace_callback(
+                '/&#(?:x[\da-f]+|\d+);?/i',
+                fn (array $ref): string => $this->discardsNumericReference($ref[0]) ? $marker : $ref[0],
+                $tag[0]
+            ) ?? $tag[0],
+            $html
+        );
+        if ($probe === null || $probe === $html) {
+            return $alternative;
+        }
+        $image = Markdown::document($probe)->querySelector('picture img[src="'.self::LIGHT.'"]');
+
+        return str_replace($marker, '', $image?->getAttribute('alt') ?? '');
+    }
+
+    /**
+     * Identifies numeric references that Python html.unescape drops rather than maps or replaces
+     */
+    private function discardsNumericReference(string $reference): bool
+    {
+        $digits = substr($reference, 2);
+        $codepoint = strtolower($digits[0]) === 'x' ? intval(substr($digits, 1), 16) : intval($digits, 10);
+
+        return ($codepoint >= 1 && $codepoint <= 8) || $codepoint === 11
+            || ($codepoint >= 14 && $codepoint <= 31) || $codepoint === 127
+            || ($codepoint >= 0xFDD0 && $codepoint <= 0xFDEF)
+            || ($codepoint <= 0x10FFFF && ($codepoint & 0xFFFF) >= 0xFFFE);
     }
 
     /**
