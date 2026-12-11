@@ -36,7 +36,7 @@ Compare generated asset bytes and site output, and exercise controlled failures 
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00322](../tasks/00322-TASK.md) | Generate and validate identity assets in PHP | done |
-| [TASK-00323](../tasks/00323-TASK.md) | Validate the rendered README in PHP | in-progress |
+| [TASK-00323](../tasks/00323-TASK.md) | Validate the rendered README in PHP | done |
 | [TASK-00324](../tasks/00324-TASK.md) | Validate the generated MkDocs site in PHP | done |
 | [TASK-00325](../tasks/00325-TASK.md) | Validate the Pages workflow in PHP | ready-for-agent |
 <!-- /planning:children -->
@@ -45,6 +45,6 @@ Compare generated asset bytes and site output, and exercise controlled failures 
 
 The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the four-TASK split.
 [TASK-00322](../tasks/00322-TASK.md) established and verified the docs-side PHP path.
+[TASK-00323](../tasks/00323-TASK.md) moved README validation to PHP while keeping Python-Markdown as the renderer.
 [TASK-00324](../tasks/00324-TASK.md) moved the generated-site validator to PHP without changing the site output.
-The README and workflow validator ports remain open; the workflow port also follows the existing
-upload-prerequisite fix. The Board owns work selection.
+The workflow validator port remains open and follows the existing upload-prerequisite fix. The Board owns work selection.
