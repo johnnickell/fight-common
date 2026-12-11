@@ -59,7 +59,7 @@ final readonly class Build
             Native::unlink($cache);
         }
         $planning = Fingerprint::tree($this->root.'/planning');
-        Native::run([$this->root.'/bin/planning-check'], $this->root);
+        Native::run([$this->root.'/bin/planning-check', '--build-host'], $this->root);
         $checkpoint();
         $this->checkPlanning($planning, 'during validation');
         $reason = $force ? 'Explicit --force' : 'No qualifying successful receipt';

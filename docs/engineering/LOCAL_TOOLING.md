@@ -26,7 +26,9 @@ choose a target; the wrapper selects files, project and environment explicitly.
 Git registrations resolve paths, branches and unambiguous short names. Ambiguity fails before effects. Each
 worktree's project hashes the canonical repository and exact checkout path, so branches may change without
 renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
-`./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
+`./bin/runtime docker compose ps`. To select a checkout explicitly, put `--worktree SELECTOR` before or after
+`compose ps`. Put `--` before the native command to stop parsing wrapper options. Inside the native command,
+`--` and everything after it go to Docker unchanged. Compose health is not proof of an application/browser journey. No shared
 ingress, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 
 From the selected isolated checkout prepare dependencies/runtime with:
@@ -89,7 +91,9 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` first runs offline planning validation freshly. The PHP migration changes the fingerprint
+A normal `bin/build` first runs offline planning validation freshly and repeats it at the end of a full gate.
+Both checks use compatible installed PHP or the verified host bootstrap, without changing standalone planning's
+runtime order. The PHP migration changes the fingerprint
 format: the first build cannot reuse an old Python receipt. The checkout-local `var/build.json` identifies
 a full-gate receipt and log under ignored `.runs/build/`. A pointer to a pending receipt cannot qualify for reuse:
 only replacing that receipt with its complete, digest-matching success record makes the pointer valid. Reuse

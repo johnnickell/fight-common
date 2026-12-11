@@ -40,6 +40,10 @@ final class RuntimeCommand
             return Native::status(['python3', '-B', '-m', 'scripts.local_tooling.runtime', ...$original], $root);
         }
         if ($action === 'docker' && !in_array($argv[0] ?? null, ['compose', 'run', 'ps'], true)) {
+            if ($selector !== null) {
+                Checkout::resolve($root, $selector);
+            }
+
             return Native::status(['docker', ...$argv], $root);
         }
         $checkout = Checkout::resolve(
@@ -96,7 +100,7 @@ final class RuntimeCommand
     }
 
     /**
-     * Parses wrapper options before the native Docker command and its arguments
+     * Parses wrapper options without rewriting the forwarded Docker tokens
      *
      * @phpstan-param list<string> $arguments
      *
@@ -111,7 +115,12 @@ final class RuntimeCommand
         $count = count($arguments);
         for ($index = 0; $index < $count; $index++) {
             $argument = $arguments[$index];
-            if ($argument === '--help' || $argument === '-h') {
+            if ($action === 'docker' && $argument === '--') {
+                // A separator within the native command also belongs to Docker.
+                $argv = [...$argv, ...array_slice($arguments, $argv === [] ? $index + 1 : $index)];
+                break;
+            }
+            if (($action !== 'docker' || $argv === []) && ($argument === '--help' || $argument === '-h')) {
                 return ['help', null, false, []];
             }
             if ($argument === '--worktree') {
@@ -122,7 +131,7 @@ final class RuntimeCommand
                 );
             } elseif (str_starts_with($argument, '--worktree=')) {
                 $selector = substr($argument, 11);
-            } elseif ($argument === '--build-only') {
+            } elseif ($argument === '--build-only' && ($action !== 'docker' || $argv === [])) {
                 $buildOnly = true;
             } elseif ($action === '') {
                 $action = $argument;
@@ -137,9 +146,6 @@ final class RuntimeCommand
                 if ($action === 'check-consumers' || $action === 'finish') {
                     break;
                 }
-            } elseif ($action === 'docker') {
-                $argv = array_slice($arguments, $index);
-                break;
             } else {
                 $argv[] = $argument;
             }
