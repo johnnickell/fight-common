@@ -135,9 +135,23 @@ if ! image=$(docker image inspect --format '{{.Id}}' "$project-php:latest" 2>/de
     setup_hint
     exit 1
 fi
+# Docker parses --mount as CSV: quote the whole key=value field and double embedded quotes.
+mount_field() (
+    field=$1
+    printf '"'
+    while [ "${field#*\"}" != "$field" ]; do
+        printf '%s""' "${field%%\"*}"
+        field=${field#*\"}
+    done
+    printf '%s"' "$field"
+)
+bind_mount() {
+    printf 'type=bind,%s,%s%s' "$(mount_field "source=$1")" "$(mount_field "target=$1")" "$2"
+}
+
 readonly=
 if [ "$writing" = no ]; then readonly=,readonly; fi
-set -- --mount "type=bind,source=$root,target=$root$readonly" "$image" -ec "if $qualify
+set -- --mount "$(bind_mount "$root" "$readonly")" "$image" -ec "if $qualify
 then
     shift 4
     exec php \"\$@\"
@@ -148,7 +162,7 @@ exit 1
 " planning-check "$writing" "$admin" "$common" "$probe" "$@"
 case "$common" in
     "$root"/*) ;;
-    *) set -- --mount "type=bind,source=$common,target=$common,readonly" "$@" ;;
+    *) set -- --mount "$(bind_mount "$common" ,readonly)" "$@" ;;
 esac
 exec docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
     --security-opt=no-new-privileges --user "$(id -u):$(id -g)" --workdir "$root" --env HOME=/tmp \
