@@ -1,16 +1,47 @@
 # Sourced only for rejected explicit values. Keep this path independent of PHP and Docker.
 quote_argument() (
     export LC_ALL=C
-    rest=$1
     tab=$(printf '\t')
     carriage_return=$(printf '\r')
     quote="'"
-    case "$rest" in
+    case "$1" in
         *\"*) ;;
         *\'*) quote='"' ;;
     esac
     printf '%s' "$quote"
-    while [ -n "$rest" ]; do
+    case "$1" in
+        *[![:print:]]*|*"$quote"*|*\\*)
+            carry= remaining=$1
+            while [ -n "$remaining" ]; do
+                # Take a bounded prefix. The marker protects trailing newlines.
+                chunk=$(printf '%.128s.' "$remaining")
+                chunk=${chunk%.}
+                remaining=${remaining#"$chunk"}
+                quote_argument_chunk "$chunk" no
+            done
+            quote_argument_chunk '' yes ;;
+        *) printf '%s' "$1" ;;
+    esac
+    printf '%s' "$quote"
+)
+
+quote_argument_chunk() {
+    rest=$carry$1 final=$2
+    case "$rest" in
+        *[![:print:]]*|*"$quote"*|*\\*) ;;
+        *) printf '%s' "$rest"; carry=; return ;;
+    esac
+    lookahead=$rest
+    set --
+    while [ -n "$lookahead" ]; do
+        set -- "$@" "'${lookahead%"${lookahead#?}"}"
+        lookahead=${lookahead#?}
+    done
+    # One builtin printf for the bounded chunk, not a subshell per decoded byte.
+    if [ "$#" -gt 0 ]; then set -- $(printf '%d ' "$@"); fi
+    while [ "$#" -gt 3 ] || { [ "$final" = yes ] && [ "$#" -gt 0 ]; }; do
+        byte=$(($1 & 255))
+        shift
         char=${rest%"${rest#?}"}
         rest=${rest#?}
         case "$char" in
@@ -21,11 +52,10 @@ quote_argument() (
 ') printf '\\n' ;;
             [[:print:]]) printf '%s' "$char" ;;
             *)
-                byte=$(printf '%d' "'$char")
-                byte=$((byte & 255))
                 if [ "$byte" -lt 128 ]; then
                     printf '\\x%02x' "$byte"
-                elif decode_argument_utf8; then
+                elif decode_argument_utf8 "$@"; then
+                    shift "$((${#sequence} - 1))"
                     if argument_is_nonprinting; then
                         if [ "$codepoint" -lt 256 ]; then printf '\\x%02x' "$codepoint"
                         elif [ "$codepoint" -lt 65536 ]; then printf '\\u%04x' "$codepoint"
@@ -40,8 +70,9 @@ quote_argument() (
                 fi ;;
         esac
     done
-    printf '%s' "$quote"
-)
+    # A UTF-8 scalar can span four bytes. Keep any unfinished tail for the next chunk.
+    carry=$rest
+}
 
 # Consume continuation bytes only if the entire sequence is a valid UTF-8 scalar.
 decode_argument_utf8() {
@@ -55,14 +86,13 @@ decode_argument_utf8() {
         return 1
     fi
     sequence=$char suffix=$rest
+    [ "$#" -ge "$count" ] || return 1
     while [ "$count" -gt 0 ]; do
-        [ -n "$suffix" ] || return 1
-        next=${suffix%"${suffix#?}"}
-        continuation=$(printf '%d' "'$next")
-        continuation=$((continuation & 255))
+        continuation=$(($1 & 255))
+        shift
         [ "$continuation" -ge 128 ] && [ "$continuation" -le 191 ] || return 1
         codepoint=$((codepoint * 64 + continuation - 128))
-        sequence=$sequence$next suffix=${suffix#?} count=$((count - 1))
+        sequence=$sequence${suffix%"${suffix#?}"} suffix=${suffix#?} count=$((count - 1))
     done
     [ "$codepoint" -ge "$minimum" ] && [ "$codepoint" -le 1114111 ] || return 1
     [ "$codepoint" -lt 55296 ] || [ "$codepoint" -gt 57343 ] || return 1
