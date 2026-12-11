@@ -52,11 +52,13 @@ than 20 minutes. The Linux supervisors in the PHP image adopt orphaned fixture p
 change sessions. On a lane timeout or supervisor HUP, INT, or TERM, they stop and reap owned descendants before
 returning; the outer supervisor removes run scratch after all descendants exit.
 Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
-and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate builds the selected docs image during preparation, then uses it
-for all five validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
-image. The host PHP runtime selects the checkout and dispatches Docker. The identity tools use PHP CLI with
-DOM and zlib inside the docs image; they need neither Composer nor a separate PHP service. The remaining
-validators and MkDocs also run in the docs image. Offline planning and receipt verification run on the host.
+and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate prepares the
+selected docs image, then uses it for the validators and strict MkDocs in one disposable container.
+Standalone `./bin/docs` commands prepare their own image and run the same validation. The host PHP runtime
+selects the checkout and dispatches Docker. The identity tools and the generated-site validator use PHP CLI
+with DOM (and zlib for identity) inside the docs image; they need neither Composer nor a separate PHP service.
+The site validator reads `site` after strict MkDocs and fails the command if it finds a defect. Offline
+planning and receipt verification run on the host.
 
 For the host tooling migration ([TASK-00319](../../planning/tasks/00319-TASK.md)), keep the docs handoff:
 `bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker
