@@ -15,42 +15,10 @@ cli_error() {
     exit 2
 }
 
-# Match argparse's quote choice and escape control bytes without starting a runtime.
-quote_argument() (
-    export LC_ALL=C
-    rest=$1
-    tab=$(printf '\t')
-    carriage_return=$(printf '\r')
-    quote="'"
-    case "$rest" in
-        *\"*) ;;
-        *\'*) quote='"' ;;
-    esac
-    printf '%s' "$quote"
-    while [ -n "$rest" ]; do
-        char=${rest%"${rest#?}"}
-        rest=${rest#?}
-        case "$char" in
-            "$quote"|\\) printf '\\%s' "$char" ;;
-            "$tab") printf '\\t' ;;
-            "$carriage_return") printf '\\r' ;;
-            '
-') printf '\\n' ;;
-            [[:print:]]) printf '%s' "$char" ;;
-            *)
-                byte=$(printf '%d' "'$char")
-                byte=$((byte & 255))
-                if [ "$byte" -lt 32 ] || [ "$byte" -eq 127 ]; then
-                    printf '\\x%02x' "$byte"
-                else
-                    printf '%s' "$char"
-                fi ;;
-        esac
-    done
-    printf '%s' "$quote"
-)
-
 explicit_argument() {
+    # Keep rejected values readable without qualifying a planner runtime.
+    case "$0" in */*) script_dir=${0%/*} ;; *) script_dir=. ;; esac
+    . "$script_dir/../scripts/planning-argument-unicode.sh"
     cli_error "argument $1: ignored explicit argument $(quote_argument "$2")"
 }
 
