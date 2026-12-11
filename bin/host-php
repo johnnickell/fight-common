@@ -1,8 +1,15 @@
 #!/usr/bin/env sh
 set -eu
 
+local_tooling=0
+if [ "${1:-}" = --local-tooling ]; then
+    local_tooling=1
+    shift
+    [ "$#" -ge 1 ] || exit 2
+fi
+
 probe_php() {
-    "$1" -n -r '
+    "$@" -r '
         if (PHP_SAPI !== "cli" || PHP_VERSION_ID < 80500) {
             exit(1);
         }
@@ -11,23 +18,39 @@ probe_php() {
                 exit(1);
             }
         }
-    ' >/dev/null 2>&1
+        if ($argv[1] === "1") {
+            foreach (["pcntl_async_signals", "pcntl_exec", "pcntl_signal", "pcntl_signal_get_handler", "posix_setsid", "posix_getuid", "posix_getgid"] as $function) {
+                if (!function_exists($function)) {
+                    exit(1);
+                }
+            }
+        }
+    ' -- "$local_tooling" >/dev/null 2>&1
 }
 
 need_php() {
     printf '%s\n' 'Host PHP CLI 8.5 or newer with JSON and process support is required.' \
         'Install compatible PHP on PATH or run ./bin/host-php --setup explicitly from this checkout.' >&2
+    if [ "$local_tooling" = 1 ]; then
+        printf '%s\n' 'Build and runtime tooling also need the CLI pcntl and posix extensions.' >&2
+    fi
     exit 1
 }
 
 case "${1:-}" in
-    --setup) [ "$#" -eq 1 ] || exit 2 ;;
-    --help|'') printf '%s\n' 'Usage: ./bin/host-php --setup | SCRIPT.php [ARG ...]'; exit 0 ;;
+    --setup) [ "$#" -eq 1 ] || exit 2; local_tooling=1 ;;
+    --help|'') printf '%s\n' 'Usage: ./bin/host-php --setup | [--local-tooling] SCRIPT.php [ARG ...]'; exit 0 ;;
     *)
-        if probe_php php; then
+        if probe_php php -n; then
             script=$1
             shift
             exec php -n -f "$script" -- "$@"
+        fi
+        # Some distributions load pcntl/posix from their CLI configuration.
+        if [ "$local_tooling" = 1 ] && probe_php php; then
+            script=$1
+            shift
+            exec php -f "$script" -- "$@"
         fi
         ;;
 esac
@@ -79,7 +102,7 @@ verify_hash() {
 }
 
 if [ "$1" = --setup ]; then
-    if [ -x "$binary" ] && verify_hash "$binary" "$binary_hash" && probe_php "$binary"; then
+    if [ -x "$binary" ] && verify_hash "$binary" "$binary_hash" && probe_php "$binary" -n; then
         printf 'Verified and reused %s\n' "$binary"
         exit 0
     fi
@@ -102,7 +125,7 @@ if [ "$1" = --setup ]; then
         exit 1
     fi
     chmod 700 "$stage/php"
-    if ! probe_php "$stage/php"; then
+    if ! probe_php "$stage/php" -n; then
         printf '%s\n' 'The pinned PHP binary cannot run with the required CLI capabilities on this host.' >&2
         need_php
     fi
@@ -111,7 +134,7 @@ if [ "$1" = --setup ]; then
     exit 0
 fi
 
-if [ -x "$binary" ] && verify_hash "$binary" "$binary_hash" && probe_php "$binary"; then
+if [ -x "$binary" ] && verify_hash "$binary" "$binary_hash" && probe_php "$binary" -n; then
     script=$1
     shift
     exec "$binary" -n -f "$script" -- "$@"

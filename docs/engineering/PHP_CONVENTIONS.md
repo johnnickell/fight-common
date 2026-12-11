@@ -4,7 +4,7 @@ Use this checklist to qualify a Fight Common change and to see what a consumer m
 
 ## Run the existing checks
 
-From the selected checkout, use the [offline planning prerequisites](LOCAL_TOOLING.md#offline-planning). `./bin/build` runs read-only planning before preparing the selected Compose project and dependencies on a cache miss. Once ready, the same project's wrappers can repeat focused checks without host PHP or an HTTP server.
+From the selected checkout, use the [local tooling prerequisites](LOCAL_TOOLING.md). `./bin/build` runs read-only planning before preparing the selected Compose project and dependencies on a cache miss. Once ready, the same project's wrappers dispatch focused checks from host PHP into the selected PHP service. No HTTP server is needed.
 
 | Rule and command | Inputs, exclusions and result |
 |---|---|

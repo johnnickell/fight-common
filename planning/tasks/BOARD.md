@@ -41,17 +41,16 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | — | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
-| — | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
-| — | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | ready-for-agent | [TASK-00319](00319-TASK.md) | — |
 | — | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | ready-for-agent | [TASK-00317](00317-TASK.md), [TASK-00320](00320-TASK.md), [TASK-00321](00321-TASK.md), [TASK-00323](00323-TASK.md), [TASK-00324](00324-TASK.md), [TASK-00325](00325-TASK.md), [TASK-00326](00326-TASK.md) | — |
 
 ## Needs Info
@@ -162,6 +161,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | done | — | [PR #410](https://github.com/johnnickell/fight-common/pull/410) |
 | — | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | done | — | [PR #455](https://github.com/johnnickell/fight-common/pull/455) |
 | — | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | [PR #454](https://github.com/johnnickell/fight-common/pull/454) |
+| — | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | [PR #457](https://github.com/johnnickell/fight-common/pull/457) |
 | — | [TASK-00322](00322-TASK.md) | Generate and validate identity assets in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #456](https://github.com/johnnickell/fight-common/pull/456) |
 <!-- /planning:board -->
 
