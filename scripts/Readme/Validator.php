@@ -173,7 +173,9 @@ final class Validator
             throw new RuntimeException('README fallback identity image must be '.self::LIGHT);
         }
         $fallback = $fallbackImages[0];
-        $alternative = trim($fallback->getAttribute('alt') ?? '');
+        // Match Python str.strip(): Unicode separators, ASCII whitespace and the extra control separators.
+        $whitespace = '[\p{Z}\x{0009}-\x{000D}\x{001C}-\x{001F}\x{0085}]';
+        $alternative = preg_replace("/\A$whitespace+|$whitespace+\z/u", '', $fallback->getAttribute('alt') ?? '') ?? '';
         if (preg_match('/^.{20}/us', $alternative) !== 1 || !str_contains($alternative, 'Fight Common')) {
             throw new RuntimeException('README identity fallback needs meaningful alternative text');
         }
