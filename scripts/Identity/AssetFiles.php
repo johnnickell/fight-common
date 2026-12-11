@@ -43,11 +43,21 @@ final class AssetFiles
         if (preg_match('//u', $data) !== 1) {
             throw new RuntimeException("Malformed SVG $name: expected UTF-8");
         }
+        // Match the prior validator's UTF-8 text decoding without changing the declaration's XML syntax.
+        $utf8 = preg_replace(
+            <<<'PATTERN'
+            /\A (?:\xEF\xBB\xBF)? <\?xml
+                [ \t\r\n]+ version [ \t\r\n]* = [ \t\r\n]* (["']) 1\.[0-9]+ \1
+                [ \t\r\n]+ encoding [ \t\r\n]* = [ \t\r\n]* (["']) \K [A-Za-z][A-Za-z0-9._-]* (?=\2)/x
+            PATTERN,
+            'UTF-8',
+            $data
+        );
         $document = new DOMDocument();
         $previousErrorMode = libxml_use_internal_errors(true);
         libxml_clear_errors();
         try {
-            if (!$document->loadXML($data, LIBXML_NONET)) {
+            if ($utf8 === null || !$document->loadXML($utf8, LIBXML_NONET)) {
                 throw new RuntimeException("Malformed SVG $name");
             }
             // A successful load can still report namespace errors.
