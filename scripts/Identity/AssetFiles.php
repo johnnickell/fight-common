@@ -40,9 +40,25 @@ final class AssetFiles
         if ($data === '' || str_contains($data, "\0")) {
             throw new RuntimeException("Malformed SVG $name");
         }
+        if (preg_match('//u', $data) !== 1) {
+            throw new RuntimeException("Malformed SVG $name: expected UTF-8");
+        }
         $document = new DOMDocument();
-        if (!$document->loadXML($data, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
-            throw new RuntimeException("Malformed SVG $name");
+        $previousErrorMode = libxml_use_internal_errors(true);
+        libxml_clear_errors();
+        try {
+            if (!$document->loadXML($data, LIBXML_NONET)) {
+                throw new RuntimeException("Malformed SVG $name");
+            }
+            // A successful load can still report namespace errors.
+            foreach (libxml_get_errors() as $error) {
+                if ($error->level >= LIBXML_ERR_ERROR) {
+                    throw new RuntimeException("Malformed SVG $name: ".trim($error->message));
+                }
+            }
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previousErrorMode);
         }
         if ($document->doctype !== null) {
             throw new RuntimeException("SVG document type is prohibited in $name");

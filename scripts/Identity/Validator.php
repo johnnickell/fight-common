@@ -57,7 +57,12 @@ final class Validator
      */
     public function validate(string $directory): void
     {
-        if (!is_dir($directory) || is_link($directory)) {
+        // Strip trailing separators and dot components without following the supplied root.
+        $assetRoot = rtrim($directory, '/');
+        while (str_ends_with($assetRoot, '/.')) {
+            $assetRoot = rtrim(substr($assetRoot, 0, -2), '/');
+        }
+        if (is_link($assetRoot) || !is_dir($directory)) {
             throw new RuntimeException("Identity asset directory is missing or unsafe: $directory");
         }
         $paths = AssetFiles::entries($directory);
