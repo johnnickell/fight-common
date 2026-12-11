@@ -206,9 +206,6 @@ final readonly class Artifact
         }
         $path = rawurldecode($parsed['path'] ?? '');
         $fragment = rawurldecode($parsed['fragment'] ?? '');
-        if ($path === '' && (!$hyperlink || $fragment === '')) {
-            return null;
-        }
         if ($scheme !== '' || str_starts_with($path, '/')) {
             if (!str_starts_with($path, '/fight-common/')) {
                 if ($hyperlink) {
@@ -220,6 +217,9 @@ final readonly class Artifact
             }
             $path = substr($path, strlen('/fight-common/'));
         } else {
+            if ($path === '' && (!$hyperlink || $fragment === '')) {
+                return null;
+            }
             $path = dirname($document).'/'.$path;
         }
         $relative = [];

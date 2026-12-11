@@ -127,9 +127,9 @@ final class Validator
      */
     private function sitemap(array $routes): void
     {
-        $sitemap = $this->artifact->xml('sitemap.xml', 'Generated sitemap');
-        $locations = $sitemap->getElementsByTagNameNS('*', 'loc');
-        if ($locations->length === 0) {
+        $sitemap = $this->artifact->xml('sitemap.xml', 'Generated sitemap')->documentElement;
+        $locations = $sitemap?->getElementsByTagNameNS('*', 'loc');
+        if ($locations === null || $locations->length === 0) {
             throw new RuntimeException('Generated sitemap is empty');
         }
         $rootFound = false;
