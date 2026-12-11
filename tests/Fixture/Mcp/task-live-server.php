@@ -47,8 +47,8 @@ register_shutdown_function(static function () use ($directory, $requestKey, $dia
         'rows' => TaskLiveDiagnostics::rows($connection, $tables)
     ], JSON_THROW_ON_ERROR));
 });
-// The parent journey installs these tables before starting the HTTP servers.
-$fixture = new TaskLiveFixture($connection, mixed: ($_GET['mixed'] ?? '') === '1', subscriptionStore: $diagnostics, lifetime: (int) ($_GET['lifetime'] ?? 8), scope: $scope, tables: $tables, installSchema: false);
+// Use the production polling cadence so parallel streams do not hammer SQLite's single writer.
+$fixture = new TaskLiveFixture($connection, mixed: ($_GET['mixed'] ?? '') === '1', subscriptionStore: $diagnostics, lifetime: (int) ($_GET['lifetime'] ?? 8), scope: $scope, tables: $tables, installSchema: false, waitMicroseconds: 200000);
 $fixture->endpoint->onDiagnostic = static fn (Throwable $failure) => $diagnostics->event('private-error', ['chain' => TaskLiveDiagnostics::chain($failure)]);
 $fixture->policy = static function () use ($directory, $scope): bool { clearstatcache(); return !file_exists($directory.'/revoke-'.$scope); };
 $fixture->taskFixture->onRead = static function () use ($fixture, $directory, $diagnostics): void {
