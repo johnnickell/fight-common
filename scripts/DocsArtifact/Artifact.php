@@ -75,7 +75,7 @@ final readonly class Artifact
     }
 
     /**
-     * Returns the original scheme and authority used to match published routes
+     * Returns the normalized scheme and original authority used to match published routes
      *
      * @phpstan-param UrlParts $parts
      */
@@ -90,7 +90,7 @@ final readonly class Artifact
             $authority = "$credentials@$authority";
         }
 
-        return ($parts['scheme'] ?? '').'://'.$authority;
+        return strtolower($parts['scheme'] ?? '').'://'.$authority;
     }
 
     /**

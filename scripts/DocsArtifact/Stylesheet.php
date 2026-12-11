@@ -88,24 +88,20 @@ final readonly class Stylesheet
     {
         $rules = [];
         while (isset($tokens[$position])) {
-            $selectors = self::readList($tokens, $position, ',', ['{', '}']);
+            $selectors = self::readList($tokens, $position, ',', ['{', '}', ';']);
             $delimiter = $tokens[$position] ?? null;
             if ($selectors === [''] && ($delimiter === null || ($nested && $delimiter === '}'))) {
                 break;
+            }
+            if (str_starts_with($selectors[0], '@')) {
+                self::parseAtRule($tokens, $position, $selectors);
+                continue;
             }
             if ($delimiter !== '{' || in_array('', $selectors, true)) {
                 throw new RuntimeException('Generated stylesheet contains a malformed rule');
             }
             $position++;
-            if (str_starts_with($selectors[0], '@media ')) {
-                self::parseRules($tokens, $position, true);
-            } elseif ($selectors === ['@font-face']) {
-                self::declarations($tokens, $position);
-            } elseif (str_starts_with($selectors[0], '@')) {
-                throw new RuntimeException('Generated stylesheet contains an unsupported at-rule: '.$selectors[0]);
-            } else {
-                $rules[] = [$selectors, self::declarations($tokens, $position)];
-            }
+            $rules[] = [$selectors, self::declarations($tokens, $position)];
             if (($tokens[$position] ?? null) !== '}') {
                 throw new RuntimeException('Generated stylesheet contains an unterminated rule');
             }
@@ -113,6 +109,50 @@ final readonly class Stylesheet
         }
 
         return $rules;
+    }
+
+    /**
+     * Checks at-rule structure without returning any nested declarations as top-level styles
+     *
+     * @phpstan-param list<string> $tokens
+     * @phpstan-param non-empty-list<string> $prelude
+     */
+    private static function parseAtRule(array $tokens, int &$position, array $prelude): void
+    {
+        if (preg_match('/\A@(-?[a-z_][a-z0-9_-]*)/i', $prelude[0], $match) !== 1 || in_array('', $prelude, true)) {
+            throw new RuntimeException('Generated stylesheet contains a malformed at-rule');
+        }
+        $name = strtolower($match[1]);
+        $group = in_array($name, [
+            'media', 'supports', 'layer', 'container', 'scope', 'starting-style', 'keyframes', '-webkit-keyframes'
+        ], true);
+        $declarationBlock = in_array($name, ['font-face', 'property', 'counter-style', 'font-palette-values'], true);
+        $delimiter = $tokens[$position] ?? null;
+        if ($delimiter === ';' && (!$group || $name === 'layer') && !$declarationBlock) {
+            $position++;
+
+            return;
+        }
+        if (
+            $delimiter !== '{'
+            || ($name === 'font-face' && (count($prelude) !== 1 || strcasecmp($prelude[0], '@font-face') !== 0))
+            || (in_array($name, ['media', 'supports'], true) && strcasecmp($prelude[0], '@'.$name) === 0)
+        ) {
+            throw new RuntimeException('Generated stylesheet contains a malformed at-rule');
+        }
+        $position++;
+        if ($group) {
+            self::parseRules($tokens, $position, true);
+        } elseif ($declarationBlock) {
+            self::declarations($tokens, $position);
+        } else {
+            // Other at-rules have their own grammar; check balanced component values only.
+            self::readList($tokens, $position, '', ['}'], true);
+        }
+        if (($tokens[$position] ?? null) !== '}') {
+            throw new RuntimeException('Generated stylesheet contains an unterminated rule');
+        }
+        $position++;
     }
 
     /**
@@ -145,8 +185,13 @@ final readonly class Stylesheet
      * @phpstan-param list<string> $end
      * @phpstan-return non-empty-list<string>
      */
-    private static function readList(array $tokens, int &$position, string $separator, array $end): array
-    {
+    private static function readList(
+        array $tokens,
+        int &$position,
+        string $separator,
+        array $end,
+        bool $componentBlock = false
+    ): array {
         $items = [];
         $stack = [];
         $value = '';
@@ -164,9 +209,11 @@ final readonly class Stylesheet
                 $value = '';
                 continue;
             }
-            if ($token === '(' || $token === '[') {
+            if ($componentBlock && $token === '{') {
+                $stack[] = '}';
+            } elseif ($token === '(' || $token === '[') {
                 $stack[] = $token === '(' ? ')' : ']';
-            } elseif ($token === ')' || $token === ']') {
+            } elseif ($token === ')' || $token === ']' || ($componentBlock && $token === '}')) {
                 if (array_pop($stack) !== $token) {
                     throw new RuntimeException('Generated stylesheet contains unbalanced syntax');
                 }

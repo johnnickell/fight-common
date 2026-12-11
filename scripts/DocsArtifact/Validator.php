@@ -134,6 +134,9 @@ final class Validator
         }
         $rootFound = false;
         foreach ($locations as $node) {
+            if ($node->childElementCount !== 0) {
+                throw new RuntimeException('Generated sitemap location must contain text, not nested elements');
+            }
             $location = $node->textContent;
             if (!str_starts_with($location, Artifact::ROOT)) {
                 throw new RuntimeException("Generated sitemap location is outside production docs root: $location");

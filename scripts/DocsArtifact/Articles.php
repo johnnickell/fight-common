@@ -40,7 +40,7 @@ final readonly class Articles
             $this->identity($document, 'index.html', ".md-header__button.md-logo $mark", $surface, 'homepage header');
             $this->identity($document, 'index.html', ".md-nav__button.md-logo $mark", $surface, 'homepage drawer');
         }
-        $this->identity($document, 'index.html', 'img.atlas-footer__mark', 'dark', 'homepage footer');
+        $this->identity($document, 'index.html', 'footer img.atlas-footer__mark', 'dark', 'homepage footer');
         self::requireText($document, 'homepage', Contract::HOMEPAGE_TEXT);
         $links = $document->attributes('a[href]', 'href');
         $routes = ['architecture/', 'quick-start/', '#component-atlas'];
