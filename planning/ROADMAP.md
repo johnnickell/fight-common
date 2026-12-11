@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00313](tasks/00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | ready-for-agent | — |
+| Ready Frontier | [TASK-00315](tasks/00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
