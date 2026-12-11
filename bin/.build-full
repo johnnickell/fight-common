@@ -2,4 +2,4 @@
 set -eu
 ./bin/runtime --build-phase quality docker compose exec -T php php scripts/quality.php
 ./bin/docs --validate-prepared
-./bin/planning-check
+./bin/planning-check --build-host

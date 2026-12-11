@@ -1,8 +1,13 @@
 # Local Docker, worktrees and build evidence
 
-Use these commands when preparing, validating or retiring this repository. Python 3, Git, Docker with native
-Compose v2 `!override` support, and the target's normal dependency access are prerequisites. Worktrunk is needed
-only for guarded source removal and must support `remove --foreground --format=json --yes`.
+Use these commands with Git, Docker with native Compose v2 `!override` support, and the normal dependency
+access. Build, quality, docs and native runtime commands also need host PHP CLI 8.5 or newer with `pcntl`
+and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
+explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands never download PHP.
+
+Python 3 on the host is still needed for `runtime finish`, `runtime check-consumers`, historical database
+receipt recovery when receipts exist, archive planning and release certification. Worktrunk is needed only for
+guarded source removal and must support `remove --foreground --format=json --yes`.
 
 ## Select the checkout
 
@@ -21,7 +26,9 @@ choose a target; the wrapper selects files, project and environment explicitly.
 Git registrations resolve paths, branches and unambiguous short names. Ambiguity fails before effects. Each
 worktree's project hashes the canonical repository and exact checkout path, so branches may change without
 renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
-`./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
+`./bin/runtime docker compose ps`. To select a checkout explicitly, put `--worktree SELECTOR` before or after
+`compose ps`. Put `--` before the native command to stop parsing wrapper options. Inside the native command,
+`--` and everything after it go to Docker unchanged. Compose health is not proof of an application/browser journey. No shared
 ingress, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 
 From the selected isolated checkout prepare dependencies/runtime with:
@@ -45,12 +52,13 @@ than 20 minutes. The Linux supervisors in the PHP image adopt orphaned fixture p
 change sessions. On a lane timeout or supervisor HUP, INT, or TERM, they stop and reap owned descendants before
 returning; the outer supervisor removes run scratch after all descendants exit.
 Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
-and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate builds the selected docs image during preparation, then uses it
-for the validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
-image and run the same validation. The identity commands and generated-site validator use that image's PHP CLI
-and DOM; no host PHP, Composer or separate PHP service is needed for docs validation. The site validator reads
-`site` after strict MkDocs and fails the command if it finds a defect. Offline planning and receipt verification
-still run on their existing paths.
+and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate prepares the
+selected docs image, then uses it for the validators and strict MkDocs in one disposable container.
+Standalone `./bin/docs` commands prepare their own image and run the same validation. The host PHP runtime
+selects the checkout and dispatches Docker. The identity tools and the generated-site validator use PHP CLI
+with DOM (and zlib for identity) inside the docs image; they need neither Composer nor a separate PHP service.
+The site validator reads `site` after strict MkDocs and fails the command if it finds a defect. Offline
+planning and receipt verification run on the host.
 
 For the host tooling migration ([TASK-00319](../../planning/tasks/00319-TASK.md)), keep the docs handoff:
 `bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker
@@ -82,9 +90,9 @@ planning-check
 ```
 
 Once the planner starts, its exit is final. If neither container route is ready, explicitly prepare the image: `./bin/up --worktree "$(pwd -P)" --build-only`.
-Use this setup before `./bin/build` if host PHP is unavailable: build validates planning before preparing its runtime.
-Planning never starts Compose, builds or pulls images, or retries a command that has started. The rest of the
-build and the archive command still use host Python 3.
+This fallback is specific to `planning-check`; `up` and `build` need the host PHP described above.
+Planning never starts Compose, builds or pulls images, or retries a command that has started. The archive
+command still uses host Python 3.
 
 ## Two caches with different lifetimes
 
@@ -94,7 +102,10 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` identifies
+A normal `bin/build` first runs offline planning validation freshly and repeats it at the end of a full gate.
+Both checks use compatible installed PHP or the verified host bootstrap, without changing standalone planning's
+runtime order. The PHP migration changes the fingerprint
+format: the first build cannot reuse an old Python receipt. The checkout-local `var/build.json` identifies
 a full-gate receipt and log under ignored `.runs/build/`. A pointer to a pending receipt cannot qualify for reuse:
 only replacing that receipt with its complete, digest-matching success record makes the pointer valid. Reuse
 requires identical source, installed dependencies/lockfile, governing instructions, environment, actual image/container/runtime
@@ -205,7 +216,8 @@ For Common alone, finish with `./bin/down --worktree "$PWD"` from the isolated c
 ## Maintainer ownership
 
 `etc/local-tooling.json` binds the local service set, gate, artifact paths and runtime probes. Update it whenever
-those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules
+those contracts change. `scripts/LocalTooling` owns host build and native runtime commands;
+`scripts/local_tooling` retains the Python guards and release inventory helpers. Guarded native removal modules
 (`resources.py`, `source.py`, `publication.py`, `worktrunk.py`) were adopted verbatim from Fight Agent OS
 `scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5` (2026-11-02). Runtime selection and
 build evidence are local adaptations, not copied provider application services. Changes require explicit
