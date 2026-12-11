@@ -294,7 +294,7 @@ final class Validator
         foreach ($document->getElementsByTagName('a') as $link) {
             $target = $link->getAttribute('href') ?? '';
             $targets[] = $target;
-            $this->validateBracketedHttpsHost($target);
+            $this->validateHttpsAuthority($target);
             $url = parse_url($target);
             if (
                 $url === false || (isset($url['scheme']) && strtolower($url['scheme']) !== 'https')
@@ -311,13 +311,7 @@ final class Validator
             if ($path === '') {
                 $headingIds = Markdown::headingIds($document);
             } else {
-                $resolved = str_contains($path, "\0") ? false : realpath($root.'/'.$path);
-                if ($resolved === false) {
-                    throw new RuntimeException("README link target does not exist: $path");
-                }
-                if (str_starts_with($path, '/') || ($resolved !== $root && !str_starts_with($resolved, $root.'/'))) {
-                    throw new RuntimeException("README link escapes the repository: $target");
-                }
+                $resolved = $this->resolveLocalTarget($root, $path, $target);
                 if ($fragment !== '') {
                     $headingIds = Markdown::fileHeadingIds($resolved);
                 }
@@ -341,13 +335,58 @@ final class Validator
     }
 
     /**
-     * Validates bracketed HTTPS link hosts
+     * Resolves a decoded local link path within the repository
      */
-    private function validateBracketedHttpsHost(string $target): void
+    private function resolveLocalTarget(string $root, string $path, string $target): string
+    {
+        if (str_contains($path, "\0")) {
+            throw new RuntimeException("README link target does not exist: $path");
+        }
+        if (str_starts_with($path, '/')) {
+            throw new RuntimeException("README link escapes the repository: $target");
+        }
+        // Resolve URL dot segments before asking the filesystem about the remaining path.
+        $segments = [];
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '' || $segment === '.') {
+                continue;
+            }
+            if ($segment === '..') {
+                if ($segments === []) {
+                    throw new RuntimeException("README link escapes the repository: $target");
+                }
+                array_pop($segments);
+                continue;
+            }
+            $segments[] = $segment;
+        }
+        $resolved = realpath($root.'/'.implode('/', $segments));
+        if ($resolved === false) {
+            throw new RuntimeException("README link target does not exist: $path");
+        }
+        if ($resolved !== $root && !str_starts_with($resolved, $root.'/')) {
+            throw new RuntimeException("README link escapes the repository: $target");
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Validates the raw HTTPS link authority before parsing the URL
+     */
+    private function validateHttpsAuthority(string $target): void
     {
         // parse_url() can lose brackets or reject the URL before exposing its host.
         if (preg_match('~\Ahttps://([^/?#]*)~i', $target, $authority) !== 1) {
             return;
+        }
+        // These non-ASCII characters introduce / ? # @ or : under NFKC, changing how the authority is split.
+        $delimiters = '/
+            [\x{2047}-\x{2049}\x{2100}\x{2101}\x{2105}\x{2106}\x{2A74}]
+            |[\x{FE13}\x{FE16}\x{FE55}\x{FE56}\x{FE5F}\x{FE6B}\x{FF03}\x{FF0F}\x{FF1A}\x{FF1F}\x{FF20}]
+        /ux';
+        if (preg_match($delimiters, $authority[1]) === 1) {
+            throw new RuntimeException("README link has an invalid HTTPS authority: $target");
         }
         $hostAndPort = $authority[1];
         $userInfoEnd = strrpos($hostAndPort, '@');
