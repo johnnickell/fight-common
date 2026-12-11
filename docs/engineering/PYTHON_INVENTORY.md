@@ -48,11 +48,15 @@ extensions. PHP DOM checks the rendered README and mirrored site inputs without 
 No Python package was exclusive to the superseded validator.
 [TASK-00324](../../planning/tasks/00324-TASK.md) replaces the generated site validator with PHP. After strict
 MkDocs generation, `scripts/validate_docs_artifact.php` reads `site` and checks routes and links, parsed HTML
-and metadata, font and license hashes, identity SVGs, and CSS rules and contrast. The checks below still use Python.
+and metadata, font and license hashes, identity SVGs, and CSS rules and contrast.
+[TASK-00325](../../planning/tasks/00325-TASK.md) replaces the Python workflow validator. Standalone and prepared
+validation call `php scripts/validate_docs_workflow.php .github/workflows/docs.yml` in the docs image. Debian's
+Symfony YAML package preserves the unquoted `on` key and distinguishes Boolean `false` from the string `'false'`.
+PyYAML and `pyyaml_env_tag` remain pinned for MkDocs configuration, not for the PHP validator.
+The checks below still use Python.
 
 | Tracked file or embedded path | Entry point or caller | Runtime and disposition |
 | --- | --- | --- |
-| `scripts/validate_docs_workflow.py` | `bin/docs validate` checks `.github/workflows/docs.yml`. | **Retain.** The existing PyYAML dependency handles structured YAML with a local resolver that keeps unquoted `on` as a key and `false` as a boolean. The default PyYAML loader does not preserve that key. Shell text matching would miss semantic changes. Porting to the docs-image PHP path still requires a parser with qualified resolver behavior. |
 | `etc/docker/python/Dockerfile` | `bin/docs` and build preparation. | **Retain the two embedded assertions.** The pre-install command imports pip's vendored certifi to get its actual version and inspects Python's loaded OS roots; the post-install command imports installed certifi separately. `pip show certifi` cannot identify pip's vendored copy. Shell path or metadata guesses would not verify the modules pip and Python actually load. An OpenSSL CLI bundle scan could replace only the OS portion; it would not remove either Python call and would no longer exercise Python's default SSL context. |
 | `etc/docker/php/Dockerfile` | `bin/up`, build preparation and release certifier image preparation. | **Replace.** Use the base PHP CLI's OpenSSL support to parse certificate subjects in the same default OS bundle. No Composer packages, extension build or Python install is needed. The helper rejects unreadable, empty and malformed bundles as well as the affected common name. |
 | `docs/contributing.md` image audit | Manual network-disabled checks of the PHP and docs images. | **Split.** Use the PHP image's own bundle helper and Debian package metadata for that image. Retain Python only in the docs image, where actual import paths distinguish installed certifi from pip-vendored certifi and `ssl` loads each bundle independently. `openssl` and `sha256sum` could report bundle contents and hashes but cannot identify those modules or their bundle paths without Python. Missing certifi imports now fail the docs-image audit instead of silently omitting a store. |

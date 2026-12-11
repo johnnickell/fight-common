@@ -73,7 +73,7 @@ case "${mode}" in
             rm -rf site
             mkdocs build --strict --site-dir site
             php scripts/validate_docs_artifact.php site
-            python scripts/validate_docs_workflow.py .github/workflows/docs.yml
+            php scripts/validate_docs_workflow.php .github/workflows/docs.yml
         '
         ;;
 esac
