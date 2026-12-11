@@ -139,7 +139,7 @@
       128
     ]
   },
-  "generator": "scripts/generate_identity_assets.py",
+  "generator": "scripts/generate_identity_assets.php",
   "palette": {
     "canvas_dark": "#101619",
     "canvas_light": "#F4F6F7",

@@ -85,10 +85,17 @@ project name, navigation label, or other necessary text.
 Regenerate and validate the family from the repository root:
 
 ```bash
-python scripts/generate_identity_assets.py
-python scripts/generate_identity_assets.py --check
-python scripts/validate_identity_assets.py docs/assets/identity
+./bin/docs identity-generate
+./bin/docs identity-check
+./bin/docs identity-validate
 ```
+
+These commands use the docs image's PHP CLI, not host PHP. `identity-generate` writes the asset family;
+`identity-check` reports missing, extra or changed assets, and `identity-validate` checks the asset rules
+independently. Both check commands mount the checkout read-only. To work with a disposable directory inside
+the docs runtime, use `php scripts/generate_identity_assets.php [--check] --output DIRECTORY` and
+`php scripts/validate_identity_assets.php DIRECTORY`. `--output` changes the destination, not the editable
+source used for rendering.
 
 The committed [manifest](assets/identity/manifest.json) records the exact inventory, intrinsic dimensions,
 approved palette, editable source, and generator. These repository-owned files are the production authority;
