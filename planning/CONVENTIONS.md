@@ -235,7 +235,9 @@ records by hand; inspect its dry run before applying it. Both modes use the same
 A selected TASK must be terminal. TICKETs additionally require all children terminal; EPICs require all TICKETs
 terminal. A Wayfinder map must be Closed with all decisions Closed, no frontier, and a linked implementation
 handoff. Apply checks the resulting planning tree before moving files. It repairs local Markdown references
-in tracked and unignored files, keeps anchors, and refreshes generated views in the same PHP process.
+in tracked and unignored files, keeps anchors and inline link titles, and refreshes affected generated views in
+the same PHP process. It refuses writes to ignored files or unrelated views. If a parent needs completion or
+an unrelated view is stale, handle that separately with `./bin/planning-check --write`.
 
 ## Branches and completion
 

@@ -23,6 +23,8 @@ final readonly class PlanningCheck
 
     /**
      * Validates records and views before applying any requested writes
+     *
+     * @phpstan-param (Closure(list<string>): void)|null $beforeWrite Archive apply with its refresh write set
      */
     public function run(bool $writing, ?Closure $beforeWrite = null): int
     {
@@ -38,7 +40,7 @@ final readonly class PlanningCheck
         $pending  = [];
         if ($errors === []) {
             $closures = $recordLoader->closures($records);
-            if ($writing) {
+            if ($writing && $beforeWrite === null) {
                 $pending = $closures;
             } else {
                 foreach (array_keys($closures) as $path) {
@@ -46,8 +48,13 @@ final readonly class PlanningCheck
                     $errors[] = $this->relative($path).': '.$guidance;
                 }
             }
-            foreach (new Views($planning, $records, $decisions, $this->files)->blocks() as [$path, $name, $content]) {
-                $this->checkBlock($path, $name, $content, $writing, $pending, $errors);
+            if ($beforeWrite === null || $errors === []) {
+                $originalBlocks = $beforeWrite === null ? [] : $this->originalBlocks($planning);
+                $views = new Views($planning, $records, $decisions, $this->files);
+                foreach ($views->blocks() as [$path, $name, $content]) {
+                    $refresh = $writing && ($originalBlocks[$path][$name] ?? null) !== $content;
+                    $this->checkBlock($path, $name, $content, $refresh, $pending, $errors);
+                }
             }
             foreach (array_keys($pending) as $path) {
                 if (!$this->files->canWrite($path, $planning)) {
@@ -61,7 +68,7 @@ final readonly class PlanningCheck
             return 1;
         }
         if ($writing && $beforeWrite !== null) {
-            $beforeWrite();
+            $beforeWrite(array_keys($pending));
         }
         foreach ($pending as $path => $text) {
             if (file_put_contents($path, $text) !== strlen($text)) {
@@ -83,6 +90,28 @@ final readonly class PlanningCheck
         );
 
         return 0;
+    }
+
+    /**
+     * Renders the original blocks so archive apply does not repair unrelated stale views
+     *
+     * @phpstan-return array<string, array<string, string>>
+     */
+    private function originalBlocks(string $planning): array
+    {
+        $files = new PlanningFiles();
+        [$records, $errors] = new Records($this->root, $files)->load();
+        [$decisions, $decisionErrors] = new Wayfinder($this->root, $files)->load();
+        if ($errors !== [] || $decisionErrors !== []) {
+            $diagnostics = implode('; ', [...$errors, ...$decisionErrors]);
+            throw new RuntimeException('Cannot determine archive refresh scope: '.$diagnostics);
+        }
+        $blocks = [];
+        foreach (new Views($planning, $records, $decisions, $files)->blocks() as [$path, $name, $content]) {
+            $blocks[$path][$name] = $content;
+        }
+
+        return $blocks;
     }
 
     /**

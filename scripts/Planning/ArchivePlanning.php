@@ -38,12 +38,16 @@ final readonly class ArchivePlanning
             $this->checkLocation($source, $destination, $apply);
         }
         if ($apply) {
-            $links = new ArchiveLinks($this->root)->rewrites($moves);
-            $files = new PlanningFiles($moves, $links);
+            $archiveLinks = new ArchiveLinks($this->root);
+            $links        = $archiveLinks->rewrites($moves);
+            $files        = new PlanningFiles($moves, $links);
 
             return new PlanningCheck($this->root, $files)->run(
                 true,
-                fn () => $this->apply($moves, $links)
+                function (array $refreshPaths) use ($archiveLinks, $moves, $links): void {
+                    $archiveLinks->checkRefreshPaths($refreshPaths, $moves);
+                    $this->apply($moves, $links);
+                }
             );
         }
         $this->report('Would archive', $moves);

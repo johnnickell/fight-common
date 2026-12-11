@@ -12,11 +12,21 @@ use RuntimeException;
  */
 final readonly class ArchiveLinks
 {
+    private const string INLINE_LINK = <<<'REGEX'
+        ~!?\[[^\]]*\]\(([^\s)]+)(?:\h+(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\((?:[^()\\\n]|\\.)*\)))?\)~u
+        REGEX;
+
+    /**
+     * @var array<string, true>
+     */
+    private array $documents;
+
     /**
      * Constructs ArchiveLinks
      */
     public function __construct(private string $root)
     {
+        $this->documents = $this->documents();
     }
 
     /**
@@ -27,19 +37,19 @@ final readonly class ArchiveLinks
      */
     public function rewrites(array $moves): array
     {
-        $documents = $this->documents();
-        if (array_diff(array_keys($moves), $documents) !== []) {
+        if (array_diff_key($moves, $this->documents) !== []) {
             throw new InvalidArgumentException('cannot move an ignored planning record');
         }
         $this->checkDestinations(array_values($moves));
         $rewrites = [];
-        foreach ($documents as $source) {
+        foreach (array_keys($this->documents) as $source) {
             $destination = $moves[$source] ?? $source;
             $text        = Markdown::read($source);
             $rewritten   = preg_replace_callback(
-                Markdown::LINK,
+                self::INLINE_LINK,
                 fn (array $matches): string => $this->rebase($matches, $source, $destination, $moves),
-                $text
+                $text,
+                flags: PREG_OFFSET_CAPTURE
             );
             if ($rewritten === null) {
                 throw new RuntimeException('Cannot rebase Markdown links in '.$source);
@@ -53,6 +63,22 @@ final readonly class ArchiveLinks
         }
 
         return $rewrites;
+    }
+
+    /**
+     * Checks every proposed refresh write against the same Git scope as link rewrites
+     *
+     * @phpstan-param list<string> $paths
+     * @phpstan-param array<string, string> $moves
+     */
+    public function checkRefreshPaths(array $paths, array $moves): void
+    {
+        foreach ($paths as $path) {
+            if (!isset($this->documents[$path]) && !in_array($path, $moves, true)) {
+                $relative = substr($path, strlen($this->root) + 1);
+                throw new InvalidArgumentException('cannot refresh Markdown outside archive Git scope: '.$relative);
+            }
+        }
     }
 
     /**
@@ -82,7 +108,7 @@ final readonly class ArchiveLinks
     /**
      * Lists tracked and unignored regular Markdown files from the exact checkout
      *
-     * @phpstan-return list<string>
+     * @phpstan-return array<string, true>
      */
     private function documents(): array
     {
@@ -102,7 +128,7 @@ final readonly class ArchiveLinks
         foreach (array_unique(explode("\0", $output)) as $name) {
             $path = $this->root.'/'.$name;
             if (str_ends_with($name, '.md') && is_file($path) && realpath($path) === $path) {
-                $paths[] = $path;
+                $paths[$path] = true;
             }
         }
 
@@ -110,17 +136,17 @@ final readonly class ArchiveLinks
     }
 
     /**
-     * Updates one affected local link while keeping its original fragment
+     * Updates one affected local link while keeping its original fragment and title
      *
-     * @phpstan-param array{string, string}  $matches
+     * @phpstan-param array{array{string, int}, array{string, int}} $matches
      * @phpstan-param array<string, string> $moves
      */
     private function rebase(array $matches, string $source, string $destination, array $moves): string
     {
-        [$link, $target] = $matches;
+        [[$link, $linkOffset], [$target, $targetOffset]] = $matches;
         $parts = explode('#', $target, 2);
         $path  = $parts[0];
-        if ($path === '' || preg_match('~^(?:/|https?:|mailto:)~', $path) === 1) {
+        if ($path === '' || preg_match('~^(?:/|[a-z][a-z0-9+.-]*:)~i', $path) === 1) {
             return $link;
         }
         $original = PlanningFiles::normalize(dirname($source).'/'.$path);
@@ -142,6 +168,6 @@ final readonly class ArchiveLinks
             $relative .= '#'.$parts[1];
         }
 
-        return substr_replace($link, $relative, -strlen($target) - 1, strlen($target));
+        return substr_replace($link, $relative, $targetOffset - $linkOffset, strlen($target));
     }
 }

@@ -75,7 +75,7 @@ planning-check / archive-planning
 Once PHP starts the command, its exit is final. If neither container route is ready, explicitly prepare the image: `./bin/up --worktree "$(pwd -P)" --build-only`.
 Use this setup before `./bin/build` if host PHP is unavailable: build validates planning before preparing its runtime.
 Neither planning command starts Compose, builds or pulls images, or retries a command that has started.
-Archive apply refreshes the views without starting another process or selecting another PHP runtime.
+Archive apply refreshes the views in the same PHP process. It still uses Git to check checkout scope.
 The rest of the build still uses host Python 3.
 
 ## Two caches with different lifetimes

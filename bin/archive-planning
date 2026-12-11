@@ -53,9 +53,14 @@ for option do
             # Like the previous parser, treat a negative-number prefix as positional.
             -[0123456789]*|-.[0123456789]*) ;;
             -?*)
-                unknown="$unknown $option"
-                if [ "${have_identifiers:-no}" = yes ]; then ended_identifiers=yes; fi
-                continue ;;
+                rest=${option#-}
+                rest=${rest#.}
+                . "$script_dir/../scripts/planning-argument-unicode.sh"
+                if ! argument_starts_with_unicode_decimal "$rest"; then
+                    unknown="$unknown $option"
+                    if [ "${have_identifiers:-no}" = yes ]; then ended_identifiers=yes; fi
+                    continue
+                fi ;;
         esac
     fi
     if [ "$awaiting_kind" = yes ]; then
