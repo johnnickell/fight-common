@@ -46,9 +46,11 @@ change sessions. On a lane timeout or supervisor HUP, INT, or TERM, they stop an
 returning; the outer supervisor removes run scratch after all descendants exit.
 Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
 and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate builds the selected docs image during preparation, then uses it
-for all five validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
-image. Identity commands use PHP CLI with DOM and zlib in that same image; no host PHP, Composer or separate
-PHP service is needed for docs validation. Offline planning and receipt verification still run on their existing paths.
+for the validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
+image and run the same validation. The identity commands and generated-site validator use that image's PHP CLI
+and DOM; no host PHP, Composer or separate PHP service is needed for docs validation. The site validator reads
+`site` after strict MkDocs and fails the command if it finds a defect. Offline planning and receipt verification
+still run on their existing paths.
 
 For the host tooling migration ([TASK-00319](../../planning/tasks/00319-TASK.md)), keep the docs handoff:
 `bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker

@@ -72,7 +72,7 @@ case "${mode}" in
             python scripts/validate_readme.py .
             rm -rf site
             mkdocs build --strict --site-dir site
-            python scripts/validate_docs_artifact.py site
+            php scripts/validate_docs_artifact.php site
             python scripts/validate_docs_workflow.py .github/workflows/docs.yml
         '
         ;;
