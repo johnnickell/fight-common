@@ -35,7 +35,7 @@ Compare all three runtime choices and the no-runtime failure without `vendor/`, 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00316](../tasks/00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | ready-for-agent |
+| [TASK-00316](../tasks/00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | in-progress |
 | [TASK-00317](../tasks/00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | ready-for-agent |
 <!-- /planning:children -->
 

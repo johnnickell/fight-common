@@ -1,5 +1,135 @@
 #!/usr/bin/env sh
-set -eu
+set -efu
 
-cd "$(dirname "$0")/.."
-exec python3 scripts/planning_portfolio.py "$@"
+usage='usage: planning-check [-h] [--write]'
+writing=no
+unknown=
+for option do
+    case "$option" in
+        -h|--h|--he|--hel|--help)
+            printf '%s\n' "$usage" '' 'Validate planning and refresh record-derived views offline.' '' \
+                'options:' '  -h, --help  show this help message and exit' \
+                '  --write     close eligible parents and refresh generated views after' \
+                '              validating records'
+            exit 0 ;;
+        --w|--wr|--wri|--writ|--write) writing=yes ;;
+        --w=*|--wr=*|--wri=*|--writ=*|--write=*)
+            printf '%s\nplanning-check: error: argument --write: ignored explicit argument '\''%s'\''\n' "$usage" "${option#*=}" >&2
+            exit 2 ;;
+        -h=*|--h=*|--he=*|--hel=*|--help=*)
+            printf '%s\nplanning-check: error: argument -h/--help: ignored explicit argument '\''%s'\''\n' "$usage" "${option#*=}" >&2
+            exit 2 ;;
+        --) unknown="$unknown $*"; break ;;
+        *) unknown="$unknown $option" ;;
+    esac
+    shift
+done
+if [ -n "$unknown" ]; then
+    printf '%s\nplanning-check: error: unrecognized arguments:%s\n' "$usage" "$unknown" >&2
+    exit 2
+fi
+
+CDPATH= cd -P "$(dirname "$0")/.."
+root=$PWD
+# Run against this script's checkout, not a caller's alternate Git index or worktree.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_PREFIX
+if ! top=$(git rev-parse --show-toplevel 2>/dev/null) || [ "$top" != "$root" ]; then
+    echo 'Planning requires Git and the exact checkout containing bin/planning-check.' >&2
+    exit 1
+fi
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+admin=$(git rev-parse --absolute-git-dir)
+probe='exit(PHP_VERSION_ID >= 80500 && PHP_SAPI === "cli" && function_exists("proc_open") && function_exists("proc_close") ? 0 : 1);'
+set -- -n scripts/planning-check.php
+if [ "$writing" = yes ]; then set -- "$@" --write; fi
+if php -n -r "$probe" >/dev/null 2>&1; then
+    exec php "$@"
+fi
+
+setup_hint() {
+    printf '%s\n' 'No compatible planning runtime for this checkout. Use PHP CLI 8.5+ with proc_open and proc_close,' \
+        "or explicitly prepare the local PHP image: ./bin/up --worktree \"\$(pwd -P)\" --build-only" >&2
+}
+
+# Verify mount access with the very user, cwd and Git metadata used for dispatch.
+qualify='
+    unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_PREFIX
+    writing=$1 expected_admin=$2 expected_common=$3 php_probe=$4
+    test -r scripts/planning-check.php && test -r planning && test -x planning &&
+    test "$(git -c safe.directory="$PWD" rev-parse --show-toplevel)" = "$PWD" &&
+    test "$(git -c safe.directory="$PWD" rev-parse --absolute-git-dir)" = "$expected_admin" &&
+    test "$(git -c safe.directory="$PWD" rev-parse --path-format=absolute --git-common-dir)" = "$expected_common" &&
+    test -r "$expected_admin/HEAD" && test -r "$expected_common/config" &&
+    { test "$writing" = no || test -w planning; } && php -n -r "$php_probe"
+'
+service_admin=/app/.git
+service_common=/app/.git
+mount_count=1
+if [ "$admin" != "$common" ]; then
+    service_admin=$admin
+    service_common=$common
+    mount_count=2
+fi
+
+# A service's existing source permissions are not changed for a planning check.
+if containers=$(docker ps --no-trunc --filter status=running \
+    --filter label=com.docker.compose.service=php --filter "label=io.fight.checkout=$root" \
+    --format '{{.ID}}' 2>/dev/null); then
+    for container in $containers; do
+        mounts=$(docker inspect --format '{{len .Mounts}}' "$container" 2>/dev/null) || continue
+        [ "$mounts" = "$mount_count" ] || continue
+        source=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app")}}{{.Source}}:{{.RW}}{{end}}{{end}}' "$container" 2>/dev/null) || continue
+        case "$source" in
+            "$root:true") ;;
+            "$root:false") [ "$writing" = no ] || continue ;;
+            *) continue ;;
+        esac
+        if [ "$mount_count" = 2 ]; then
+            metadata=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (ne .Destination "/app") (not .RW)}}{{.Source}}:{{.Destination}}{{end}}{{end}}' "$container" 2>/dev/null) || continue
+            [ "$metadata" = "$common:$common" ] || continue
+        fi
+        if docker exec --workdir /app "$container" sh -ec "$qualify" \
+            planning-check "$writing" "$service_admin" "$service_common" "$probe" >/dev/null 2>&1; then
+            exec docker exec --workdir /app "$container" sh -ec '
+                unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_PREFIX
+                exec php "$@"
+            ' planning-check "$@"
+        fi
+    done
+fi
+
+# Match the isolated project image reserved by bin/up, without invoking its Python setup.
+project=fight-common
+if [ "$admin" != "$common" ]; then
+    if command -v sha256sum >/dev/null 2>&1; then
+        hash=$(printf '%s\0%s' "${common%/*}" "$root" | sha256sum)
+    elif command -v shasum >/dev/null 2>&1; then
+        hash=$(printf '%s\0%s' "${common%/*}" "$root" | shasum -a 256)
+    else
+        setup_hint
+        exit 1
+    fi
+    project=fight-wt-$(printf '%.12s' "$hash")
+fi
+if ! image=$(docker image inspect --format '{{.Id}}' "$project-php:latest" 2>/dev/null) || [ -z "$image" ]; then
+    setup_hint
+    exit 1
+fi
+readonly=
+if [ "$writing" = no ]; then readonly=,readonly; fi
+set -- --mount "type=bind,source=$root,target=$root$readonly" "$image" -ec "if $qualify
+then
+    shift 4
+    exec php \"\$@\"
+fi
+echo 'Prepared PHP image cannot access the exact checkout in the requested mode or lacks compatible PHP.' >&2
+printf '%s\\n' 'Use PHP CLI 8.5+ or check the bind permissions and rebuild the selected image with bin/up --build-only.' >&2
+exit 1
+" planning-check "$writing" "$admin" "$common" "$probe" "$@"
+case "$common" in
+    "$root"/*) ;;
+    *) set -- --mount "type=bind,source=$common,target=$common,readonly" "$@" ;;
+esac
+exec docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
+    --security-opt=no-new-privileges --user "$(id -u):$(id -g)" --workdir "$root" --env HOME=/tmp \
+    --entrypoint sh "$@"
