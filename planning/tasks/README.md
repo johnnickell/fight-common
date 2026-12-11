@@ -91,7 +91,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | done | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | done | [TICKET-00062](../tickets/00062-TICKET.md) |
-| [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
+| [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | in-progress | [TICKET-00062](../tickets/00062-TICKET.md) |
 | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
 | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
 | [TASK-00322](00322-TASK.md) | Generate and validate identity assets in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |

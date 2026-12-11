@@ -24,7 +24,7 @@ cd "${ROOT_DIR}"
 # The full gate prepares this image before taking its runtime fingerprint.
 image_build=("${DOCKER_BIN}" build --pull --provenance=false -t "${PYTHON_IMAGE}" ./etc/docker/python/)
 if [[ "${mode}" == '--prepare-image' ]]; then
-    exec python3 -B -m scripts.local_tooling.build_lock docs-image "${image_build[@]}"
+    exec ./bin/host-php --local-tooling scripts/local-tooling.php docs-image "${image_build[@]}"
 elif [[ "${mode}" != '--validate-prepared' ]]; then
     "${image_build[@]}"
 fi

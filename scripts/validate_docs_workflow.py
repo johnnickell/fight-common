@@ -80,12 +80,16 @@ def validate_build_job(build: dict[str, Any], workflow: dict[str, Any]) -> None:
         fail("build job must use the default success condition for docs validation (omit if)")
 
     build_steps = steps(build, "build")
-    if len(build_steps) != 3:
-        fail("build job must contain only checkout, docs validation, and artifact upload")
+    if len(build_steps) != 4:
+        fail("build job must contain only checkout, host PHP setup, docs validation, and artifact upload")
 
-    checkout, validate, upload = build_steps
+    checkout, php, validate, upload = build_steps
     if checkout.get("uses") != "actions/checkout@v4":
         fail("build job must check out with actions/checkout@v4")
+    if php.get("uses") != "shivammathur/setup-php@v2" or php.get("with") != {
+        "php-version": "8.5", "extensions": "pcntl, posix", "coverage": "none", "tools": "none"
+    } or "if" in php or php.get("continue-on-error", False) is not False:
+        fail("build job must prepare host PHP 8.5 with pcntl and posix before docs validation")
     if validate.get("run") != "./bin/docs validate":
         fail("build job must validate docs with ./bin/docs validate")
     if "if" in validate:
