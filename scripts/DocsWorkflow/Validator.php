@@ -88,8 +88,13 @@ final class Validator
         if (array_key_exists('permissions', $workflow)) {
             throw new RuntimeException('Documentation workflow must scope permissions to each job');
         }
-        // Preserve the existing direct-branch publication check as well as the structured job checks.
-        if (preg_match('/\b(?:mkdocs\s+gh-deploy|ghp-import|git\s+push|gh-pages)\b/i', $source) === 1) {
+        // Match Python's word boundaries, whitespace and dotted/dotless I folding, not PCRE's defaults.
+        $directPublication = <<<'REGEX'
+            /(?<![\p{L}\p{N}_])
+            (?:mkdocs[\p{Z}\x09-\x0D\x{85}]+gh-deploy|ghp-[iİı]mport|g[iİı]t[\p{Z}\x09-\x0D\x{85}]+push|gh-pages)
+            (?![\p{L}\p{N}_])/iux
+            REGEX;
+        if (preg_match($directPublication, $source) === 1) {
             throw new RuntimeException('Documentation workflow must not publish a generated branch directly');
         }
 
