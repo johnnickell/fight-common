@@ -106,6 +106,43 @@ final class Validator
         if (preg_match('/<picture([^>]*)>/i', $source, $picture) !== 1 || trim($picture[1]) !== '') {
             throw new RuntimeException('README identity picture does not allow presentation attributes');
         }
+        $this->validateRawIdentityAttributes($source);
+    }
+
+    /**
+     * Rejects conflicting identity attributes before the DOM discards duplicate values
+     */
+    private function validateRawIdentityAttributes(string $source): void
+    {
+        preg_match_all('/<(?:source|img)(?=[ \t\n\f\/>])/i', $source, $identityTags, PREG_OFFSET_CAPTURE);
+        // Walk each start tag in order so quoted values cannot be mistaken for attributes or tag endings.
+        $attributePattern = <<<'REGEX'
+            ~\G [ \t\n\f/]* (=?[^ \t\n\f/>=]+)
+            (?: [ \t\n\f]* = [ \t\n\f]* (?: "([^"]*)" | '([^']*)' | ([^ \t\n\f>]*) ) )?~x
+            REGEX;
+        foreach ($identityTags[0] as [$openingTag, $offset]) {
+            preg_match_all(
+                $attributePattern,
+                $source,
+                $attributes,
+                PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL,
+                $offset + strlen($openingTag)
+            );
+            $values = [];
+            foreach ($attributes as [, $name, $doubleQuoted, $singleQuoted, $unquoted]) {
+                $name = strtolower($name);
+                $value = html_entity_decode(
+                    $doubleQuoted ?? $singleQuoted ?? $unquoted ?? '',
+                    ENT_QUOTES | ENT_HTML5,
+                    'UTF-8'
+                );
+                if (isset($values[$name]) && $values[$name] !== $value) {
+                    $tag = strtolower(substr($openingTag, 1));
+                    throw new RuntimeException("README $tag has conflicting duplicate attribute: $name");
+                }
+                $values[$name] = $value;
+            }
+        }
     }
 
     /**
