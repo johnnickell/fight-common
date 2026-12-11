@@ -62,6 +62,8 @@ return static function (DeptracConfig $config, string ...$paths): void {
                 ClassLikeConfig::create('^Symfony\\Component\\Mime\\'),
                 ClassLikeConfig::create('^Symfony\\Component\\Process\\'),
                 ClassLikeConfig::create('^Symfony\\Component\\Routing\\'),
+            ),
+            $symfonyYaml = Layer::withName('Symfony YAML')->collectors(
                 ClassLikeConfig::create('^Symfony\\Component\\Yaml\\'),
             ),
             $twig = Layer::withName('Twig infrastructure')->collectors(
@@ -103,6 +105,7 @@ return static function (DeptracConfig $config, string ...$paths): void {
                 $flysystem,
                 $phpseclib,
                 $symfony,
+                $symfonyYaml,
                 $twig,
                 $twilio,
                 $slim,
@@ -120,6 +123,7 @@ return static function (DeptracConfig $config, string ...$paths): void {
             Ruleset::forLayer($flysystem),
             Ruleset::forLayer($phpseclib),
             Ruleset::forLayer($symfony),
+            Ruleset::forLayer($symfonyYaml),
             Ruleset::forLayer($twig),
             Ruleset::forLayer($twilio),
             Ruleset::forLayer($phpCodeSniffer),

@@ -11,5 +11,5 @@ RUN python -c 'import ssl; import pip._vendor.certifi as c; assert tuple(map(int
 
 # Docs-side tools run beside MkDocs in the same prepared image, without Composer.
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends php-cli php-xml \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends php-cli php-symfony-yaml php-xml \
     && rm -rf /var/lib/apt/lists/*
