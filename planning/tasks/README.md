@@ -98,7 +98,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00323](00323-TASK.md) | Validate the rendered README in PHP | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
 | [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | done | [TICKET-00063](../tickets/00063-TICKET.md) |
 | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | done | [TICKET-00063](../tickets/00063-TICKET.md) |
-| [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
+| [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | in-progress | [TICKET-00064](../tickets/00064-TICKET.md) |
 | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
 | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | done | — |
 <!-- /planning:records -->

@@ -1,14 +1,14 @@
 # Local Docker, worktrees and build evidence
 
 Use these commands with Git, Docker with native Compose v2 `!override` support, and the normal dependency
-access. Build, quality, docs and native runtime commands also need host PHP CLI 8.5 or newer with `pcntl`
-and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
+access. Build, quality, docs, native runtime and release workspace commands also need host PHP CLI 8.5 or
+newer with `pcntl` and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
 explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands never download PHP.
 
 `runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
 needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
 GitHub CLI for read-only PR verification. Host Python 3 is still needed for historical database receipt
-recovery when receipts exist, archive planning and release certification.
+recovery when receipts exist, archive planning and release handoff placement.
 
 ## Select the checkout
 
@@ -223,7 +223,7 @@ For Common alone, finish with `./bin/down --worktree "$PWD"` from the isolated c
 those contracts change. `scripts/LocalTooling` owns host build, native runtime and guarded worktree removal.
 [TASK-00320](../../planning/tasks/00320-TASK.md) ports the guarded removal checks originally adopted from
 Fight Agent OS `scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5`.
-`scripts/local_tooling` still supplies release inventory helpers; `bin/release` owns those callers.
+`bin/release` uses the exported candidate's host PHP helpers for release workspace setup and guarded cleanup.
 No private-path dependency, symlink or automatic synchronization is installed.
 Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
 

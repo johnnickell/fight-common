@@ -20,9 +20,9 @@ These paths operate where checkout bytes, native Docker/Compose, Git registratio
 | Tracked file | Entry point or caller | Runtime and disposition |
 | --- | --- | --- |
 | `scripts/build.py`, `scripts/runtime.py` | Former launchers for `bin/build` and `bin/runtime`. | **Removed.** The wrappers now use `bin/host-php`. |
-| `scripts/__init__.py`, `scripts/local_tooling/__init__.py` | Direct module entry points, relative imports and release cleanup's direct `local_tooling` import. | **Keep package markers.** The outer marker anchors module lookup to the checkout rather than an installed `scripts` package. Keeping the inner package avoids changing release cleanup's import layout. Neither marker runs tooling. |
+| `scripts/__init__.py`, former `scripts/local_tooling/__init__.py` | Python package markers. | **Retain the outer marker.** TASK-00326 removes the inner marker with its release-only modules. |
 | `scripts/local_tooling/build_cache.py`, `scripts/local_tooling/build_lock.py` | Former host build evidence, admission and pending-marker modules. | **Migrated to host PHP.** The original receipt paths, lock and marker remain; the fingerprint format changes. |
-| `scripts/local_tooling/{runtime,preparation,resources}.py` | Release cleanup's project identity and native inventories. | **Retain for release cleanup.** `bin/release` still imports these helpers. TICKET-00064 owns the release migration. |
+| Former `scripts/local_tooling/{runtime,preparation,resources}.py` | Release cleanup's project identity and native inventories. | **Removed by TASK-00326.** Release cleanup uses the exported candidate's host PHP runtime guards. |
 | Former `scripts/local_tooling/{source,publication,worktrunk}.py` and guarded actions in `runtime.py` | `bin/runtime check-consumers`, `bin/runtime finish` and runtime-free fixture removal. | **Migrated to host PHP.** `scripts/LocalTooling` owns the consumer, filesystem, publication and Worktrunk checks. See [Local tooling](LOCAL_TOOLING.md#retire-docker-before-source). |
 | `scripts/retire-legacy-databases.py` | Runtime `down`, via `legacy_down` in `etc/local-tooling.json`, when historical receipts exist. | **Retain.** The adapter selects receipts by exact recorded creator and calls the original owner. Compose labels cannot resolve old per-run liabilities; even a shell loop needs fail-closed JSON parsing. |
 | `bin/.disposable-database-lifecycle.py` | Legacy adapter and direct `cleanup --receipt` recovery in [local tooling](LOCAL_TOOLING.md#maintainer-ownership). | **Retain.** Historical JSON receipts hold exact native IDs and partial lifecycle state. Their original reader checks objects and consumers before effects. Compose teardown cannot substitute for it; no receipt conversion or liability retirement was authorized. |
@@ -58,12 +58,15 @@ The checks below still use Python.
 
 ## Release — TASK-00225
 
-| Tracked file or embedded path | Entry point or caller | Runtime and disposition |
-| --- | --- | --- |
-| `bin/release` lane setup heredoc | `bin/release certify`, before running default/latest/lowest dependency lanes; documented in `release/README.md`. | **Retain.** Before a certifier image is prepared, the host resolves each exported lane's physical path, reads and writes its JSON without changing other settings, and emits the path and project as a tab-separated locator. The project is `fight-common-release-` plus the first 16 SHA-256 hex digits of that physical path. Shell and a host hash tool can produce the suffix but cannot safely rewrite structured JSON without a parser. `jq` or host PHP could do the JSON work but neither is a supported host prerequisite. Container PHP would require moving image preparation before lane identity is recorded or depending on another image. |
-| `bin/release` lane cleanup heredoc | Release cleanup, after the lane's guarded `bin/down`; imports the lane's own `local_tooling`. | **Retain.** The lane is a standalone exported repository, so `bin/down` treats it as canonical and does not retire its named volumes and image tags as it would for a registered worktree. The host snippet rechecks the hash-derived identity, runs the candidate's ownership/consumer guard before the sweep and before each removal, and confirms native absence before allowing source deletion. Compose alone does not provide those checks; a shell or PHP port would have to duplicate them or call back into the same candidate-owned Python modules retained in TASK-00223. A container would also need host Docker access and the original checkout identity. |
+[TASK-00326](../../planning/tasks/00326-TASK.md) moved the two workspace helpers retained by
+[TASK-00225](../../planning/tasks/archive/00225-TASK.md#completion-notes) to host PHP. Before preparing an
+image, the candidate's setup helper derives the existing project identity from the physical export path.
+Cleanup verifies that identity, runs the exported candidate's `bin/down`, then uses its native ownership
+and consumer guards before removing any remaining project volumes and reserved image tags. The source stays
+in place if native absence cannot be verified. Exact-candidate, archive and installed-consumer checks are unchanged.
 
-Both snippets still require host Python 3 for release certification. The product gate they call now uses host PHP. Keep both snippets with their caller until TICKET-00064 migrates release tooling; the candidate, archive and installed-consumer steps are unchanged. See the [TASK evidence](../../planning/tasks/archive/00225-TASK.md#completion-notes) for the bounded checks and their limits.
+Host Python 3 still runs the separate handoff placement lock and atomic rename in `bin/release` from
+[TASK-00309](../../planning/tasks/00309-TASK.md). TASK-00326 did not change finalization.
 
 ## Inventory boundary
 

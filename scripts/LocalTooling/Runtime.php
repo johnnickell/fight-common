@@ -73,6 +73,24 @@ final readonly class Runtime
     }
 
     /**
+     * Finds only the reserved task image tags that exist
+     *
+     * @return list<string>
+     */
+    public function imageTags(string $root): array
+    {
+        $expected = [];
+        foreach (Checkout::configuration($root)['images'] ?? [] as $role) {
+            $expected[] = $this->checkout->project.'-'.$role.':latest';
+        }
+        $output = Native::run(['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], $root, capture: true);
+        $tags = array_values(array_intersect($expected, self::lines($output)));
+        sort($tags);
+
+        return $tags;
+    }
+
+    /**
      * Requires exact project ownership and rejects foreign or stopped consumers
      */
     public function guard(): void
@@ -249,24 +267,6 @@ final readonly class Runtime
         }
 
         return true;
-    }
-
-    /**
-     * Finds only the reserved task image tags that exist
-     *
-     * @return list<string>
-     */
-    private function imageTags(string $root): array
-    {
-        $expected = [];
-        foreach (Checkout::configuration($root)['images'] ?? [] as $role) {
-            $expected[] = $this->checkout->project.'-'.$role.':latest';
-        }
-        $output = Native::run(['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], $root, capture: true);
-        $tags = array_values(array_intersect($expected, self::lines($output)));
-        sort($tags);
-
-        return $tags;
     }
 
     /**
