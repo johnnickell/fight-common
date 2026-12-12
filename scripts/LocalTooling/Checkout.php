@@ -252,9 +252,14 @@ final readonly class Checkout
         Native::require(is_dir($this->path), 'Selected source is absent');
         $this->guardMutableTrees();
         $config = self::configurationObject(Native::read($root.'/etc/local-tooling.json'));
-        [$command, $environment] = self::composeInput($this->path, $this->project, $config, $this->isolated());
+        [$command, $environment, $mountGit] = self::composeInput(
+            $this->path,
+            $this->project,
+            $config,
+            $this->isolated()
+        );
         $model = Native::query([...$command, 'config', '--format=json'], $this->path, $environment);
-        $override = $this->override($model, $config->mount_git ?? true);
+        $override = $this->override($model, $mountGit);
         $state = $this->state();
         Native::privateFile($state.'/override.yaml', $override);
         $locator = [...($this->registration ?? []), 'project' => $this->project];
@@ -289,10 +294,12 @@ final readonly class Checkout
     /**
      * Composes explicit native model inputs for the selected checkout
      *
-     * @return array{non-empty-list<string>, array<string, string>}
+     * @return array{non-empty-list<string>, array<string, string>, bool}
      */
     private static function composeInput(string $path, string $project, stdClass $config, bool $isolated): array
     {
+        $mountGit = property_exists($config, 'mount_git') ? $config->mount_git : true;
+        Native::require(is_bool($mountGit), 'Expected a boolean tooling mount_git setting');
         $uid = (string) posix_getuid();
         $gid = (string) posix_getgid();
         $environment = self::environment();
@@ -321,7 +328,7 @@ final readonly class Checkout
             '--env-file', !$isolated && is_file($dotEnv) ? $dotEnv : '/dev/null', '--file', $path.'/compose.yaml'
         ];
 
-        return [$command, $environment];
+        return [$command, $environment, $mountGit];
     }
 
     /**
