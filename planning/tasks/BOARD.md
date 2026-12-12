@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00329](00329-TASK.md) | Integrate the published v1.5.3 baseline into develop | in-progress | — |
+| Ready Frontier | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00329](00329-TASK.md) | Integrate the published v1.5.3 baseline into develop | — (standalone chore) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -168,6 +168,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #458](https://github.com/johnnickell/fight-common/pull/458) |
 | — | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #459](https://github.com/johnnickell/fight-common/pull/459) |
 | — | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #465](https://github.com/johnnickell/fight-common/pull/465) |
+| — | [TASK-00329](00329-TASK.md) | Integrate the published v1.5.3 baseline into develop | — (standalone chore) | done | — | — |
 | — | [TASK-00333](00333-TASK.md) | Finalize release handoff without host Python or premature success | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #466](https://github.com/johnnickell/fight-common/pull/466) |
 <!-- /planning:board -->
 
