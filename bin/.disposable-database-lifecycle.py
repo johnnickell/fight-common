@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Own one disposable database run, with durable mounts and fail-closed recovery."""
+"""Recover one historical database receipt for a retired checkout with no locator."""
 import argparse
 import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -40,10 +41,10 @@ def volume_identity(value):
 
 
 class Lifecycle:
-    def __init__(self, args):
-        self.args = args
-        self.receipt_path = Path(args.receipt).resolve()
-        self.state = json.loads(self.receipt_path.read_text()) if self.receipt_path.exists() else None
+    def __init__(self, docker, receipt_path, state):
+        self.docker = docker
+        self.receipt_path = receipt_path
+        self.state = state
 
     def save(self):
         fd, temporary_receipt_path = tempfile.mkstemp(prefix='.database-', dir=self.receipt_path.parent)
@@ -64,7 +65,7 @@ class Lifecycle:
                 os.unlink(temporary_receipt_path)
 
     def run(self, *args):
-        result = subprocess.run([self.args.docker, *args], capture_output=True, timeout=120)
+        result = subprocess.run([self.docker, *args], capture_output=True, timeout=120)
         self.state.setdefault('commands', []).append({'operation': list(args[:2]), 'argv_sha256': fingerprint(args),
             'exit': result.returncode, 'stdout_sha256': hashlib.sha256(result.stdout).hexdigest(),
             'stderr_sha256': hashlib.sha256(result.stderr).hexdigest()})
@@ -78,17 +79,6 @@ class Lifecycle:
     def containers(self):
         ids = self.run('container', 'ls', '--all', '--no-trunc', '--quiet').splitlines()
         return [self.inspect('container', identity) for identity in ids]
-
-    def allocate(self, kind, name, *options):
-        # Persist uncertainty BEFORE the command can allocate anything. A lost return
-        # value is an evidence hold, never permission to discover/delete by name.
-        allocation = {'kind': kind, 'name': name, 'id': None}
-        self.state.setdefault('allocations', []).append(allocation)
-        self.save()
-        identity = self.run(kind, 'create', *options)
-        allocation['id'] = identity
-        self.save()
-        return identity
 
     def capture_mounts(self, entry):
         require(self.state.get('authority') and self.state.get('data') == 'disposable', 'missing original discard authority/data classification')
@@ -147,57 +137,6 @@ class Lifecycle:
         require({(volume['name'], volume['destination']) for volume in recorded} == expected
             and len(recorded) == len(expected) and all(volume.get('identity') and volume.get('data') == 'disposable' for volume in recorded), 'original mount coverage incomplete')
         return 'qualified'
-
-    def start(self):
-        require(self.state is None, 'receipt already exists; never replay creation, resume cleanup explicitly')
-        self.state = {'version': 1, 'run': self.args.run, 'source': str(Path(__file__).resolve()),
-            'source_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-            'authority': 'owning disposable database caller; newly created fixture data only',
-            'data': 'disposable', 'containers': [], 'volumes': [], 'network': None, 'attempts': [],
-            'images': [], 'caches': {'disposition': 'retain', 'reason': 'shared daemon builder cache; no exact cache deletion capability or private builder created'},
-            'source_head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}
-        self.save()
-        network_name = 'fight-common-test-network-' + self.args.run
-        require(network_name not in self.run('network', 'ls', '--format', '{{.Name}}').splitlines(), 'network name exists')
-        self.state['creation_intent'] = {'network': network_name, 'run': self.args.run, 'time': time.time()}
-        self.save()
-        network_id = self.allocate('network', network_name, network_name)
-        network = self.inspect('network', network_id)
-        self.state['network'] = {'id': network_id, 'name': network_name, 'created': network['Created']}
-        self.save()
-        for engine, image, variables, health in (
-            ('mysql', 'mysql:8.4.11', ['MYSQL_DATABASE=fight_common', 'MYSQL_USER=fight_common', 'MYSQL_PASSWORD=fight_common', 'MYSQL_ROOT_PASSWORD=root'], 'mysqladmin ping --host=127.0.0.1 --user=root --password=root'),
-            ('postgresql', 'postgres:17', ['POSTGRES_DB=fight_common', 'POSTGRES_USER=fight_common', 'POSTGRES_PASSWORD=fight_common'], 'pg_isready --username=fight_common --dbname=fight_common')):
-            name = 'fight-common-test-' + engine + '-' + self.args.run
-            before_images = self.run('image', 'ls', '--no-trunc', '--quiet').splitlines()
-            require(not any(item['Name'] == '/' + name for item in self.containers()), 'container name exists')
-            self.state['creation_intent'][engine] = {'name': name, 'image': image, 'time': time.time()}
-            self.save()
-            options = ['container', 'create', '--name', name, '--network', network_id, '--network-alias', engine,
-                '--health-cmd=' + health, '--health-interval=2s', '--health-timeout=5s', '--health-retries=30']
-            for value in variables:
-                options += ['--env', value]
-            identity = self.allocate('container', name, *options[2:], image)
-            current = self.inspect('container', identity)
-            entry = {'id': identity, 'name': current['Name'], 'identity': container_identity(current),
-                'mounts': current['Mounts'], 'created_observation': current, 'capture_complete': False,
-                'image_use': 'reused' if current['Image'] in before_images else 'pulled'}
-            self.state['containers'].append(entry)
-            # Save the complete creator observation BEFORE any fallible image/volume inspection.
-            self.save()
-            self.capture_mounts(entry)
-            self.run('container', 'start', identity)
-            deadline = time.monotonic() + 90
-            while time.monotonic() < deadline:
-                current = self.inspect('container', identity)
-                require(container_identity(current) == entry['identity'], 'database container identity changed')
-                health_state = current['State'].get('Health', {}).get('Status')
-                if health_state == 'healthy':
-                    break
-                require(health_state == 'starting', 'database failed health check')
-                time.sleep(2)
-            else:
-                raise Hold('database health deadline exceeded')
 
     def cleanup(self):
         require(self.state is not None and self.state['version'] == 1, 'creation receipt unavailable; retain unknown resources')
@@ -285,28 +224,87 @@ class Lifecycle:
         require(attempt['complete'], 'cleanup incomplete; resolve exact receipt holds, then rerun cleanup with the same receipt')
 
 
+def require_absent(path, message):
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return
+    raise Hold(message)
+
+
+def retired_creator(worktree):
+    checkout = Path(worktree).resolve()
+    require(str(checkout) == worktree, 'expected the exact physical retired checkout path')
+    require_absent(checkout, 'creator checkout still exists; use PHP for registered checkouts')
+    tooling_checkout = Path(__file__).resolve().parent.parent
+    inventory = subprocess.check_output(['git', 'worktree', 'list', '--porcelain', '-z'],
+                                        cwd=tooling_checkout, timeout=30)
+    registrations = [Path(os.fsdecode(field[9:])).resolve() for field in inventory.split(b'\0')
+                     if field.startswith(b'worktree ')]
+    require(tooling_checkout in registrations, 'use a surviving registered checkout of this repository')
+    require(checkout not in registrations, 'creator checkout is still registered; use PHP')
+    # Match the native Compose project key so a conflicting locator cannot be bypassed.
+    safe = registrations[0]
+    digest = hashlib.sha256(os.fsencode(safe) + b'\0' + os.fsencode(checkout)).hexdigest()[:12]
+    locator = safe / 'var/worktrees' / ('fight-wt-' + digest) / 'locator.json'
+    require(locator.parent.resolve() == locator.parent, 'runtime locator directory alias refused')
+    require_absent(locator, 'runtime locator exists; use PHP with an exact locator or resolve the mismatch')
+    return str(checkout / 'bin/.disposable-database-lifecycle.py')
+
+
+def private_identity(identity, message):
+    require(stat.S_ISREG(identity.st_mode) and stat.S_IMODE(identity.st_mode) == 0o600
+            and identity.st_uid == os.getuid() and identity.st_nlink == 1, message)
+    return identity.st_dev, identity.st_ino
+
+
+def read_receipt(path, creator):
+    private_identity(path.lstat(), 'receipt must be a regular owned private file')
+    state = json.loads(path.read_text())
+    require(isinstance(state, dict) and state.get('source') == creator, 'historical receipt has another creator checkout')
+    return state
+
+
 def main():
     os.umask(0o077)
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('start', 'cleanup'))
-    parser.add_argument('--receipt', required=True)
-    parser.add_argument('--run', default='')
-    parser.add_argument('--docker', default='docker')
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('action', choices=('cleanup',))
+    parser.add_argument('--worktree', required=True, action='append')
+    parser.add_argument('--receipt', required=True, action='append')
+    parser.add_argument('--docker', action='append')
     args = parser.parse_args()
-    path = Path(args.receipt)
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    require(not path.is_symlink(), 'receipt must be a regular owned private file')
-    if path.exists():
-        require(path.stat().st_uid == os.getuid() and path.stat().st_mode & 0o777 == 0o600, 'receipt ownership/permissions changed')
-    with path.with_suffix('.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        lifecycle = Lifecycle(args)
-        getattr(lifecycle, args.action)()
+    if len(args.worktree) != 1 or len(args.receipt) != 1 or len(args.docker or []) > 1:
+        parser.error('pass each option only once')
+    creator = retired_creator(args.worktree[0])
+    receipt = args.receipt[0]
+    require(receipt.startswith('/') and not receipt.endswith('/'), 'expected an absolute receipt file path')
+    path = Path(receipt)
+    path = path.parent.resolve(strict=True) / path.name
+    read_receipt(path, creator)
+    lock_path = path.with_suffix('.lock')
+    require(lock_path != path, 'receipt path conflicts with its lock')
+    lock_error = 'receipt lock must be a regular owned private file'
+    try:
+        private_identity(lock_path.lstat(), lock_error)
+    except FileNotFoundError:
+        pass
+    lock = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Hold('historical receipt already locked') from None
+        require(private_identity(os.fstat(lock), lock_error) == private_identity(lock_path.lstat(), lock_error),
+                'receipt lock changed')
+        state = read_receipt(path, creator)
+        Lifecycle((args.docker or ['docker'])[0], path, state).cleanup()
+    finally:
+        os.close(lock)
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (Hold, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
-        print(str(error) if isinstance(error, Hold) else 'Database lifecycle inspection unavailable; retain resources and receipt', file=sys.stderr)
+    except (Hold, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        print(str(error) if isinstance(error, Hold) else 'Historical recovery inspection unavailable; retain resources and receipt', file=sys.stderr)
         sys.exit(1)

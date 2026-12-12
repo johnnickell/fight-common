@@ -30,6 +30,9 @@ return static function (DeptracConfig $config) use ($configureRelease, $configur
     $config
         ->paths(__DIR__.'/scripts')
         ->layers($qualityTooling)
-        ->rulesets(Ruleset::forLayer($qualityTooling)->accesses(Layer::withName('PHP internals')))
+        ->rulesets(Ruleset::forLayer($qualityTooling)->accesses(
+            Layer::withName('PHP internals'),
+            Layer::withName('Symfony YAML'),
+        ))
         ->cacheFile(__DIR__.'/var/cache/deptrac.cache');
 };

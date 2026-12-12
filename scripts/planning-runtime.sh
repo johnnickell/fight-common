@@ -16,6 +16,10 @@ set -- -n "scripts/$entry" "$@"
 if php -n -r "$probe" >/dev/null 2>&1; then
     exec php "$@"
 fi
+if [ "$entry" = planning-check.php ] && [ "$build_host" = yes ]; then
+    # Build may have started with the prepared pin, which is not on PATH.
+    exec ./bin/host-php --local-tooling scripts/planning-check.php
+fi
 
 setup_hint() {
     printf '%s\n' 'No compatible planning runtime for this checkout. Use PHP CLI 8.5+ with proc_open and proc_close,' \

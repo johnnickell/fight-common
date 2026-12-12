@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fight\Common\Tooling\LocalTooling;
+
+/**
+ * Class Publication
+ */
+final readonly class Publication
+{
+    /**
+     * Constructs Publication
+     */
+    public function __construct(private string $outcome, private string $pr)
+    {
+    }
+
+    /**
+     * Verifies surviving evidence and the exact live publication for the owned ref
+     */
+    public function verify(Checkout $checkout, string $oid, ?string $ref): void
+    {
+        clearstatcache(true);
+        $outcome = realpath($this->outcome);
+        Native::require(
+            $outcome !== false && is_file($outcome) && !Native::contains($checkout->path, $outcome),
+            'Record final outcomes outside disposable source first'
+        );
+        Native::require($ref !== null, 'Exact owned full remote ref required');
+        $safe = $checkout->safe;
+        $origin = Native::run(['git', 'remote', 'get-url', 'origin'], $safe, capture: true);
+        Native::require(
+            preg_match(
+                '~\A(?:git@github\.com:|https://github\.com/)([^/\s]+/[^/\s]+?)(?:\.git)?\z~',
+                $origin,
+                $repository
+            ) === 1,
+            'Supported exact GitHub origin required for publication proof'
+        );
+        $ownedPr = '~\Ahttps://github\.com/'.preg_quote($repository[1], '~').'/pull/[1-9][0-9]*\z~';
+        Native::require(preg_match($ownedPr, $this->pr) === 1, 'Exact origin-owned PR required');
+        $fields = 'url,state,isDraft,headRefName,headRefOid,baseRefName,mergedAt,mergeCommit';
+        $reply = Native::run(['gh', 'pr', 'view', $this->pr, '--json', $fields], $safe, capture: true, timeout: 15);
+        $proof = Native::decode($reply);
+        Native::require(
+            ($proof['url'] ?? null) === $this->pr && ($proof['headRefOid'] ?? null) === $oid
+            && ($proof['headRefName'] ?? null) === substr($ref, strlen('refs/heads/'))
+            && ($proof['baseRefName'] ?? null) === 'develop',
+            'Live PR repository/base/head identity mismatch'
+        );
+        if (($proof['state'] ?? null) === 'OPEN') {
+            Native::require(
+                ($proof['isDraft'] ?? null) === false,
+                'Draft evidence publication is not delivery completion'
+            );
+            $remote = Native::run(
+                ['git', 'ls-remote', '--exit-code', 'origin', $ref],
+                $safe,
+                capture: true,
+                timeout: 15
+            );
+            Native::require($remote === $oid."\t".$ref, 'Published source unavailable or changed');
+
+            return;
+        }
+        $mergedAt = $proof['mergedAt'] ?? null;
+        $mergeOid = $proof['mergeCommit']['oid'] ?? null;
+        Native::require(
+            ($proof['state'] ?? null) === 'MERGED' && is_string($mergedAt) && $mergedAt !== ''
+                && is_string($mergeOid) && Checkout::isFullOid($mergeOid),
+            'PR not delivered; preserve local source'
+        );
+        Native::run(['git', 'merge-base', '--is-ancestor', $mergeOid, 'refs/remotes/origin/develop'], $safe);
+    }
+}

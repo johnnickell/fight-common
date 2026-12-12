@@ -8,3 +8,8 @@ COPY requirements.txt /tmp/requirements.txt
 RUN python -c 'import ssl; import pip._vendor.certifi as c; assert tuple(map(int, c.__version__.split("."))) >= (2026, 10, 19); assert not any(v == "emSign ECC Root CA - G3" for cert in ssl.create_default_context().get_ca_certs() for rdn in cert["subject"] for k, v in rdn if k == "commonName")' \
     && python -m pip install --no-cache-dir --requirement /tmp/requirements.txt \
     && python -c 'import certifi; assert tuple(map(int, certifi.__version__.split("."))) >= (2026, 10, 19)'
+
+# Docs-side tools run beside MkDocs in the same prepared image, without Composer.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends php-cli php-symfony-yaml php-xml \
+    && rm -rf /var/lib/apt/lists/*

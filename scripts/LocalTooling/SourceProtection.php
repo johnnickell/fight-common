@@ -1,0 +1,277 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fight\Common\Tooling\LocalTooling;
+
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
+/**
+ * Class SourceProtection
+ */
+final readonly class SourceProtection
+{
+    /**
+     * Constructs SourceProtection
+     */
+    public function __construct(private Checkout $checkout)
+    {
+    }
+
+    /**
+     * Verifies all Docker and host consumers, including stopped containers
+     */
+    public function checkConsumers(): void
+    {
+        $path = $this->checkout->path;
+        foreach (new Runtime($this->checkout)->containers() as $container) {
+            Native::require(is_array($container['Mounts'] ?? null), 'Incomplete container mount inventory');
+            foreach ($container['Mounts'] as $mount) {
+                Native::require(is_string($mount['Type'] ?? null), 'Incomplete container mount inventory');
+                if ($mount['Type'] !== 'bind') {
+                    continue;
+                }
+                Native::require(
+                    is_string($mount['Source'] ?? null) && str_starts_with($mount['Source'], '/'),
+                    'Incomplete container bind inventory'
+                );
+                $source = Native::physical($mount['Source']);
+                Native::require(
+                    !Native::contains($path, $source),
+                    'Source bind dependency remains; qualify the actual consumer before source removal'
+                );
+                if (Native::contains($source, $path)) {
+                    $this->checkParentMount($container, $mount, $source);
+                }
+            }
+        }
+        [$status, $output, $errors] = Native::observe(
+            ['lsof', '-nP', '-F0puaftn', '+D', $path],
+            $this->checkout->safe,
+            60
+        );
+        Native::require(
+            in_array($status, [0, 1], true) && trim($errors) === '' && ($status !== 0 || trim($output) !== ''),
+            'Source consumer visibility unavailable'
+        );
+        if (trim($output) !== '') {
+            $this->checkDockerReaders($output);
+        }
+    }
+
+    /**
+     * Verifies the consumers and filesystem protections before native removal
+     */
+    public function check(): void
+    {
+        $this->checkConsumers();
+        $path = $this->checkout->path;
+        $parent = @stat(dirname($path));
+        Native::require($parent !== false, 'Source filesystem visibility unavailable');
+        if (PHP_OS_FAMILY === 'Linux') {
+            $this->checkMounts();
+        } else {
+            Native::require(PHP_OS_FAMILY === 'Darwin', 'Source filesystem protections unavailable on this host');
+        }
+        $entries = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST
+        );
+        $batch = [];
+        $this->checkEntry($path, $parent['dev'], $batch);
+        foreach ($entries as $entry) {
+            $this->checkEntry($entry->getPathname(), $parent['dev'], $batch);
+        }
+        if ($batch !== []) {
+            $this->checkMacProtections($batch);
+        }
+    }
+
+    /**
+     * Checks a parent bind without shutting down a shared container
+     *
+     * @phpstan-param array<mixed> $container
+     * @phpstan-param array<mixed> $mount
+     */
+    private function checkParentMount(array $container, array $mount, string $source): void
+    {
+        Native::require(
+            ($container['State']['Running'] ?? null) === true,
+            'Parent source mount requires live consumer qualification'
+        );
+        Native::require(
+            is_array($container['Config'] ?? null) && is_string($container['Id'] ?? null)
+                && preg_match('/^[a-f0-9]{64}$/D', $container['Id']) === 1
+                && is_string($mount['Destination'] ?? null) && str_starts_with($mount['Destination'], '/'),
+            'Incomplete parent source mount inventory'
+        );
+        $target = rtrim($mount['Destination'], '/').'/'.substr($this->checkout->path, strlen(rtrim($source, '/')) + 1);
+        $config = $container['Config'];
+        $configured = Native::encode([$config['WorkingDir'] ?? null, $config['Entrypoint'] ?? null,
+            $config['Cmd'] ?? null]);
+        Native::require(
+            !str_contains($configured, substr(Native::encode($target), 1, -1)),
+            'Container configuration consumes candidate source'
+        );
+        // Keep the configured identity: root without ptrace can see less of /proc.
+        // Return only status, never private process arguments or descriptors.
+        $script = <<<'SH'
+[ -r "/proc/$$/maps" ] || exit 2
+for process in /proc/[0-9]*; do
+    [ "$process" = "/proc/$$" ] && continue
+    [ -d "$process" ] || continue
+    [ -r "$process/cmdline" ] && [ -r "$process/maps" ] && [ -r "$process/fd" ] || exit 2
+    grep -F -q -- "$1" "$process/cmdline" "$process/maps"
+    status=$?
+    [ "$status" -eq 0 ] && exit 3
+    [ "$status" -eq 1 ] || exit 2
+    for descriptor in "$process/cwd" "$process/exe" "$process"/fd/*; do
+        [ -L "$descriptor" ] || continue
+        value=$(readlink "$descriptor") || { [ ! -L "$descriptor" ] && continue; exit 2; }
+        case "$value" in "$1"|"$1"/*) exit 3 ;; esac
+    done
+done
+SH;
+        [$status] = Native::observe([
+            'docker', 'exec', $container['Id'], 'sh', '-c', $script, 'source-consumer-check', $target
+        ], $this->checkout->safe, 60);
+        $id = substr($container['Id'], 0, 12);
+        Native::require($status !== 3, 'Parent-mounted container consumes candidate source: '.$id);
+        Native::require(
+            $status === 0,
+            'Parent-mounted container process visibility unavailable with configured identity: '.$id
+        );
+    }
+
+    /**
+     * Verifies that read handles belong to macOS Docker file sharing
+     */
+    private function checkDockerReaders(string $output): void
+    {
+        $process = [];
+        $records = [];
+        $index = null;
+        foreach (explode("\0", $output) as $field) {
+            $field = ltrim($field, "\n");
+            $value = substr($field, 1);
+            switch ($field[0] ?? '') {
+                case 'p':
+                    $process = ['pid' => $value];
+                    $index = null;
+                    break;
+                case 'u':
+                    $process['uid'] = $value;
+                    break;
+                case 'f':
+                    $records[] = [...$process, 'fd' => $value];
+                    $index = array_key_last($records);
+                    break;
+                case 'a':
+                case 't':
+                    if ($index !== null) {
+                        $records[$index][$field[0]] = $value;
+                    }
+                    break;
+            }
+        }
+        Native::require($records !== [], 'Source consumer visibility unavailable');
+        $safe = $this->checkout->safe;
+        $qualified = [];
+        foreach ($records as $record) {
+            Native::require(
+                PHP_OS_FAMILY === 'Darwin' && ($record['a'] ?? null) === 'r'
+                    && in_array($record['t'] ?? null, ['REG', 'DIR'], true)
+                    && preg_match('/^\*?[0-9]+$/D', $record['fd']) === 1
+                    && ($record['uid'] ?? null) === (string) posix_getuid()
+                    && preg_match('/^[1-9][0-9]*$/D', $record['pid'] ?? '') === 1,
+                'Source has active/unknown cwd, writer or reader; retain source'
+            );
+            $pid = $record['pid'];
+            if (isset($qualified[$pid])) {
+                continue;
+            }
+            $executable = trim(Native::run(['ps', '-p', $pid, '-o', 'comm='], $safe, capture: true));
+            $framework = '/System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/';
+            $vm = 'com.apple.Virtualization.VirtualMachine';
+            Native::require(
+                $executable === $framework.$vm.'.xpc/Contents/MacOS/'.$vm,
+                'Source reader is not qualified Docker file sharing'
+            );
+            $handles = Native::run(['lsof', '-nP', '-p', $pid, '-Fn0'], $safe, capture: true, timeout: 60);
+            $home = getenv('HOME') ?: (posix_getpwuid(posix_getuid())['dir'] ?? '');
+            $disk = $home.'/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw';
+            Native::require(
+                $home !== '' && is_file($disk)
+                && in_array('n'.$disk, explode("\0", $handles), true),
+                'Virtualization reader lacks actual Docker runtime backing evidence'
+            );
+            $qualified[$pid] = true;
+        }
+    }
+
+    /**
+     * Rejects nested mounts, including same-device Linux bind mounts
+     */
+    private function checkMounts(): void
+    {
+        $mounts = trim(Native::read('/proc/self/mountinfo'));
+        foreach (explode("\n", $mounts) as $line) {
+            $encoded = explode(' ', $line)[4] ?? '';
+            Native::require(str_starts_with($encoded, '/'), 'Source mount visibility unavailable');
+            $mount = preg_replace_callback('/\\\\([0-7]{3})/', static fn (array $match): string =>
+                chr(octdec($match[1])), $encoded);
+            Native::require(
+                $mount !== null && !Native::contains($this->checkout->path, $mount),
+                'Nested mount retained'
+            );
+        }
+    }
+
+    /**
+     * Checks one source entry without following symlink targets
+     *
+     * @phpstan-param list<string> $batch
+     */
+    private function checkEntry(string $path, int $device, array &$batch): void
+    {
+        clearstatcache(true, $path);
+        $info = @lstat($path);
+        Native::require($info !== false && $info['dev'] === $device, 'Nested filesystem retained or unavailable');
+        Native::require($info['uid'] === posix_getuid(), 'Source filesystem protection/foreign owner');
+        $type = $info['mode'] & 0170000;
+        Native::require($type !== 0140000, 'Source socket remains');
+        if ($type === 0040000 && $path !== $this->checkout->path) {
+            Native::require(!file_exists($path.'/.git') && !is_link($path.'/.git'), 'Nested Git checkout retained');
+        }
+        if (PHP_OS_FAMILY === 'Darwin') {
+            $batch[] = $path;
+            if (count($batch) === 64) {
+                $this->checkMacProtections($batch);
+                $batch = [];
+            }
+        }
+    }
+
+    /**
+     * Rejects macOS ACLs and BSD flags through the native non-following listings
+     *
+     * @phpstan-param non-empty-list<string> $paths
+     */
+    private function checkMacProtections(array $paths): void
+    {
+        $safe = $this->checkout->safe;
+        [$status, $output, $errors] = Native::observe(['/bin/ls', '-ldne', ...$paths], $safe, 60);
+        Native::require($status === 0 && $errors === '', 'Source ACL visibility unavailable');
+        $lines = explode("\n", rtrim($output, "\n"));
+        $hold = 'Source ACL protection or ambiguous listing; no automatic stripping';
+        Native::require(count($lines) === count($paths), $hold);
+        foreach ($lines as $line) {
+            Native::require(preg_match('/^.[rwxstST-]{9}@?\s/', $line) === 1, $hold);
+        }
+        [$status, $flags, $errors] = Native::observe(['/usr/bin/stat', '-f', '%f', ...$paths], $safe, 60);
+        Native::require($status === 0 && $errors === '', 'Source file flags unavailable');
+        Native::require($flags === str_repeat("0\n", count($paths)), 'Source filesystem protection/foreign owner');
+    }
+}

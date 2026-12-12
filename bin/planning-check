@@ -22,6 +22,11 @@ explicit_argument() {
     cli_error "argument $1: ignored explicit argument $(quote_argument "$2")"
 }
 
+build_host=no
+if [ "$#" -eq 1 ] && [ "$1" = --build-host ]; then
+    build_host=yes
+    shift
+fi
 writing=no
 unknown=
 for option do

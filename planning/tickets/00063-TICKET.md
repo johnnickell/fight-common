@@ -2,7 +2,7 @@
 id: TICKET-00063
 epic: EPIC-00015
 title: Validate docs and identity assets with PHP
-status: ready-for-agent
+status: done
 ---
 
 # Validate docs and identity assets with PHP
@@ -35,12 +35,17 @@ Compare generated asset bytes and site output, and exercise controlled failures 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00322](../tasks/00322-TASK.md) | Generate and validate identity assets in PHP | ready-for-agent |
-| [TASK-00323](../tasks/00323-TASK.md) | Validate the rendered README in PHP | ready-for-agent |
-| [TASK-00324](../tasks/00324-TASK.md) | Validate the generated MkDocs site in PHP | ready-for-agent |
-| [TASK-00325](../tasks/00325-TASK.md) | Validate the Pages workflow in PHP | ready-for-agent |
+| [TASK-00322](../tasks/00322-TASK.md) | Generate and validate identity assets in PHP | done |
+| [TASK-00323](../tasks/00323-TASK.md) | Validate the rendered README in PHP | done |
+| [TASK-00324](../tasks/00324-TASK.md) | Validate the generated MkDocs site in PHP | done |
+| [TASK-00325](../tasks/00325-TASK.md) | Validate the Pages workflow in PHP | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
-The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the four-TASK split. Identity establishes the docs-side PHP path for the three validator ports; the workflow port also follows the existing upload-prerequisite fix. Execution is pending, and the Board owns work selection.
+The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the four-TASK split.
+[TASK-00322](../tasks/00322-TASK.md) established and verified the docs-side PHP path.
+[TASK-00323](../tasks/00323-TASK.md) moved README validation to PHP while keeping Python-Markdown as the renderer.
+[TASK-00324](../tasks/00324-TASK.md) moved the generated-site validator to PHP without changing the site output.
+[TASK-00325](../tasks/00325-TASK.md) moved the Pages workflow validator to PHP and verified that docs
+validation must succeed before upload. The Board owns work selection.

@@ -1,8 +1,15 @@
 # Local Docker, worktrees and build evidence
 
-Use these commands when preparing, validating or retiring this repository. Python 3, Git, Docker with native
-Compose v2 `!override` support, and the target's normal dependency access are prerequisites. Worktrunk is needed
-only for guarded source removal and must support `remove --foreground --format=json --yes`.
+Use these commands with Git, Docker with native Compose v2 `!override` support, and the normal dependency
+access. Build, quality, docs and native runtime commands also need host PHP CLI 8.5 or newer with `pcntl`
+and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
+explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands never download PHP.
+
+`runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
+needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
+GitHub CLI for read-only PR verification. Host Python 3 is still needed for archive planning, release
+certification, and the [explicit fallback for retired database receipts without a locator](#fallback-for-a-retired-creator-without-a-locator).
+Ordinary `down` and PHP direct recovery do not use Python.
 
 ## Select the checkout
 
@@ -21,7 +28,9 @@ choose a target; the wrapper selects files, project and environment explicitly.
 Git registrations resolve paths, branches and unambiguous short names. Ambiguity fails before effects. Each
 worktree's project hashes the canonical repository and exact checkout path, so branches may change without
 renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
-`./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
+`./bin/runtime docker compose ps`. To select a checkout explicitly, put `--worktree SELECTOR` before or after
+`compose ps`. Put `--` before the native command to stop parsing wrapper options. Inside the native command,
+`--` and everything after it go to Docker unchanged. Compose health is not proof of an application/browser journey. No shared
 ingress, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 
 From the selected isolated checkout prepare dependencies/runtime with:
@@ -45,9 +54,22 @@ than 20 minutes. The Linux supervisors in the PHP image adopt orphaned fixture p
 change sessions. On a lane timeout or supervisor HUP, INT, or TERM, they stop and reap owned descendants before
 returning; the outer supervisor removes run scratch after all descendants exit.
 Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
-and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate builds the selected docs image during preparation, then uses it
-for all five validators and strict MkDocs in one disposable container. Standalone `./bin/docs` commands prepare their own
-image. Offline planning and receipt verification still run on their existing paths.
+and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate prepares the
+selected docs image, then uses it for the validators and strict MkDocs in one disposable container.
+Standalone `./bin/docs validate` prepares its own image and runs the same validation. The host PHP runtime
+selects the checkout and dispatches Docker. Inside the docs image, the identity tools and the README and
+site validators use PHP CLI with DOM (and zlib for identity). The README validator checks HTML from the
+installed Python-Markdown renderer. The site validator reads `site` after strict MkDocs and fails the command
+if it finds a defect. The Pages workflow validator uses the same PHP CLI and Debian's `php-symfony-yaml`
+package. These checks need neither Composer nor a separate PHP service. MkDocs and the Markdown renderer
+run in the docs image. Offline planning and receipt verification run on the host.
+
+For the host tooling migration ([TASK-00319](../../planning/tasks/00319-TASK.md)), keep the docs handoff:
+`bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker
+protocol before runtime fingerprinting. `bin/docs --validate-prepared` runs validation with that image and
+no rebuild, through `--build-phase docs-validation` and `scripts/build-step.sh`, which preserves the exit
+and clears the marker after the container finishes. Keep the checkout mount and image override intact.
+The host owns preparation and locking; PHP, MkDocs and the Python-Markdown renderer run inside the docs image.
 See the [Python tooling inventory](PYTHON_INVENTORY.md) for the remaining host and docs helpers.
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
@@ -73,10 +95,10 @@ planning-check / archive-planning
 ```
 
 Once PHP starts the command, its exit is final. If neither container route is ready, explicitly prepare the image: `./bin/up --worktree "$(pwd -P)" --build-only`.
-Use this setup before `./bin/build` if host PHP is unavailable: build validates planning before preparing its runtime.
+This container fallback applies to the two planning commands; `up` and `build` need the host PHP described above.
+Build's read-only planning checks use the prepared host PHP pin if the PHP on PATH does not qualify.
 Neither planning command starts Compose, builds or pulls images, or retries a command that has started.
 Archive apply refreshes the views in the same PHP process. It still uses Git to check checkout scope.
-The rest of the build still uses host Python 3.
 
 ## Two caches with different lifetimes
 
@@ -86,7 +108,10 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` identifies
+A normal `bin/build` first runs offline planning validation freshly and repeats it at the end of a full gate.
+Both checks use compatible installed PHP or the verified host bootstrap, without changing standalone planning's
+runtime order. The PHP migration changes the fingerprint
+format: the first build cannot reuse an old Python receipt. The checkout-local `var/build.json` identifies
 a full-gate receipt and log under ignored `.runs/build/`. A pointer to a pending receipt cannot qualify for reuse:
 only replacing that receipt with its complete, digest-matching success record makes the pointer valid. Reuse
 requires identical source, installed dependencies/lockfile, governing instructions, environment, actual image/container/runtime
@@ -177,9 +202,11 @@ After successful retirement, repeat using the original absolute path; do not red
 
 ## Runtime-free qualification fixtures
 
-An owning qualification caller can pass `runtime_free_fixture=True` to
-`scripts/local_tooling/worktrunk.py`'s guarded `remove` with the fixture's canonical primary, exact linked
-checkout and expected commit. This is for generated local Git fixtures. The caller must establish ownership.
+Qualification code can call `Fight\Common\Tooling\LocalTooling\WorktreeRemoval::removeFixture($root, $path, $oid)`
+from `scripts/LocalTooling/WorktreeRemoval.php` with the fixture's canonical primary, exact absolute linked
+checkout path and full expected commit OID. This is a PHP helper, not a `finish` option. It is only for
+generated local Git fixtures, and the caller must establish ownership. Load the `Native`, `Checkout`,
+`Runtime`, `SourceProtection` and `WorktreeRemoval` classes from `scripts/LocalTooling`; Composer is not needed.
 The guard requires absent remotes, application declarations, runtime settings and project Docker resources,
 successful native inventories and absent effective removal hooks. The existing source, ancestry, consumer
 and protection checks still apply. Retry only with the original absolute path. Published delivery and
@@ -197,14 +224,14 @@ For Common alone, finish with `./bin/down --worktree "$PWD"` from the isolated c
 ## Maintainer ownership
 
 `etc/local-tooling.json` binds the local service set, gate, artifact paths and runtime probes. Update it whenever
-those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules
-(`resources.py`, `source.py`, `publication.py`, `worktrunk.py`) were adopted verbatim from Fight Agent OS
-`scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5` (2026-11-02). Runtime selection and
-build evidence are local adaptations, not copied provider application services. Changes require explicit
-comparison and qualification; no private-path dependency, symlink or automatic synchronization is installed.
+those contracts change. `scripts/LocalTooling` owns host build, native runtime and guarded worktree removal.
+[TASK-00320](../../planning/tasks/00320-TASK.md) ports the guarded removal checks originally adopted from
+Fight Agent OS `scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5`.
+`scripts/local_tooling` still supplies release inventory helpers; `bin/release` owns those callers.
+No private-path dependency, symlink or automatic synchronization is installed.
 Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
 
-Common starts its owned MySQL/PostgreSQL test services in the same project, with disposable tmpfs data and no host database ports. Cache qualification includes both actual database dumps. `bin/phpunit --fast` still excludes `server-database`; the complete path uses this worktree’s databases. Build preparation uses `composer update`, including the release certifier’s fresh build of the exported candidate. `FIGHT_COMMON_DOCS_PYTHON_IMAGE` remains an explicit docs-image override whose actual image identity is covered. Development PHP images are selected per project; certification uses its exported candidate's project for the full build. Historical per-run database receipts remain readable by their original guarded Python cleanup owner; no receipt is invented or replayed for another checkout.
+Common starts its owned MySQL/PostgreSQL test services in the same project, with disposable tmpfs data and no host database ports. Cache qualification includes both actual database dumps. `bin/phpunit --fast` still excludes `server-database`; the complete path uses this worktree’s databases. Build preparation uses `composer update`, including the release certifier’s fresh build of the exported candidate. `FIGHT_COMMON_DOCS_PYTHON_IMAGE` remains an explicit docs-image override whose actual image identity is covered. Development PHP images are selected per project; certification uses its exported candidate's project for the full build. Historical per-run database receipts retain their original format and recorded creator when recovered in PHP.
 
 Local development builds set native `BUILDX_NO_DEFAULT_ATTESTATIONS=1` for the build command so cached executable layers retain a stable immutable image identity instead of a timestamped attestation index. Release/publication commands retain their own policy. Layers and actual image IDs remain verified; this does not permit publishing local images.
 
@@ -213,13 +240,53 @@ The installed CodeIgniter dependency’s native `vendor/codeigniter4/framework/w
 The PHP image installs `local.ini` with explicit readable permissions. A restrictive checkout umask must not
 prevent the non-root gate user from loading its coverage mode and 512 MiB PHP memory limit.
 
-The legacy cleanup adapter looks for receipts in the canonical checkout's ignored `.runs/database-runs/`.
-For an interrupted legacy run, inspect the exact receipt from its owning checkout and resolve its named holds.
-Resume that receipt with `python3 bin/.disposable-database-lifecycle.py cleanup --receipt /absolute/path/to/receipt.json`.
-Use `--docker` only for the same qualified Docker endpoint/tool. Never replay creation against an existing
-receipt. Changed identity, failed inspection, shared consumers or creation interrupted before the container ID
-was captured can still hold cleanup. Preserve these receipts through review and delivery.
+### Recover a historical database receipt
 
-A historical database-receipt cleanup hold is reported separately: it cannot suppress native Compose teardown for this checkout. The public down command still fails until that historical hold is resolved.
+`./bin/down` looks in the canonical checkout's ignored `.runs/database-runs/` directory. It handles
+receipts in filename order, only for the exact selected creator checkout, and stops historical recovery
+at the first hold. A historical hold cannot suppress independently qualified native Compose teardown.
+The public `down` command still returns nonzero and names the receipt that held.
+
+To resume a known receipt without scanning other receipts or running Compose teardown:
+
+```sh
+./bin/recover-database --receipt /absolute/path/to/receipt.json
+```
+
+Run this from its recorded creator checkout, or add `--worktree /absolute/path/to/creator` from a checkout
+with the PHP tool. For a retired checkout, direct recovery requires a non-symlink runtime locator matching
+its exact checkout path and project; a missing or mismatched locator stops recovery before the receipt is
+changed. The receipt must be a private regular file owned by the caller. Its parent directory may be
+aliased, but the receipt itself must not be a link. Use `--docker` only for an executable that addresses
+the original qualified Docker endpoint. The receipt's `source` still names the historical Python script;
+do not edit it to match the PHP command.
+
+Inspect the latest `attempts` entry for specific holds. Changed identity, failed inspection, shared or stopped
+consumers and uncertain allocation all hold affected cleanup. Missing mount evidence can be completed only
+while the exact recorded creator still exists. Resolve those holds and retry with the same receipt. Never
+replay creation or discard the receipt to bypass a hold. Preserve receipts through review and delivery.
+
+#### Fallback for a retired creator without a locator
+
+PHP handles direct recovery for registered checkouts and retired checkouts with an exact locator. If the
+original checkout is gone, no longer registered, and never had a locator or none survives, run the retained
+Python 3 reader explicitly from a surviving registered checkout of this repository:
+
+```sh
+python3 -B bin/.disposable-database-lifecycle.py cleanup \
+  --worktree /absolute/physical/path/to/retired-creator \
+  --receipt /absolute/path/to/receipt.json
+```
+
+Use only a known, owned receipt and the original Docker endpoint. The existing receipt must be a private
+regular file owned by you, and its `source` must exactly name `bin/.disposable-database-lifecycle.py` under
+that retired checkout. Use the physical path recorded at creation; do not substitute another checkout,
+edit the receipt, or manufacture a locator. If a locator exists, use PHP with a matching locator; if the
+locator is contradictory or a link, stop and resolve the evidence rather than using the fallback.
+
+This command uses the original cleanup and journal logic under the same receipt lock. It handles one
+receipt, cannot start the old databases, and neither scans receipts nor runs Compose. `down` and PHP direct
+recovery never call it automatically. A hold still returns nonzero; preserve the receipt and resolve the
+original ownership or consumer evidence before retrying.
 
 Use `./bin/runtime docker ps` to list all selected-checkout containers and their published ports, including plain-run tool previews. `docker compose ps` lists Compose services only.
