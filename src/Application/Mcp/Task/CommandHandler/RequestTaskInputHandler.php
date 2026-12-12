@@ -79,7 +79,12 @@ final readonly class RequestTaskInputHandler implements CommandHandler
                 }
 
                 $task = $this->taskRepository->getById($command->scope, $command->id);
-                if ($task === null || !$task->availableAt(Task::timestamp(($this->clock)()))) {
+                if ($task === null) {
+                    throw new TaskRejected();
+                }
+
+                $decisionTime = Task::timestamp(($this->clock)());
+                if (!$task->availableAt($decisionTime)) {
                     throw new TaskRejected();
                 }
 
@@ -104,7 +109,7 @@ final readonly class RequestTaskInputHandler implements CommandHandler
                 $next = $task->requestInput(
                     $command->batch,
                     $command->expectedVersion,
-                    Task::timestamp(($this->clock)())
+                    $decisionTime
                 );
             } catch (DomainException) {
                 throw new TaskConflict();
