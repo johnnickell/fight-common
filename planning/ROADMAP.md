@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00329](tasks/00329-TASK.md) | Integrate the published v1.5.3 baseline into develop | ready-for-agent | — |
+| Active Work | [TASK-00333](tasks/00333-TASK.md) | Finalize release handoff without host Python or premature success | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
