@@ -36,6 +36,7 @@
             <exclude>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeTableSelectionIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskCancellationFaultIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskCancellationLockIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskInputPrecisionIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskLifecycleBoundaryIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskRemovalIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalConfiguredTaskIntegrationTest.php</exclude>
@@ -112,6 +113,7 @@
             <file>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeTableSelectionIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskCancellationFaultIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskCancellationLockIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskInputPrecisionIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskLifecycleBoundaryIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskRemovalIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalConfiguredTaskIntegrationTest.php</file>

@@ -230,7 +230,9 @@ All limits are inclusive; overflow rejects atomically, never truncates, evicts a
 | Version / Task TTL / polling | Existing lifecycle bounds; input changes increment the same version and preserve TTL/polling |
 
 The whole-row bound can reject a combination that fits individual sub-budgets. JSON escaping and multibyte data count
-at each encoded boundary. Retained answers count until explicit retirement; there is no unbounded payload archive.
+at each encoded boundary. Input byte checks and producer form comparison use lossless JSON regardless of the worker's
+PHP `serialize_precision`. Form comparison still distinguishes integers from floats and preserves member order.
+Retained answers count until explicit retirement; there is no unbounded payload archive.
 Total CPU/allocation is finite under these envelopes, but consumers still own upstream parsing limits, DB timeouts,
 authorization costs, storage retention and consumer scheduling.
 
