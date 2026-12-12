@@ -168,7 +168,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #458](https://github.com/johnnickell/fight-common/pull/458) |
 | — | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #459](https://github.com/johnnickell/fight-common/pull/459) |
 | — | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #465](https://github.com/johnnickell/fight-common/pull/465) |
-| — | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | — |
+| — | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #468](https://github.com/johnnickell/fight-common/pull/468) |
 | — | [TASK-00333](00333-TASK.md) | Finalize release handoff without host Python or premature success | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #466](https://github.com/johnnickell/fight-common/pull/466) |
 <!-- /planning:board -->
 
