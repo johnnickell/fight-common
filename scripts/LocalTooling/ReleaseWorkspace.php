@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Common\Tooling\LocalTooling;
 
+use stdClass;
+
 /**
  * Class ReleaseWorkspace
  */
@@ -25,7 +27,9 @@ final class ReleaseWorkspace
                 && preg_match('/^[a-z0-9][a-z0-9_-]*$/D', $configuration->project) === 1,
             'Invalid export tooling configuration project'
         );
-        self::verifyImageRoles($root, (array) $configuration, $roles);
+        $roles = self::verifyImageRoles($root, $configuration, $roles);
+        $binding = self::bindingPath($root);
+        Native::require(!file_exists($binding), 'Release image roles are already bound');
         $permissions = @fileperms($path);
         Native::require($permissions !== false, 'Cannot read tooling configuration permissions');
         $configuration->project = self::project($root);
@@ -33,6 +37,7 @@ final class ReleaseWorkspace
             $configuration,
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_PRESERVE_ZERO_FRACTION
         );
+        Native::privateFile($binding, self::roleBinding($root, $roles));
         Native::privateFile($path, $content.PHP_EOL, static function (string $temporary) use ($permissions): void {
             Native::require(
                 @chmod($temporary, $permissions & 0777),
@@ -47,8 +52,7 @@ final class ReleaseWorkspace
      */
     public static function cleanup(string $root): void
     {
-        [$configuration, $roles] = Checkout::imageConfiguration($root);
-        $roles = self::verifyImageRoles($root, (array) $configuration, $roles);
+        $roles = self::boundRoles($root);
         $checkout = self::selection($root);
         Native::run(['./bin/down', '--worktree', $checkout->path], $root);
         $runtime = new Runtime(self::selection($root));
@@ -76,12 +80,11 @@ final class ReleaseWorkspace
     /**
      * Checks the declared inventory against both release image producers
      *
-     * @phpstan-param array<mixed> $configuration
      * @phpstan-param non-empty-list<string> $roles
      *
      * @return non-empty-list<string>
      */
-    private static function verifyImageRoles(string $root, array $configuration, array $roles): array
+    private static function verifyImageRoles(string $root, stdClass $configuration, array $roles): array
     {
         // bin/docs builds this role outside Compose. An image override does not grant cleanup ownership.
         $expected = [...Checkout::standaloneBuiltImageRoles($root, self::project($root), $configuration), 'docs'];
@@ -93,7 +96,26 @@ final class ReleaseWorkspace
     }
 
     /**
-     * Requires the same verified inventory before selecting or checking tags
+     * Requires the producers admitted during workspace setup
+     *
+     * @return non-empty-list<string>
+     */
+    private static function boundRoles(string $root): array
+    {
+        [$configuration, $roles] = Checkout::imageConfiguration($root);
+        $roles = self::verifyImageRoles($root, $configuration, $roles);
+        $binding = self::bindingPath($root);
+        Native::require(is_file($binding), 'Release image role binding missing; retain source');
+        Native::require(
+            Native::read($binding) === self::roleBinding($root, $roles),
+            'Release image role binding changed; retain source'
+        );
+
+        return $roles;
+    }
+
+    /**
+     * Checks the setup inventory on both sides of a native tag query
      *
      * @phpstan-param non-empty-list<string> $admittedRoles
      *
@@ -101,11 +123,37 @@ final class ReleaseWorkspace
      */
     private static function imageTags(Runtime $runtime, string $root, array $admittedRoles): array
     {
-        [$configuration, $roles] = Checkout::imageConfiguration($root);
-        $roles = self::verifyImageRoles($root, (array) $configuration, $roles);
-        Native::require($roles === $admittedRoles, 'Release image roles changed during cleanup; retain source');
+        Native::require(self::boundRoles($root) === $admittedRoles, 'Release image roles changed during cleanup');
+        $tags = $runtime->imageTags($root, $admittedRoles);
+        Native::require(self::boundRoles($root) === $admittedRoles, 'Release image roles changed during cleanup');
 
-        return $runtime->imageTags($root, $admittedRoles);
+        return $tags;
+    }
+
+    /**
+     * Resolves the binding inside the disposable export and out of source and handoff inputs
+     */
+    private static function bindingPath(string $root): string
+    {
+        $directory = $root.'/.git';
+        $binding = $directory.'/release-image-roles';
+        clearstatcache(true);
+        Native::require(
+            is_dir($directory) && !is_link($binding) && Native::physical($binding) === $binding,
+            'Expected export-local release image role binding'
+        );
+
+        return $binding;
+    }
+
+    /**
+     * Derives the binding from the sorted image roles and physical release export
+     *
+     * @phpstan-param non-empty-list<string> $roles
+     */
+    private static function roleBinding(string $root, array $roles): string
+    {
+        return hash('sha256', $root."\0".implode("\0", $roles)).PHP_EOL;
     }
 
     /**

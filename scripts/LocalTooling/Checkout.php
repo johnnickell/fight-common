@@ -45,12 +45,9 @@ final readonly class Checkout
     public static function imageConfiguration(string $root): array
     {
         // Associative decoding would also accept a JSON object with numeric keys as a list.
-        $configuration = json_decode(Native::read($root.'/etc/local-tooling.json'), flags: JSON_THROW_ON_ERROR);
+        $configuration = self::configurationObject($root);
         $roles = $configuration->images ?? null;
-        Native::require(
-            $configuration instanceof stdClass && is_array($roles) && $roles !== [],
-            'Expected a non-empty tooling image-role list'
-        );
+        Native::require(is_array($roles) && $roles !== [], 'Expected a non-empty tooling image-role list');
         foreach ($roles as $role) {
             Native::require(
                 is_string($role) && preg_match('/\A[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*\z/', $role) === 1,
@@ -155,11 +152,9 @@ final readonly class Checkout
     /**
      * Lists image roles that Compose can build without creating runtime state
      *
-     * @phpstan-param array<mixed> $config
-     *
      * @return list<string>
      */
-    public static function standaloneBuiltImageRoles(string $root, string $project, array $config): array
+    public static function standaloneBuiltImageRoles(string $root, string $project, stdClass $config): array
     {
         [$command, $environment] = self::composeInput($root, $project, $config, false);
         $model = Native::query([...$command, 'config', '--format=json'], $root, $environment);
@@ -255,10 +250,10 @@ final readonly class Checkout
     {
         Native::require(is_dir($this->path), 'Selected source is absent');
         $this->guardMutableTrees();
-        $config = self::configuration($root);
+        $config = self::configurationObject($root);
         [$command, $environment] = self::composeInput($this->path, $this->project, $config, $this->isolated());
         $model = Native::query([...$command, 'config', '--format=json'], $this->path, $environment);
-        $override = $this->override($model, $config['mount_git'] ?? true);
+        $override = $this->override($model, $config->mount_git ?? true);
         $state = $this->state();
         Native::privateFile($state.'/override.yaml', $override);
         $locator = [...($this->registration ?? []), 'project' => $this->project];
@@ -280,18 +275,34 @@ final readonly class Checkout
     }
 
     /**
+     * Reads settings without losing the distinction between objects and lists
+     */
+    private static function configurationObject(string $root): stdClass
+    {
+        $config = json_decode(Native::read($root.'/etc/local-tooling.json'), flags: JSON_THROW_ON_ERROR);
+        Native::require($config instanceof stdClass, 'Expected a tooling configuration object');
+
+        return $config;
+    }
+
+    /**
      * Composes explicit native model inputs for the selected checkout
-     *
-     * @phpstan-param array<mixed> $config
      *
      * @return array{non-empty-list<string>, array<string, string>}
      */
-    private static function composeInput(string $path, string $project, array $config, bool $isolated): array
+    private static function composeInput(string $path, string $project, stdClass $config, bool $isolated): array
     {
         $uid = (string) posix_getuid();
         $gid = (string) posix_getgid();
         $environment = self::environment();
-        foreach ($config['environment'] ?? [] as $key => $value) {
+        $configured = property_exists($config, 'environment') ? $config->environment : new stdClass();
+        Native::require($configured instanceof stdClass, 'Expected a tooling environment map');
+        foreach ((array) $configured as $key => $value) {
+            Native::require(
+                is_string($key) && preg_match('/\A[A-Za-z_][A-Za-z0-9_]*\z/', $key) === 1,
+                'Invalid tooling environment name'
+            );
+            Native::require(is_string($value) && !str_contains($value, "\0"), 'Invalid tooling environment value');
             $environment[$key] = strtr($value, [
                 '{project}'  => $project,
                 '{checkout}' => $path,
