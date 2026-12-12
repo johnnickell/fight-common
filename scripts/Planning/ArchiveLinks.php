@@ -169,7 +169,7 @@ final readonly class ArchiveLinks
             array_shift($from);
             array_shift($to);
         }
-        $relative = str_repeat('../', count($from)).implode('/', $to);
+        $relative = rtrim(str_repeat('../', count($from)).implode('/', $to), '/');
         if ($relative === '') {
             $relative = '.';
         }
