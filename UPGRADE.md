@@ -315,6 +315,12 @@ $scheduler = Scheduler::withProcessRunner(
 
 Keep job registration and scheduling options. Update the service factory and check output, nonzero exit handling, locking and failure notifications before switching scheduled workers. See [Scheduler composition](docs/scheduler.md#portable-processrunner-composition).
 
+Before switching, check existing one-off schedule strings against `Y-m-d H:i:s` in the configured Scheduler
+time zone. Correct invalid or noncanonical dates and times to the intended job times before restarting workers.
+For example, v1.5.3 could roll `2027-02-29 09:00:00` forward to March 1; 2.0 rejects it and does not run the job.
+Rehearse the corrected schedules in staging. Valid schedules still match by local minute. See
+[Scheduler schedule formats](docs/scheduler.md#schedule-formats).
+
 With the built-in Symfony runner, scheduled shell commands with a timeout use the Linux launcher. On a Mac,
 run the scheduler itself inside a Linux container or VM. The runner refuses to start these commands under
 native macOS PHP or with a custom Symfony process factory. Scheduled PHP callables are unaffected.
