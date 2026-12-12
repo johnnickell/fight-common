@@ -77,7 +77,12 @@ final readonly class RetireTaskInputHandler implements CommandHandler
                 }
 
                 $task = $this->taskRepository->getById($command->scope, $command->id);
-                if ($task === null || !$task->availableAt(Task::timestamp(($this->clock)()))) {
+                if ($task === null) {
+                    throw new TaskRejected();
+                }
+
+                $decisionTime = Task::timestamp(($this->clock)());
+                if (!$task->availableAt($decisionTime)) {
                     throw new TaskRejected();
                 }
 
@@ -88,7 +93,7 @@ final readonly class RetireTaskInputHandler implements CommandHandler
                 $next = $task->retireInput(
                     $command->group,
                     $command->expectedVersion,
-                    Task::timestamp(($this->clock)())
+                    $decisionTime
                 );
             } catch (DomainException) {
                 throw new TaskConflict();

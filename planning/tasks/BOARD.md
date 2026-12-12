@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00330](00330-TASK.md) | Commit publication diagnostics before advancing the cursor | ready-for-agent | — |
+| Active Work | [TASK-00331](00331-TASK.md) | Check Durable Task input expiry at one decision time | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,14 +34,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00331](00331-TASK.md) | Check Durable Task input expiry at one decision time | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | — | [TASK-00330](00330-TASK.md) | Commit publication diagnostics before advancing the cursor | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00331](00331-TASK.md) | Check Durable Task input expiry at one decision time | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00332](00332-TASK.md) | Validate retained Task input independent of worker precision | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | — (standalone bug) | ready-for-agent | — | — |
 
