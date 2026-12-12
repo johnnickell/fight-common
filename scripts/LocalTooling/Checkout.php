@@ -38,7 +38,7 @@ final readonly class Checkout
     }
 
     /**
-     * Reads tooling settings with a verified image-role inventory
+     * Reads tooling settings with a well-formed image-role list
      *
      * @return array{stdClass, non-empty-list<string>}
      */
@@ -153,6 +153,32 @@ final readonly class Checkout
     }
 
     /**
+     * Lists image roles that Compose can build without creating runtime state
+     *
+     * @phpstan-param array<mixed> $config
+     *
+     * @return list<string>
+     */
+    public static function standaloneBuiltImageRoles(string $root, string $project, array $config): array
+    {
+        [$command, $environment] = self::composeInput($root, $project, $config, false);
+        $model = Native::query([...$command, 'config', '--format=json'], $root, $environment);
+        Native::require(
+            isset($model['services']) && is_array($model['services']) && $model['services'] !== [],
+            'Native Compose service model unavailable'
+        );
+        $roles = [];
+        foreach ($model['services'] as $name => $service) {
+            Native::require(is_string($name) && is_array($service), 'Invalid native Compose service');
+            if (!empty($service['build'])) {
+                $roles[] = $name;
+            }
+        }
+
+        return $roles;
+    }
+
+    /**
      * Reads the surviving locator of an exact retired source path
      *
      * @return array{path: string, branch: string}|null
@@ -230,27 +256,7 @@ final readonly class Checkout
         Native::require(is_dir($this->path), 'Selected source is absent');
         $this->guardMutableTrees();
         $config = self::configuration($root);
-        $uid = (string) posix_getuid();
-        $gid = (string) posix_getgid();
-        $environment = self::environment();
-        foreach ($config['environment'] ?? [] as $key => $value) {
-            $environment[$key] = strtr($value, [
-                '{project}'  => $this->project,
-                '{checkout}' => $this->path,
-                '{uid}'      => $uid,
-                '{gid}'      => $gid
-            ]);
-        }
-        $environment['FIGHT_CHECKOUT'] = $this->path;
-        $environment['FIGHT_PROJECT'] = $this->project;
-        $environment['FIGHT_UID'] = $uid;
-        $environment['FIGHT_GID'] = $gid;
-        $dotEnv = $this->path.'/.env';
-        $command = [
-            'docker', 'compose', '--project-directory', $this->path, '--project-name', $this->project,
-            '--env-file', !$this->isolated() && is_file($dotEnv) ? $dotEnv : '/dev/null',
-            '--file', $this->path.'/compose.yaml'
-        ];
+        [$command, $environment] = self::composeInput($this->path, $this->project, $config, $this->isolated());
         $model = Native::query([...$command, 'config', '--format=json'], $this->path, $environment);
         $override = $this->override($model, $config['mount_git'] ?? true);
         $state = $this->state();
@@ -271,6 +277,39 @@ final readonly class Checkout
             $this->path,
             capture: true
         );
+    }
+
+    /**
+     * Composes explicit native model inputs for the selected checkout
+     *
+     * @phpstan-param array<mixed> $config
+     *
+     * @return array{non-empty-list<string>, array<string, string>}
+     */
+    private static function composeInput(string $path, string $project, array $config, bool $isolated): array
+    {
+        $uid = (string) posix_getuid();
+        $gid = (string) posix_getgid();
+        $environment = self::environment();
+        foreach ($config['environment'] ?? [] as $key => $value) {
+            $environment[$key] = strtr($value, [
+                '{project}'  => $project,
+                '{checkout}' => $path,
+                '{uid}'      => $uid,
+                '{gid}'      => $gid
+            ]);
+        }
+        $environment['FIGHT_CHECKOUT'] = $path;
+        $environment['FIGHT_PROJECT'] = $project;
+        $environment['FIGHT_UID'] = $uid;
+        $environment['FIGHT_GID'] = $gid;
+        $dotEnv = $path.'/.env';
+        $command = [
+            'docker', 'compose', '--project-directory', $path, '--project-name', $project,
+            '--env-file', !$isolated && is_file($dotEnv) ? $dotEnv : '/dev/null', '--file', $path.'/compose.yaml'
+        ];
+
+        return [$command, $environment];
     }
 
     /**

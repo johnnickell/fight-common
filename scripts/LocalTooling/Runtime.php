@@ -75,11 +75,15 @@ final readonly class Runtime
     /**
      * Finds only the reserved task image tags that exist
      *
+     * @phpstan-param non-empty-list<string>|null $roles
+     *
      * @return list<string>
      */
-    public function imageTags(string $root): array
+    public function imageTags(string $root, ?array $roles = null): array
     {
-        [, $roles] = Checkout::imageConfiguration($root);
+        if ($roles === null) {
+            [, $roles] = Checkout::imageConfiguration($root);
+        }
         $expected = [];
         foreach ($roles as $role) {
             $expected[] = $this->checkout->project.'-'.$role.':latest';

@@ -19,12 +19,13 @@ final class ReleaseWorkspace
             Native::physical($path) === $path && is_file($path),
             'Expected export-local tooling configuration'
         );
-        [$configuration] = Checkout::imageConfiguration($root);
+        [$configuration, $roles] = Checkout::imageConfiguration($root);
         Native::require(
             is_string($configuration->project ?? null)
                 && preg_match('/^[a-z0-9][a-z0-9_-]*$/D', $configuration->project) === 1,
             'Invalid export tooling configuration project'
         );
+        self::verifyImageRoles($root, (array) $configuration, $roles);
         $permissions = @fileperms($path);
         Native::require($permissions !== false, 'Cannot read tooling configuration permissions');
         $configuration->project = self::project($root);
@@ -46,14 +47,15 @@ final class ReleaseWorkspace
      */
     public static function cleanup(string $root): void
     {
-        Checkout::imageConfiguration($root);
+        [$configuration, $roles] = Checkout::imageConfiguration($root);
+        $roles = self::verifyImageRoles($root, (array) $configuration, $roles);
         $checkout = self::selection($root);
         Native::run(['./bin/down', '--worktree', $checkout->path], $root);
         $runtime = new Runtime(self::selection($root));
         // Down treats the standalone export as main, so named volumes and tags remain.
         $runtime->guard();
 
-        $tags = $runtime->imageTags($root);
+        $tags = self::imageTags($runtime, $root, $roles);
         foreach ($runtime->ids('volumes') as $volume) {
             $runtime->guard();
             Native::run(['docker', 'volume', 'rm', $volume], $root);
@@ -65,7 +67,45 @@ final class ReleaseWorkspace
         foreach (['containers', 'networks', 'volumes'] as $kind) {
             Native::require($runtime->ids($kind) === [], 'Release native retirement incomplete; retain source');
         }
-        Native::require($runtime->imageTags($root) === [], 'Release image retirement incomplete; retain source');
+        Native::require(
+            self::imageTags($runtime, $root, $roles) === [],
+            'Release image retirement incomplete; retain source'
+        );
+    }
+
+    /**
+     * Checks the declared inventory against both release image producers
+     *
+     * @phpstan-param array<mixed> $configuration
+     * @phpstan-param non-empty-list<string> $roles
+     *
+     * @return non-empty-list<string>
+     */
+    private static function verifyImageRoles(string $root, array $configuration, array $roles): array
+    {
+        // bin/docs builds this role outside Compose. An image override does not grant cleanup ownership.
+        $expected = [...Checkout::standaloneBuiltImageRoles($root, self::project($root), $configuration), 'docs'];
+        sort($expected);
+        sort($roles);
+        Native::require($roles === $expected, 'Tooling image roles do not match the release image producers');
+
+        return $roles;
+    }
+
+    /**
+     * Requires the same verified inventory before selecting or checking tags
+     *
+     * @phpstan-param non-empty-list<string> $admittedRoles
+     *
+     * @return list<string>
+     */
+    private static function imageTags(Runtime $runtime, string $root, array $admittedRoles): array
+    {
+        [$configuration, $roles] = Checkout::imageConfiguration($root);
+        $roles = self::verifyImageRoles($root, (array) $configuration, $roles);
+        Native::require($roles === $admittedRoles, 'Release image roles changed during cleanup; retain source');
+
+        return $runtime->imageTags($root, $admittedRoles);
     }
 
     /**
