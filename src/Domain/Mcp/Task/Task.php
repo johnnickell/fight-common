@@ -224,7 +224,7 @@ final readonly class Task
             $input = $next->data()->get('input');
             if (
                 ($outstanding->properties() !== []) !== ($next->status() === 'input_required')
-                || ($input instanceof StrictJson && $input->toString() !== $outstanding->toString())
+                || ($input instanceof StrictJson && !self::sameInput($input, $outstanding))
             ) {
                 throw new DomainException('Producer state cannot replace retained input.');
             }
@@ -467,6 +467,20 @@ final readonly class Task
             'cancellation_version'      => $this->cancellationVersion,
             'revision'                  => $this->revision
         ];
+    }
+
+    /**
+     * Returns whether the ordered forms match without rounding or collapsing whole-valued floats
+     */
+    private static function sameInput(StrictJson $input, StrictJson $outstanding): bool
+    {
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '-1');
+        try {
+            return $input->toString() === $outstanding->toString();
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
     }
 
     /**
