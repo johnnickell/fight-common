@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-12
+
 For the cutover, rollback and public API changes, see the [v1.5.3 to v2.0 upgrade guide](UPGRADE.md).
 
 ### Changed
@@ -40,6 +42,19 @@ For the cutover, rollback and public API changes, see the [v1.5.3 to v2.0 upgrad
   when the stored value is exact. A changed retry can be accepted as a no-op if it matches the old rounded
   value. Old rows and digests written with `serialize_precision=-1` keep their representation. See the
   [Durable Task retry rules](docs/durable-tasks.md#state-concurrency-and-retries).
+
+### Added
+
+- Strict, unpadded Base64URL helpers for callers that need URL-safe encoding. Existing encodings do not change.
+
+### Fixed
+
+- Durable Task input writes use one decision time for retention and input expiry. Retained input bounds and
+  form comparisons no longer depend on the PHP worker's `serialize_precision` setting.
+- DBAL event publication rejects a recorder connection in a caller-owned transaction or with auto-commit
+  disabled, so the cursor cannot advance past failure diagnostics that have not committed.
+- The Guzzle PSR-18 adapter returns valid HTTP error responses instead of throwing. Cache adapters report
+  mutation failures, and the PHP and Blade adapters isolate template renders.
 
 ### Removed
 
@@ -532,7 +547,8 @@ for exact limits and composition requirements.
 - PHP 8.5+ required
 - PSR-3, PSR-6, PSR-7, PSR-11, PSR-17, PSR-18 interface compliance
 
-[Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.5.3...HEAD
+[Unreleased]: https://github.com/johnnickell/fight-common/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/johnnickell/fight-common/compare/v1.5.3...v2.0.0
 [1.5.3]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.3
 [1.5.2]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.2
 [1.5.1]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.1
