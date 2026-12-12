@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00330](tasks/00330-TASK.md) | Commit publication diagnostics before advancing the cursor | in-progress | — |
+| Ready Frontier | [TASK-00332](tasks/00332-TASK.md) | Validate retained Task input independent of worker precision | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
