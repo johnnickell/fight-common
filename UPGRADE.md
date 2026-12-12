@@ -317,8 +317,10 @@ Keep job registration and scheduling options. Update the service factory and che
 
 Before switching, check existing one-off schedule strings against `Y-m-d H:i:s` in the configured Scheduler
 time zone. Correct invalid or noncanonical dates and times to the intended job times before restarting workers.
-For example, v1.5.3 could roll `2027-02-29 09:00:00` forward to March 1; 2.0 rejects it and does not run the job.
-Rehearse the corrected schedules in staging. Valid schedules still match by local minute. See
+For example, v1.5.3 could roll `2027-02-29 09:00:00` forward to March 1. In 2.0, an invalid date on an
+enabled job aborts the current run before later jobs are checked, even if those jobs are valid and due.
+Jobs that already ran are not undone. Before restarting production workers, verify the full corrected job
+list in staging, including that later due jobs run. Valid one-off schedules still match by local minute. See
 [Scheduler schedule formats](docs/scheduler.md#schedule-formats).
 
 With the built-in Symfony runner, scheduled shell commands with a timeout use the Linux launcher. On a Mac,

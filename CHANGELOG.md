@@ -30,8 +30,10 @@ For the cutover, rollback and public API changes, see the [v1.5.3 to v2.0 upgrad
   the request without the `Authorization` header. Use the validated identity instead of rereading the token.
   See the [OAuth upgrade notes](UPGRADE.md#oauth-and-safe-http-properties).
 - **2.0 upgrade — Scheduler dates (breaking):** Invalid or noncanonical one-off `Y-m-d H:i:s` schedules
-  are rejected instead of being silently adjusted. Check and correct existing one-off schedules before
-  switching. Valid schedules still match by local minute. See the [upgrade guide](UPGRADE.md#scheduler).
+  are rejected instead of being silently adjusted. An invalid enabled schedule aborts the current run
+  before later jobs are checked, even if they are due. Check and correct existing one-off schedules before
+  switching. Valid schedules still match by local minute. See the [Scheduler schedule formats](docs/scheduler.md#schedule-formats)
+  and [upgrade steps](UPGRADE.md#scheduler).
 - **2.0 upgrade — Scheduler timeouts:** The built-in Symfony runner requires the Linux launcher for timed
   shell jobs. It refuses to launch them on unsupported hosts or with a custom Symfony process factory.
   This timeout restriction does not apply to PHP callables. See the [Scheduler guide](docs/scheduler.md#locking).

@@ -95,8 +95,9 @@ $scheduler->addCommand(
 $scheduler->run();
 ```
 
-`run()` iterates all registered jobs, skips disabled ones and those not currently due,
-and executes the rest with exclusive locking.
+`run()` checks jobs in registration order, skips disabled jobs and those not currently due,
+and runs due jobs with exclusive locking. An invalid enabled one-off schedule aborts the current run
+before later jobs are checked. Jobs that already ran are not undone.
 
 ### Callable Return Values
 
@@ -117,7 +118,9 @@ Three formats are accepted for the `$schedule` parameter:
 | Callable | `fn() => $myCondition` | Returns `true` when the job should run |
 
 Use `Y-m-d H:i:s` for datetime strings. Invalid dates and times (for example, `2027-02-29 09:00:00` or
-`2027-01-01 24:00:00`) are rejected rather than shifted to a different minute.
+`2027-01-01 24:00:00`) are rejected rather than shifted to a different minute. This rejection happens while
+checking whether an enabled job is due, before job execution. It stops the current `run()` call; it is not
+handled like an exception thrown by a job callable.
 
 The callable form is useful for event-driven or condition-based scheduling:
 
