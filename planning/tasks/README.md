@@ -106,5 +106,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00331](00331-TASK.md) | Check Durable Task input expiry at one decision time | ready-for-agent | — |
 | [TASK-00332](00332-TASK.md) | Validate retained Task input independent of worker precision | ready-for-agent | — |
 | [TASK-00333](00333-TASK.md) | Finalize release handoff without host Python or premature success | done | [TICKET-00064](../tickets/00064-TICKET.md) |
-| [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | ready-for-agent | — |
+| [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | done | — |
 <!-- /planning:records -->

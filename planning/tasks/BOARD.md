@@ -43,7 +43,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00330](00330-TASK.md) | Commit publication diagnostics before advancing the cursor | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00331](00331-TASK.md) | Check Durable Task input expiry at one decision time | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00332](00332-TASK.md) | Validate retained Task input independent of worker precision | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -171,6 +170,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #468](https://github.com/johnnickell/fight-common/pull/468) |
 | — | [TASK-00329](00329-TASK.md) | Integrate the published v1.5.3 baseline into develop | — (standalone chore) | done | — | [PR #467](https://github.com/johnnickell/fight-common/pull/467) |
 | — | [TASK-00333](00333-TASK.md) | Finalize release handoff without host Python or premature success | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #466](https://github.com/johnnickell/fight-common/pull/466) |
+| — | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | — (standalone bug) | done | — | [PR #470](https://github.com/johnnickell/fight-common/pull/470) |
 <!-- /planning:board -->
 
 ## Wayfinder
