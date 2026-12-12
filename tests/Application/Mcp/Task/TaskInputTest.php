@@ -87,6 +87,67 @@ final class TaskInputTest extends UnitTestCase
         $this->reject(fn () => $fixture->commandBus->execute(new RetireTaskInput('scope', TaskFixture::id(), 'producer', $fixture->get()->get('version'), 'missing')), TaskConflict::class);
     }
 
+    #[DataProvider('inputWriteDecisions')]
+    public function test_that_input_writes_use_one_decision_time_at_the_task_retention_boundary(
+        string $operation,
+        int $offsetFromDeadline
+    ): void {
+        $fixture = $this->fixture();
+        $fixture->create(ttl: 1000);
+        $fixture->issue(expiresAt: $fixture->now + 2000);
+        $fixture->supply([TaskFixture::KEY_1 => self::accept('answer')]);
+        $fixture->issue(expectedVersion: 3, expiresAt: $fixture->now + 2000);
+        $original = $fixture->taskRepository->read('scope', TaskFixture::id());
+        self::assertInstanceOf(Task::class, $original);
+        $decisionTime = $fixture->now + 1000 + $offsetFromDeadline;
+        $clockReads = 0;
+        $fixture->inputClock = static function () use ($decisionTime, &$clockReads): int {
+            return $decisionTime + $clockReads++;
+        };
+        $events = 0;
+        $fixture->eventDispatcher->addHandler(ClassName::underscore(TaskChanged::class), static function () use (&$events): void {
+            ++$events;
+        });
+
+        $write = static fn () => match ($operation) {
+            'acquire' => $fixture->acquire(),
+            'issue' => $fixture->issue(expectedVersion: $original->version(), expiresAt: $fixture->now + 2000),
+            'supply' => $fixture->supply([TaskFixture::KEY_2 => self::accept('second answer')]),
+            'retire' => $fixture->commandBus->execute(new RetireTaskInput('scope', TaskFixture::id(), 'producer', $original->version(), TaskFixture::KEY_1)),
+        };
+
+        if ($offsetFromDeadline < 0) {
+            $write();
+            $saved = $fixture->taskRepository->read('scope', TaskFixture::id());
+            self::assertInstanceOf(Task::class, $saved);
+            self::assertSame($decisionTime, $saved->updatedAt());
+            self::assertSame($original->version() + 1, $saved->version());
+            if ($operation === 'acquire') {
+                self::assertTrue($fixture->observe()->get('groups')->get(TaskFixture::KEY_1)->get('consumed'));
+            }
+            self::assertSame(1, $events);
+        } else {
+            $this->reject($write, TaskRejected::class);
+            $retained = $fixture->taskRepository->read('scope', TaskFixture::id());
+            self::assertEquals($original->toArray(), $retained?->toArray());
+            self::assertSame(0, $events);
+        }
+
+        self::assertSame(1, $clockReads);
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function inputWriteDecisions(): iterable
+    {
+        foreach (['acquire', 'issue', 'supply', 'retire'] as $operation) {
+            foreach (['before' => -1, 'at' => 0, 'after' => 1] as $boundary => $offset) {
+                yield $operation.' '.$boundary => [$operation, $offset];
+            }
+        }
+    }
+
     public function test_that_all_active_validation_precedes_atomic_admission_and_private_rule_errors_are_concealed(): void
     {
         $fixture = $this->fixture(); $fixture->create();
@@ -150,6 +211,8 @@ final class TaskInputTest extends UnitTestCase
         $fixture = $this->fixture();
         $this->reject(fn () => $fixture->supply([]), TaskRejected::class);
         $this->reject(fn () => $fixture->issue(), TaskRejected::class);
+        $this->reject(fn () => $fixture->acquire(), TaskRejected::class);
+        $this->reject(fn () => $fixture->commandBus->execute(new RetireTaskInput('scope', TaskFixture::id(), 'producer', 1, TaskFixture::KEY_1)), TaskRejected::class);
         self::assertNull($fixture->observe()); $fixture->create(10000); $fixture->issue();
         $before = $fixture->get()->toString();
         $fixture->supply([TaskFixture::KEY_1 => self::accept('foreign')], caller: 'other');
