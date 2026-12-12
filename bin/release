@@ -7,6 +7,7 @@ DOCKER_BIN="${DOCKER_BIN:-docker}"
 GIT_BIN="${GIT_BIN:-git}"
 PHP_IMAGE="${FIGHT_COMMON_PHP_IMAGE:-}"
 WORKSPACE=''
+HANDOFF_SAVED=0
 COMMAND_OUTCOMES_PATH=''
 BUILD_ROOT=''
 
@@ -74,11 +75,17 @@ cleanup() {
         if [[ -n "${WORKSPACE}" && -d "${WORKSPACE}" ]]; then
             find "${WORKSPACE}" -depth -delete || cleanup_status=1
         fi
-    else
-        printf 'bin/release: native cleanup incomplete; source and evidence retained at %s\n' "${WORKSPACE}" >&2
     fi
-    if (( intended_status == 0 && cleanup_status != 0 )); then
-        intended_status=1
+    if (( cleanup_status != 0 )); then
+        printf 'bin/release: cleanup incomplete; inspect the retained workspace at %s\n' "${WORKSPACE}" >&2
+        if (( HANDOFF_SAVED == 1 )); then
+            printf 'bin/release: handoff saved at %s\n' "${HANDOFF_DIR}/certification.json" >&2
+        fi
+        if (( intended_status == 0 )); then
+            intended_status=1
+        fi
+    elif (( intended_status == 0 && HANDOFF_SAVED == 1 )); then
+        printf 'Certified %s at %s\nEvidence: %s/certification.json\n' "${VERSION}" "${COMMIT}" "${HANDOFF_DIR}"
     fi
     exit "${intended_status}"
 }
@@ -308,34 +315,6 @@ if [[ "${CURRENT_COMMIT}" != "${COMMIT}" ]]; then
     exit 4
 fi
 '
-python3 - "${STAGED_HANDOFF}" "${HANDOFF_DIR}" "${BASH}" "${GIT_BIN}" "${COMMIT}" "${CHECKOUT_GUARD}" <<'PY'
-import fcntl
-import os
-import shutil
-import subprocess
-import sys
-import tempfile
-
-staged, destination, bash, git, commit, checkout_guard = sys.argv[1:]
-parent = os.path.dirname(destination)
-try:
-    # Lock the parent through check and rename without leaving a lock file behind.
-    directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        fcntl.flock(directory, fcntl.LOCK_EX)
-        if os.path.lexists(destination):
-            sys.exit(f'bin/release: certification handoff already exists: {destination}')
-        # Stage on the destination filesystem so the final rename cannot become a copy.
-        with tempfile.TemporaryDirectory(prefix='.certification-', dir=parent) as transfer:
-            ready = os.path.join(transfer, 'handoff')
-            shutil.move(staged, ready)
-            guard = subprocess.run([bash, '-euo', 'pipefail', '-c', checkout_guard, 'bin/release', git, commit])
-            if guard.returncode != 0:
-                sys.exit(guard.returncode)
-            os.rename(ready, destination)
-    finally:
-        os.close(directory)
-except OSError as error:
-    sys.exit(f'bin/release: cannot place certification handoff at {destination}: {error}')
-PY
-printf 'Certified %s at %s\nEvidence: %s/certification.json\n' "${VERSION}" "${COMMIT}" "${HANDOFF_DIR}"
+./bin/host-php --local-tooling scripts/release-handoff.php \
+    "${STAGED_HANDOFF}" "${HANDOFF_DIR}" "${BASH}" "${GIT_BIN}" "${COMMIT}" "${CHECKOUT_GUARD}"
+HANDOFF_SAVED=1

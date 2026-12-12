@@ -66,8 +66,9 @@ Cleanup verifies that identity, runs the exported candidate's `bin/down`, then u
 and consumer guards before removing any remaining project volumes and reserved image tags. The source stays
 in place if native absence cannot be verified. Exact-candidate, archive and installed-consumer checks are unchanged.
 
-Host Python 3 still runs the separate handoff placement lock and atomic rename in `bin/release` from
-[TASK-00309](../../planning/tasks/00309-TASK.md). TASK-00326 did not change finalization.
+[TASK-00333](../../planning/tasks/00333-TASK.md) moves handoff placement to host PHP. It retains
+[TASK-00309](../../planning/tasks/00309-TASK.md)'s parent lock, final checkout checks and atomic rename.
+`bin/release` no longer invokes host Python.
 
 ## Inventory boundary
 
