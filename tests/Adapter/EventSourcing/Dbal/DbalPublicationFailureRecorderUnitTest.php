@@ -21,6 +21,7 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -38,6 +39,8 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
         DbalPublicationFailureTables $tables, string $failureTable, string $handlerFailureTable,
     ): void {
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
+        $connection->shouldReceive('isAutoCommit')->once()->andReturn(true);
         $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         $connection->shouldReceive('transactional')->once()->andReturnUsing(
             function (callable $operation) use ($connection): void {
@@ -68,11 +71,33 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
         (new DbalPublicationFailureRecorder(connection: $connection, tables: $tables))->record($this->failure());
     }
 
+    public function test_that_record_rejects_a_caller_transaction_before_starting_its_own(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isTransactionActive')->once()->andReturn(true);
+        $connection->shouldNotReceive('transactional');
+
+        $this->expectException(LogicException::class);
+        (new DbalPublicationFailureRecorder($connection))->record($this->failure());
+    }
+
+    public function test_that_record_rejects_auto_commit_off_before_starting_a_transaction(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
+        $connection->shouldReceive('isAutoCommit')->once()->andReturn(false);
+        $connection->shouldNotReceive('transactional');
+
+        $this->expectException(LogicException::class);
+        (new DbalPublicationFailureRecorder($connection))->record($this->failure());
+    }
+
     public function test_that_record_keeps_the_first_evidence_when_the_correlation_key_already_exists(): void
     {
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isTransactionActive')->twice()->andReturn(false);
+        $connection->shouldReceive('isAutoCommit')->once()->andReturn(true);
         $connection->shouldReceive('transactional')->once()->andThrow($this->uniqueConstraintViolation());
-        $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
         $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(0);
         $connection->shouldReceive('fetchOne')->once()->withArgs(
@@ -86,8 +111,9 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
     {
         $storageFailure = $this->uniqueConstraintViolation();
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isTransactionActive')->twice()->andReturn(false);
+        $connection->shouldReceive('isAutoCommit')->once()->andReturn(true);
         $connection->shouldReceive('transactional')->once()->andThrow($storageFailure);
-        $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
         $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(0);
         $connection->shouldReceive('fetchOne')->once()->withArgs(
@@ -102,11 +128,12 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
         }
     }
 
-    public function test_that_record_does_not_use_uncommitted_diagnostics_to_acknowledge_a_retry(): void
+    public function test_that_record_does_not_check_retry_evidence_if_a_failed_write_leaves_a_transaction_active(): void
     {
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isTransactionActive')->twice()->andReturn(false, true);
+        $connection->shouldReceive('isAutoCommit')->once()->andReturn(true);
         $connection->shouldReceive('transactional')->once()->andThrow($this->uniqueConstraintViolation());
-        $connection->shouldReceive('isTransactionActive')->once()->andReturn(true);
         $connection->shouldNotReceive('fetchOne');
 
         $this->expectException(UniqueConstraintViolationException::class);
@@ -119,8 +146,9 @@ final class DbalPublicationFailureRecorderUnitTest extends UnitTestCase
     public function test_that_record_rejects_retry_proof_with_sqlite_dirty_reads_enabled(): void
     {
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isTransactionActive')->twice()->andReturn(false);
+        $connection->shouldReceive('isAutoCommit')->once()->andReturn(true);
         $connection->shouldReceive('transactional')->once()->andThrow($this->uniqueConstraintViolation());
-        $connection->shouldReceive('isTransactionActive')->once()->andReturn(false);
         $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         $connection->shouldReceive('fetchOne')->once()->with('PRAGMA read_uncommitted')->andReturn(1);
         $connection->shouldNotReceive('fetchOne')->withArgs(

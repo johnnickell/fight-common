@@ -649,8 +649,11 @@ and read access to `publication_name` and `global_position` on both tables for
 this check. It does not need to read the other diagnostic columns. If those
 reads are denied, the retry fails and the cursor stays unchanged.
 
-Manage transactions through DBAL. If an outer transaction is still active, the
-recorder propagates the uniqueness failure rather than counting uncommitted rows.
+Manage transactions through DBAL. Call the recorder on an idle connection with
+DBAL auto-commit enabled. It rejects an active caller transaction or disabled
+auto-commit before writing diagnostics, leaving the caller's transaction untouched
+and preventing the runner from advancing its cursor. After a uniqueness failure,
+the recorder still refuses to count evidence while a transaction is active.
 Keep SQLite's `PRAGMA read_uncommitted` off; otherwise the recorder refuses to
 confirm a retry. PostgreSQL does not permit dirty reads, even at `READ UNCOMMITTED`.
 On MySQL-compatible transactional storage, the retry check uses a shared locking
