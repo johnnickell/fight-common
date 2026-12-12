@@ -34,10 +34,12 @@ Compare setup, qualification evidence and guarded cleanup with the existing cont
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00326](../tasks/00326-TASK.md) | Move release workspace setup and cleanup to host PHP | in-progress |
+| [TASK-00326](../tasks/00326-TASK.md) | Move release workspace setup and cleanup to host PHP | done |
 | [TASK-00327](../tasks/00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
-The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the two-TASK split. The release workspace port follows the host runtime cutover; the EPIC-wide evidence check follows the relevant tooling ports. Execution is pending, and the Board owns work selection.
+The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the two-TASK split.
+The release workspace port is accepted. The EPIC-wide Python inventory verification remains open; the Board
+owns work selection.
