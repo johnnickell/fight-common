@@ -35,7 +35,7 @@ Compare setup, qualification evidence and guarded cleanup with the existing cont
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00326](../tasks/00326-TASK.md) | Move release workspace setup and cleanup to host PHP | done |
-| [TASK-00327](../tasks/00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent |
+| [TASK-00327](../tasks/00327-TASK.md) | Verify the Python cutover across maintainer tooling | in-progress |
 | [TASK-00333](../tasks/00333-TASK.md) | Finalize release handoff without host Python or premature success | done |
 <!-- /planning:children -->
 

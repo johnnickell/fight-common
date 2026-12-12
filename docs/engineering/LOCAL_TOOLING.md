@@ -7,9 +7,11 @@ explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands ne
 
 `runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
 needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
-GitHub CLI for read-only PR verification. Host Python 3 is still needed for the
-[explicit fallback for retired database receipts without a locator](#fallback-for-a-retired-creator-without-a-locator).
-Ordinary `down` and PHP direct recovery do not use Python.
+GitHub CLI for read-only PR verification. Normal develop commands do not require host Python. MkDocs and
+Python-Markdown run in the docs image. Install host Python 3 only if you need the
+[explicit fallback for a retired database receipt without a locator](#fallback-for-a-retired-creator-without-a-locator)
+or you are following [older 1.4 maintenance tooling](../maintenance-tooling.md). Ordinary `down` and PHP direct
+recovery do not use Python.
 
 ## Select the checkout
 
