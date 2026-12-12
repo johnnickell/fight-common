@@ -89,7 +89,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | done | — |
 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | done | — |
 | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | done | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | in-progress | [TICKET-00061](../tickets/00061-TICKET.md) |
+| [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | done | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | done | [TICKET-00062](../tickets/00062-TICKET.md) |
 | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | done | [TICKET-00062](../tickets/00062-TICKET.md) |
 | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | done | [TICKET-00062](../tickets/00062-TICKET.md) |

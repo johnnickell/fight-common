@@ -2,14 +2,14 @@
 id: TICKET-00061
 epic: EPIC-00015
 title: Run planning and archive offline in PHP
-status: ready-for-agent
+status: done
 ---
 
 # Run planning and archive offline in PHP
 
 ## Problem statement
 
-Maintainers need to validate records, refresh views and archive completed work before the package runtime or Composer dependencies are prepared. Both commands currently require host Python.
+Maintainers need to validate records, refresh views and archive completed work before the package runtime or Composer dependencies are prepared. Before this migration, both commands required host Python.
 
 ## Solution and boundaries
 
@@ -36,9 +36,9 @@ Compare all three runtime choices and the no-runtime failure without `vendor/`, 
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00316](../tasks/00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | done |
-| [TASK-00317](../tasks/00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | in-progress |
+| [TASK-00317](../tasks/00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
-The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the two-TASK split. The planning cutover was accepted against the Python baseline that includes the Wayfinder cycle fix. The archive cutover remains open under [TASK-00317](../tasks/00317-TASK.md). The Board owns work selection.
+The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the two-TASK split. The planning cutover was accepted against the Python baseline that includes the Wayfinder cycle fix. The archive cutover was accepted under [TASK-00317](../tasks/00317-TASK.md), and both commands now run offline in PHP. The Board owns work selection.
