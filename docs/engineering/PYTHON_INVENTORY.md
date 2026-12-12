@@ -1,75 +1,44 @@
 # Python tooling inventory
 
-The quality runner moved from Bash to PHP without removing Python. This inventory records decisions for the remaining Python tooling and identifies alternatives to evaluate for open items. Those alternatives do not authorize new prerequisites.
+Normal maintainer commands on `develop` do not require host Python. Use the [local setup guide](LOCAL_TOOLING.md) for PHP, Git and Docker prerequisites. Python stays inside the docs image, and one explicit historical database recovery command still uses host Python 3. Older maintenance checkouts have [their own requirements](../maintenance-tooling.md).
 
-## Offline planning — migrated to PHP
+## What still uses Python
 
-`./bin/planning-check` and `./bin/archive-planning` share the [offline PHP runtime selector](LOCAL_TOOLING.md#offline-planning).
-The former `scripts/planning_portfolio.py` and `scripts/archive_planning.py` have no live callers and were removed.
-The build still uses read-only `./bin/planning-check` before preparation and at completion. Archive apply refreshes
-views in the same PHP process; neither planning command requires Python or Composer dependencies.
-
-[The original TASK record](../../planning/tasks/archive/00222-TASK.md#completion-notes) summarizes the offline command comparisons, including refused writes, byte-equivalent generated views and archive apply on synthetic records only.
-
-## Host build, runtime and databases — TASK-00223
-
-These paths operate where checkout bytes, native Docker/Compose, Git registrations and receipts are visible. TASK-00319 moves build evidence, admission and native runtime dispatch to host PHP in `scripts/LocalTooling`. It does not mount the Docker socket or move native effects into a container.
-
-| Tracked file | Entry point or caller | Runtime and disposition |
+| Owner and caller | Runtime | Purpose and disposition |
 | --- | --- | --- |
-| `scripts/build.py`, `scripts/runtime.py` | Former launchers for `bin/build` and `bin/runtime`. | **Removed.** The wrappers now use `bin/host-php`. |
-| `scripts/__init__.py`, former `scripts/local_tooling/__init__.py` | Python package markers. | **Retain the outer marker.** TASK-00326 removes the inner marker with its release-only modules. |
-| `scripts/local_tooling/build_cache.py`, `scripts/local_tooling/build_lock.py` | Former host build evidence, admission and pending-marker modules. | **Migrated to host PHP.** The original receipt paths, lock and marker remain; the fingerprint format changes. |
-| Former `scripts/local_tooling/{runtime,preparation,resources}.py` | Release cleanup's project identity and native inventories. | **Removed by TASK-00326.** Release cleanup uses the exported candidate's host PHP runtime guards. |
-| Former `scripts/local_tooling/{source,publication,worktrunk}.py` and guarded actions in `runtime.py` | `bin/runtime check-consumers`, `bin/runtime finish` and runtime-free fixture removal. | **Migrated to host PHP.** `scripts/LocalTooling` owns the consumer, filesystem, publication and Worktrunk checks. See [Local tooling](LOCAL_TOOLING.md#retire-docker-before-source). |
-| `scripts/retire-legacy-databases.py` (removed) | Former historical receipt scan in `bin/down`. | **Migrated to host PHP** by [TASK-00321](../../planning/tasks/00321-TASK.md). Receipt format, creator identities, locks and partial recovery progress remain. Native Compose teardown is separate from historical cleanup. |
-| `bin/.disposable-database-lifecycle.py` | [Explicit fallback for one retired creator's receipt without a locator](LOCAL_TOOLING.md#fallback-for-a-retired-creator-without-a-locator). | **Retain cleanup only on host Python 3.** PHP [direct recovery](LOCAL_TOOLING.md#recover-a-historical-database-receipt) covers registered checkouts and retired checkouts with exact locators. The fallback keeps the original cleanup logic without creation, scanning, automatic dispatch or Compose teardown. |
-| `bin/database-runtime` | One-off locator `check` and `down` on 1.4. | **Removed from develop only.** No develop wrapper calls it. The same executable remains in `v1.4.2` and `origin/1.4`, where the one-off wrapper calls both actions. [Maintenance tooling](../maintenance-tooling.md) names the correct checkout. |
-| `scripts/qualify_phpcs_enforcement.py` (removed) | Replaced by `bin/qualify-phpcs-enforcement` in [coding standard](../coding-standard.md), not a default build or release stage. | **Migrated to host PHP.** Native Docker status, diagnostic identifiers, fixer bytes, the read-only mount and per-call timeouts remain checked. `bin/host-php` selects compatible host PHP or an explicitly prepared, checksum-verified fallback. |
+| `bin/docs preview`, `build`, `validate`, and the full gate's `--validate-prepared` path | Checkout-specific docs image | Retain MkDocs. Preview serves the site; build and validation render it with strict checks. The identity subcommands dispatch PHP in that same image. `FIGHT_COMMON_DOCS_PYTHON_IMAGE` overrides the docs image tag, not the host interpreter. |
+| `scripts/Readme/Markdown.php`, called by `scripts/validate_readme.php` during both docs validation modes | Docs image | Retain `python -m markdown -x fenced_code -x tables -x toc` for rendering, including heading IDs. The validator itself uses PHP DOM; the identity, generated-site and Pages-workflow validators also run in PHP. The workflow validator uses Debian's PHP Symfony YAML package. |
+| `etc/docker/python/Dockerfile` | Pinned Python 3.13.17 slim base, inside the image build | Before fetching packages, verify the actual pip-vendored certifi version and Python's loaded OS roots. Install the pinned docs dependencies with `python -m pip`; then verify the separately installed certifi. The two bundles are not interchangeable. The PHP image does not install Python for its own OS bundle check: it uses `etc/docker/php/check-ca-bundle.php`. |
+| `etc/docker/python/requirements.txt` and `mkdocs.yml`, consumed by the docs image | Docs image | Keep `mkdocs`, `mkdocs-material` and `mkdocs-material-extensions`; `Markdown`, `pymdown-extensions` and `Pygments` for parsing, extensions and highlighting; `PyYAML` and `pyyaml_env_tag` for configuration; and the pinned supporting packages below. None is a host setup step; the README validator uses Markdown for rendering, while the workflow validator uses PHP YAML. |
+| [Maintainer TLS trust audit](../contributing.md#refresh-build-runtimes-and-tls-trust) | Disposable images, with no networking for the trust probes | The PHP audit uses the image's PHP bundle checker. The docs audit uses `python3` inside the image to identify, hash and open the OS, installed certifi and pip-vendored certifi bundles separately. No host interpreter runs that example. |
+| [`bin/.disposable-database-lifecycle.py` fallback](LOCAL_TOOLING.md#fallback-for-a-retired-creator-without-a-locator), invoked manually by the receipt owner | Host Python 3 | Retain only for one known owned receipt whose original creator checkout is retired and has no surviving locator. It keeps the original cleanup and locking/journaling rules; it cannot create databases, scan receipts or tear down Compose. `bin/down` and `bin/recover-database` do not call it. Do not synthesize a locator, rewrite or delete the receipt, or infer cleanup safety from source absence. |
+| [Maintenance-line `bin/database-runtime`](../maintenance-tooling.md), called by the one-off wrapper for `check` and `down` | Host Python 3 in the 1.4 checkout | Retained on `v1.4.2` and the locally recorded `origin/1.4`; not a develop command. Use the matching maintenance checkout and its native locator, not develop's Compose commands. |
 
-[The TASK record](../../planning/tasks/archive/00223-TASK.md#completion-notes) links wrapper, runtime and receipt evidence. Removal and receipt policy are unchanged.
+The docs image also pins MkDocs/Material support for templates and escaping (`Jinja2`, `MarkupSafe`), localization and Markdown extensions (`Babel`, `backrefs`, `paginate`), CLI/config/path/watch support (`click`, `colorama`, `mergedeep`, `packaging`, `pathspec`, `platformdirs`, `watchdog`, `mkdocs-get-deps`), and HTTP clients/trust (`requests`, `certifi`, `charset-normalizer`, `idna`, `urllib3`). The locked graph includes `ghp-import`, `python-dateutil` and `six` for MkDocs' upstream publishing support. Common does not invoke that path: the [Pages workflow](../../.github/workflows/docs.yml) uploads the validated `site` artifact and deploys only on a push to `main`. The [Tests workflow](../../.github/workflows/tests.yml) uses `./bin/build`; both workflows prepare host PHP, not host Python. This describes their configured steps, not what unrelated tools come installed on the runners.
 
-## Docs, identity and image trust — TASK-00224
+## Migrated entry points and accepted evidence
 
-The docs image (`etc/docker/python/Dockerfile`, `requirements.txt`) supplies pinned Python, MkDocs and validator dependencies. The Docs workflow calls `bin/docs validate`, which prepares the image and runs validation in one disposable container. The full gate runs the same validation using the image built by `bin/.build-prepare`. `bin/docs preview` and `build` invoke third-party MkDocs, which is outside the migration scope. The PHP tooling image no longer installs Python for its OS trust check.
+These links identify the accepted implementation and its limits. They do not substitute for the fresh checks in [TASK-00327](../../planning/tasks/00327-TASK.md#completion-notes).
 
-[TASK-00322](../../planning/tasks/00322-TASK.md) replaces the three Python identity helpers with the PHP
-generator, validator and shared geometry under `scripts/`. Its docs-image PHP path is shared by standalone
-and prepared validation; see the [maintainer commands](../identity.md#reproduction).
-[TASK-00323](../../planning/tasks/00323-TASK.md) replaces the README validator with PHP. The existing
-Python-Markdown command in the MkDocs image still renders Markdown and assigns heading IDs with the same
-extensions. PHP DOM checks the rendered README and mirrored site inputs without fetching links or images.
-No Python package was exclusive to the superseded validator.
-[TASK-00324](../../planning/tasks/00324-TASK.md) replaces the generated site validator with PHP. After strict
-MkDocs generation, `scripts/validate_docs_artifact.php` reads `site` and checks routes and links, parsed HTML
-and metadata, font and license hashes, identity SVGs, and CSS rules and contrast.
-[TASK-00325](../../planning/tasks/00325-TASK.md) replaces the Python workflow validator. Standalone and prepared
-validation call `php scripts/validate_docs_workflow.php .github/workflows/docs.yml` in the docs image. Debian's
-Symfony YAML package preserves the unquoted `on` key and distinguishes Boolean `false` from the string `'false'`.
-PyYAML and `pyyaml_env_tag` remain pinned for MkDocs configuration, not for the PHP validator.
-The checks below still use Python.
+| Current entry point | Implementation and earlier acceptance |
+| --- | --- |
+| `bin/planning-check`, `bin/archive-planning` | Shared [offline PHP selector](LOCAL_TOOLING.md#offline-planning), without Composer. [TASK-00316](../../planning/tasks/00316-TASK.md) covers runtime choice and linked checkout mounts; [TASK-00317](../../planning/tasks/00317-TASK.md) covers preview/apply parity, refusal and generated views. The old planning Python programs were removed. |
+| `bin/build`, `bin/runtime`, `bin/up`, `bin/down` | [TASK-00319](../../planning/tasks/00319-TASK.md) covers the host PHP gate coordinator, checkout selection, cache and runtime. Build still runs read-only planning before preparation and after a full gate. Old Python build fingerprints do not qualify for reuse. [TASK-00320](../../planning/tasks/00320-TASK.md) covers guarded worktree removal and native ownership/consumer checks. |
+| `bin/recover-database` and historical recovery in `bin/down` | [TASK-00321](../../planning/tasks/00321-TASK.md) covers PHP receipt recovery for registered creators and retired creators with an exact locator. It retains old receipt formats, creator evidence, locks and partial progress. Native Compose teardown is separate. |
+| `bin/qualify-phpcs-enforcement` | [TASK-00318](../../planning/tasks/00318-TASK.md) covers compatible host PHP or an explicitly prepared, verified fallback, with native Docker and read-only fixtures. This is a separate qualification command, not an automatic gate step. |
+| `bin/docs` | [TASK-00322](../../planning/tasks/00322-TASK.md) covers identity output parity, [TASK-00323](../../planning/tasks/00323-TASK.md) README rendering/validation, [TASK-00324](../../planning/tasks/00324-TASK.md) generated-site checks and [TASK-00325](../../planning/tasks/00325-TASK.md) workflow validation. Standalone and prepared validation use the same checks. |
+| `bin/release` | [TASK-00326](../../planning/tasks/00326-TASK.md) covers exported workspace setup and guarded cleanup; [TASK-00333](../../planning/tasks/00333-TASK.md) covers handoff placement and final exit. See the source trace below. |
 
-| Tracked file or embedded path | Entry point or caller | Runtime and disposition |
-| --- | --- | --- |
-| `etc/docker/python/Dockerfile` | `bin/docs` and build preparation. | **Retain the two embedded assertions.** The pre-install command imports pip's vendored certifi to get its actual version and inspects Python's loaded OS roots; the post-install command imports installed certifi separately. `pip show certifi` cannot identify pip's vendored copy. Shell path or metadata guesses would not verify the modules pip and Python actually load. An OpenSSL CLI bundle scan could replace only the OS portion; it would not remove either Python call and would no longer exercise Python's default SSL context. |
-| `etc/docker/php/Dockerfile` | `bin/up`, build preparation and release certifier image preparation. | **Replace.** Use the base PHP CLI's OpenSSL support to parse certificate subjects in the same default OS bundle. No Composer packages, extension build or Python install is needed. The helper rejects unreadable, empty and malformed bundles as well as the affected common name. |
-| `docs/contributing.md` image audit | Manual network-disabled checks of the PHP and docs images. | **Split.** Use the PHP image's own bundle helper and Debian package metadata for that image. Retain Python only in the docs image, where actual import paths distinguish installed certifi from pip-vendored certifi and `ssl` loads each bundle independently. `openssl` and `sha256sum` could report bundle contents and hashes but cannot identify those modules or their bundle paths without Python. Missing certifi imports now fail the docs-image audit instead of silently omitting a store. |
+## Release source trace, not certification
 
-[The TASK record](../../planning/tasks/archive/00224-TASK.md#completion-notes) records generated-byte, controlled-failure and image evidence.
+`bin/release` validates a clean exact candidate, exports it with committed Git attributes, and calls the export's `bin/host-php` with `scripts/release-workspace.php setup`. Setup derives the project from the physical product export and binds the declared image roles before the build. The export runs one forced normal gate, including the isolated docs image. Archive creation and `--no-dev` installed-consumer qualification use the PHP image. The release code is maintainer tooling, not consumer autoload.
 
-## Release — TASK-00225
+The original checkout uses `bin/host-php` with `scripts/release-handoff.php` to stage evidence on the destination filesystem. Under the parent lock it rechecks checkout cleanliness, exact HEAD and vacancy before atomic placement. The EXIT trap then calls the export's PHP workspace cleanup. That path runs its own `bin/down`, checks ownership and consumers, and verifies native absence before the workspace can be deleted. A saved handoff with incomplete cleanup is still a nonzero exit; `Certified` is reserved for completed placement and cleanup. See [release recovery](../../release/README.md#recover-from-incomplete-cleanup).
 
-[TASK-00326](../../planning/tasks/00326-TASK.md) moved the two workspace helpers retained by
-[TASK-00225](../../planning/tasks/archive/00225-TASK.md#completion-notes) to host PHP. Before preparing an
-image, the candidate's setup helper derives the existing project identity from the physical export path.
-Cleanup verifies that identity, runs the exported candidate's `bin/down`, then uses its native ownership
-and consumer guards before removing any remaining project volumes and reserved image tags. The source stays
-in place if native absence cannot be verified. Exact-candidate, archive and installed-consumer checks are unchanged.
+TASK-00327 traced the current code and read the prior disposable checks. It did not run certification, install an archived consumer, place a real handoff or clean up live targets. The release maintainer owns that end-to-end check in a separately authorized certification of an exact candidate. TASK-00326 also records a separate package-surface gap for `DbalEventIdentityColumn`. The class is still absent from `compatibility/manifest.json`; the release/compatibility maintainer owns its disposition. No installed-surface result is claimed here.
 
-[TASK-00333](../../planning/tasks/00333-TASK.md) moves handoff placement to host PHP. It retains
-[TASK-00309](../../planning/tasks/00309-TASK.md)'s parent lock, final checkout checks and atomic rename.
-`bin/release` no longer invokes host Python.
+## Inventory boundary and remaining ownership
 
-## Inventory boundary
+The audited tracked `develop` tree has two `.py` files: the explicit receipt reader above and `scripts/__init__.py`, a leftover package marker with no tracked caller or runtime effect. The local tooling maintainer owns any later removal of the inert marker; it is not a supported entry point, a prerequisite or evidence that the receipt reader can be removed. Generated dependencies, local evidence and historical planning/audit examples are not live source. References in PHP and shell to Python's old byte, parsing or diagnostic behavior document parity; they do not start an interpreter.
 
-Checked the tracked tree for `*.py`, interpreter shebangs, Python commands/imports, heredocs and documented invocations, then followed the scripts, wrappers, local/CI configs and release guide. The original inventory baseline had 21 tracked `.py` files and one extensionless Python executable (`bin/database-runtime`). Historical planning examples (including the older TASK-00174 image audit) are evidence, not additional live entry points. Generated `vendor`, bytecode, output and local evidence are not owned sources. Package dependencies and MkDocs plugins are not migration targets; the pinned image definition, Python calls in wrappers and trust probes above are owned.
+The [handoff checkpoint](../../planning/tasks/00327-TASK.md#completion-notes) separates direct results on the integrated checkout from source inspection and earlier acceptance. The database recovery maintainer owns the no-locator exception; this audit neither re-ran it against live receipts nor retired its compatibility obligation.

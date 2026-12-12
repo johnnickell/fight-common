@@ -90,7 +90,8 @@ Regenerate and validate the family from the repository root:
 ./bin/docs identity-validate
 ```
 
-These commands use the docs image's PHP CLI, not host PHP. `identity-generate` writes the asset family;
+The wrapper uses [host PHP for Docker dispatch](engineering/LOCAL_TOOLING.md); the identity tools themselves
+run in the docs image's PHP CLI. Host Python is not needed. `identity-generate` writes the asset family;
 `identity-check` reports missing, extra or changed assets, and `identity-validate` checks the asset rules
 independently. Both check commands mount the checkout read-only. To work with a disposable directory inside
 the docs runtime, use `php scripts/generate_identity_assets.php [--check] --output DIRECTORY` and

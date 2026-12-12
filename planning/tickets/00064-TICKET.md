@@ -2,7 +2,7 @@
 id: TICKET-00064
 epic: EPIC-00015
 title: Preserve release certification while removing its host Python helpers
-status: ready-for-agent
+status: done
 ---
 
 # Preserve release certification while removing its host Python helpers
@@ -35,7 +35,7 @@ Compare setup, qualification evidence and guarded cleanup with the existing cont
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00326](../tasks/00326-TASK.md) | Move release workspace setup and cleanup to host PHP | done |
-| [TASK-00327](../tasks/00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent |
+| [TASK-00327](../tasks/00327-TASK.md) | Verify the Python cutover across maintainer tooling | done |
 | [TASK-00333](../tasks/00333-TASK.md) | Finalize release handoff without host Python or premature success | done |
 <!-- /planning:children -->
 

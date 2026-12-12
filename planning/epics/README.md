@@ -5,5 +5,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 <!-- planning:records -->
 | ID | Title | Status | Parent |
 |---|---|---|---|
-| [EPIC-00015](00015-EPIC.md) | Migrate Fight Common tooling from Python to PHP | ready-for-agent | — |
+| [EPIC-00015](00015-EPIC.md) | Migrate Fight Common tooling from Python to PHP | done | — |
 <!-- /planning:records -->
