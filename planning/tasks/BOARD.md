@@ -44,6 +44,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00330](00330-TASK.md) | Commit publication diagnostics before advancing the cursor | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00331](00331-TASK.md) | Check Durable Task input expiry at one decision time | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00332](00332-TASK.md) | Validate retained Task input independent of worker precision | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
