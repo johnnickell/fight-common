@@ -7,8 +7,9 @@ explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands ne
 
 `runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
 needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
-GitHub CLI for read-only PR verification. Host Python 3 is still needed for archive planning and release
-certification, not for recovering historical database receipts.
+GitHub CLI for read-only PR verification. Host Python 3 is still needed for archive planning, release
+certification, and the [explicit fallback for retired database receipts without a locator](#fallback-for-a-retired-creator-without-a-locator).
+Ordinary `down` and PHP direct recovery do not use Python.
 
 ## Select the checkout
 
@@ -262,5 +263,28 @@ Inspect the latest `attempts` entry for specific holds. Changed identity, failed
 consumers and uncertain allocation all hold affected cleanup. Missing mount evidence can be completed only
 while the exact recorded creator still exists. Resolve those holds and retry with the same receipt. Never
 replay creation or discard the receipt to bypass a hold. Preserve receipts through review and delivery.
+
+#### Fallback for a retired creator without a locator
+
+PHP handles direct recovery for registered checkouts and retired checkouts with an exact locator. If the
+original checkout is gone, no longer registered, and never had a locator or none survives, run the retained
+Python 3 reader explicitly from a surviving registered checkout of this repository:
+
+```sh
+python3 -B bin/.disposable-database-lifecycle.py cleanup \
+  --worktree /absolute/physical/path/to/retired-creator \
+  --receipt /absolute/path/to/receipt.json
+```
+
+Use only a known, owned receipt and the original Docker endpoint. The existing receipt must be a private
+regular file owned by you, and its `source` must exactly name `bin/.disposable-database-lifecycle.py` under
+that retired checkout. Use the physical path recorded at creation; do not substitute another checkout,
+edit the receipt, or manufacture a locator. If a locator exists, use PHP with a matching locator; if the
+locator is contradictory or a link, stop and resolve the evidence rather than using the fallback.
+
+This command uses the original cleanup and journal logic under the same receipt lock. It handles one
+receipt, cannot start the old databases, and neither scans receipts nor runs Compose. `down` and PHP direct
+recovery never call it automatically. A hold still returns nonzero; preserve the receipt and resolve the
+original ownership or consumer evidence before retrying.
 
 Use `./bin/runtime docker ps` to list all selected-checkout containers and their published ports, including plain-run tool previews. `docker compose ps` lists Compose services only.
