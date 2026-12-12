@@ -101,4 +101,9 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
 | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
 | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | done | — |
+| [TASK-00329](00329-TASK.md) | Integrate the published v1.5.3 baseline into develop | ready-for-agent | — |
+| [TASK-00330](00330-TASK.md) | Commit publication diagnostics before advancing the cursor | ready-for-agent | — |
+| [TASK-00331](00331-TASK.md) | Check Durable Task input expiry at one decision time | ready-for-agent | — |
+| [TASK-00332](00332-TASK.md) | Validate retained Task input independent of worker precision | ready-for-agent | — |
+| [TASK-00333](00333-TASK.md) | Finalize release handoff without host Python or premature success | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
 <!-- /planning:records -->

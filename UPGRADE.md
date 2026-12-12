@@ -20,8 +20,10 @@ The command and event job format changes from a nested envelope array to a JSON 
 The new format preserves numeric values and types, including `1.0` as a float. Neither version's workers can
 read the other's jobs.
 
-1. Pause submissions, drain pending jobs, and resolve scheduled retries and failed jobs with v1.5.3. Stop the
-   old workers. Do not leave old jobs for 2.0 or mix old and new producers or workers on the same queue.
+1. Pause submissions. Let running jobs finish, then drain pending jobs and resolve scheduled retries and failed
+   jobs with v1.5.3. An empty poll only means no job is ready now; check running jobs, delayed retries, and
+   failed-job storage separately. Stop the old workers before starting 2.0. Do not leave old jobs for 2.0 or
+   mix versions on the same queue. A fresh 2.0 installation with no 1.x jobs needs no drain.
 2. Check command/event payloads **and metadata**. Use nested PHP arrays and JSON scalars (strings, integers,
    finite floats, booleans or `null`). Convert objects to supported values in your application before submission.
    The adapter rejects unsupported values without calling an object's JSON serialization method.
@@ -138,6 +140,10 @@ Replace the removed `TABLES` constants with calls on the same table selection yo
 Do not substitute default names for a configured selection. Keep the existing table and index names and preserve writer/reader wiring. If your application uses the default selection, construct that selection with no arguments, for example `new DbalTaskTables()`, rather than copying the old constant. See [table names](docs/table-names.md).
 
 ## OAuth and safe HTTP properties
+
+After successful authentication and identity handoff, the OAuth middleware forwards the request without the
+`Authorization` header. Use the validated identity in downstream handlers instead of rereading the token.
+This does not redact logs captured before authentication. See [Bearer failures and diagnostics](docs/auth.md#bearer-failures-and-diagnostics).
 
 Replace each public field read with its namesake getter. For example, `$failure->status` becomes `$failure->status()`; `$claims->grantedScopes` becomes `$claims->grantedScopes()`. Named construction arguments are unchanged where public construction is supported.
 
@@ -291,6 +297,10 @@ $scheduler = Scheduler::withProcessRunner(
 ```
 
 Keep job registration and scheduling options. Update the service factory and check output, nonzero exit handling, locking and failure notifications before switching scheduled workers. See [Scheduler composition](docs/scheduler.md#portable-processrunner-composition).
+
+With the built-in Symfony runner, scheduled shell commands with a timeout use the Linux launcher. On a Mac,
+run the scheduler itself inside a Linux container or VM. The runner refuses to start these commands under
+native macOS PHP or with a custom Symfony process factory. Scheduled PHP callables are unaffected.
 
 ## Legacy AI webhook flow — no replacement
 

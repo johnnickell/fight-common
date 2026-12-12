@@ -18,11 +18,18 @@ For the cutover, rollback and public API changes, see the [v1.5.3 to v2.0 upgrad
   the same queue. For MySQL database queues, the consuming application must widen both `queue_jobs.payload`
   and `queue_jobs_failed.payload` to at least `MEDIUMTEXT` before enabling upgraded writes. Keep existing
   `MEDIUMTEXT` and `LONGTEXT` columns. See the [queue upgrade steps](docs/messaging.md#codeigniter-queue-capability-delegation).
-- **2.0 upgrade — DBAL Event Sourcing (breaking on Oracle MySQL):** Oracle MySQL 8.4+ is required. The four
-  stream and worker identity columns use `utf8mb4_0900_bin` so case, accents and trailing spaces remain
-  distinct. For existing tables, stop writers and workers, check for histories or progress combined under the
-  old comparison, back up storage and apply the [consumer-owned column migration](docs/event-sourcing.md#upgrade-mysql-stream-and-worker-identity-columns).
-  `install()` does not upgrade existing columns. MariaDB and other backends keep their existing comparisons.
+- **2.0 upgrade — DBAL Event Sourcing (breaking on Oracle MySQL):** Oracle MySQL 8.4+ is required. Six
+  identity columns use `utf8mb4_0900_bin` so case, accents and trailing spaces remain distinct. For existing
+  tables, stop writers and workers, verify a backup and check for identities or diagnostics affected by the
+  old comparison. Follow both procedures in the [upgrade guide](UPGRADE.md#oracle-mysql-event-sourcing-identity-migration),
+  including the two publication-failure tables and their foreign key. `install()` does not upgrade existing
+  columns. MariaDB and other backends keep their existing comparisons.
+- **2.0 upgrade — OAuth:** After successful authentication and identity handoff, downstream handlers receive
+  the request without the `Authorization` header. Use the validated identity instead of rereading the token.
+  See the [OAuth upgrade notes](UPGRADE.md#oauth-and-safe-http-properties).
+- **2.0 upgrade — Scheduler:** The built-in Symfony runner requires the Linux launcher for timed shell jobs.
+  It refuses to launch them on unsupported hosts or with a custom Symfony process factory. Scheduled PHP
+  callables are unaffected. See the [Scheduler guide](docs/scheduler.md#locking).
 - **2.0 upgrade — repository pagination (breaking):** `Pagination` and `ResultSet` constructors enforce
   the same bounds as their `strict()` factories. See the [repository changes](UPGRADE.md#repositories-and-doctrine).
 
@@ -525,7 +532,7 @@ for exact limits and composition requirements.
 - PHP 8.5+ required
 - PSR-3, PSR-6, PSR-7, PSR-11, PSR-17, PSR-18 interface compliance
 
-[Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.5.3...HEAD
 [1.5.3]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.3
 [1.5.2]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.2
 [1.5.1]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.1
