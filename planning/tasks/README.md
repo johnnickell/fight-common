@@ -107,4 +107,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00332](00332-TASK.md) | Validate retained Task input independent of worker precision | done | — |
 | [TASK-00333](00333-TASK.md) | Finalize release handoff without host Python or premature success | done | [TICKET-00064](../tickets/00064-TICKET.md) |
 | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | done | — |
+| [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | ready-for-agent | — |
 <!-- /planning:records -->
