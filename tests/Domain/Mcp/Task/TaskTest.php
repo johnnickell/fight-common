@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Domain\Mcp\Task;
 
 use Fight\Common\Application\Mcp\Task\Service\TaskInputForms;
+use Fight\Common\Application\Mcp\Tool\Interaction\McpInputRequest;
 use Fight\Common\Application\Mcp\Tool\Interaction\McpInputRequired;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Mcp\Task\Command\CreateTask;
@@ -13,6 +14,8 @@ use Fight\Common\Domain\Mcp\Task\Event\TaskChanged;
 use Fight\Common\Domain\Mcp\Task\Query\GetTask;
 use Fight\Common\Domain\Mcp\Task\Task;
 use Fight\Common\Domain\Mcp\Task\TaskDefinition;
+use Fight\Common\Domain\Mcp\Task\TaskInputBatch;
+use Fight\Common\Domain\Mcp\Task\TaskInputs;
 use Fight\Common\Domain\Mcp\Task\TaskState;
 use Fight\Common\Domain\Value\Basic\StrictJson;
 use Fight\Test\Common\TestCase\Mcp\Task\TaskFixture;
@@ -23,6 +26,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(Task::class)]
 #[CoversClass(TaskDefinition::class)]
+#[CoversClass(TaskInputs::class)]
 #[CoversClass(TaskState::class)]
 #[CoversClass(CreateTask::class)]
 #[CoversClass(RecordTaskState::class)]
@@ -143,6 +147,77 @@ final class TaskTest extends UnitTestCase
     {
         yield 'same number under different settings' => ['17', 1.2341, true];
         yield 'different numbers that round alike' => ['3', 1.2342, false];
+    }
+
+    public function test_that_retained_inputs_use_lossless_bytes_for_the_capacity_check(): void
+    {
+        $inputs = TaskInputs::empty('scope', TaskFixture::id())->issue(self::numericForm(0.1), 0);
+        $responses = static fn (string $text): StrictJson => StrictJson::fromObject([
+            TaskFixture::KEY_1 => (object) ['action' => 'accept', 'content' => (object) ['number' => 1.2341, 'text' => $text]]
+        ]);
+        $precision = ini_get('serialize_precision');
+        try {
+            ini_set('serialize_precision', '-1');
+            $empty = $inputs->answer($responses(''), 'caller', 0);
+            $text = str_repeat('x', TaskInputs::MAX_BYTES - strlen($empty->data()->toString()));
+
+            ini_set('serialize_precision', '3');
+            $atLimit = $inputs->answer($responses($text), 'caller', 0);
+            self::assertSame('3', ini_get('serialize_precision'));
+            ini_set('serialize_precision', '17');
+            self::assertEquals($atLimit->data(), TaskInputs::fromData($atLimit->data())->data());
+            self::assertSame('17', ini_get('serialize_precision'));
+
+            ini_set('serialize_precision', '3');
+            $this->expectException(DomainException::class);
+            $this->expectExceptionMessage('Task input retained capacity exhausted.');
+            try {
+                $inputs->answer($responses($text.'x'), 'caller', 0);
+            } finally {
+                self::assertSame('3', ini_get('serialize_precision'));
+            }
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+    }
+
+    public function test_that_transition_compares_retained_form_constraints_without_rounding(): void
+    {
+        $task = Task::create(TaskFixture::definition(), TaskState::create('working'), null, null, 0)
+            ->requestInput(self::numericForm(1.2341), 1, 0);
+        $retained = $task->stateAt(0)->data()->get('input');
+        $changed = $retained->with(TaskFixture::KEY_1, self::numericForm(1.2342)->data()->get('requests')->get('form')->get('public'));
+
+        $precision = ini_get('serialize_precision');
+        try {
+            ini_set('serialize_precision', '3');
+            $next = $task->transition('producer', 2, TaskState::create('input_required', 'Waiting', $retained), null, 0);
+            self::assertSame(3, $next->version());
+            self::assertSame('3', ini_get('serialize_precision'));
+
+            $this->expectException(DomainException::class);
+            $this->expectExceptionMessage('Producer state cannot replace retained input.');
+            try {
+                $task->transition('producer', 2, TaskState::create('input_required', 'Waiting', $changed), null, 0);
+            } finally {
+                self::assertSame('3', ini_get('serialize_precision'));
+            }
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+    }
+
+    private static function numericForm(float $minimum): TaskInputBatch
+    {
+        $request = McpInputRequest::form('Provide input', [
+            'type' => 'object',
+            'properties' => (object) [
+                'number' => (object) ['type' => 'number', 'minimum' => $minimum],
+                'text' => (object) ['type' => 'string']
+            ]
+        ]);
+
+        return TaskInputForms::batch(McpInputRequired::fromRequests(['form' => $request]), 'caller', 100);
     }
 
     public function test_that_outstanding_input_state_preserves_the_admitted_message_until_all_requests_expire(): void

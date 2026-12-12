@@ -264,6 +264,32 @@ final class TaskInputTest extends UnitTestCase
         self::assertSame(1, $fixture->get()->get('version'));
     }
 
+    public function test_that_supply_envelope_keeps_the_same_byte_limit_across_worker_precision_settings(): void
+    {
+        $envelope = static fn (string $padding): StrictJson => StrictJson::fromObject([
+            'ignored' => [0.1, 1.2341, $padding]
+        ]);
+        $precision = ini_get('serialize_precision');
+        try {
+            ini_set('serialize_precision', '-1');
+            $padding = str_repeat('x', SupplyTaskInput::MAX_BYTES - strlen($envelope('')->toString()));
+            foreach (['3', '17'] as $setting) {
+                ini_set('serialize_precision', $setting);
+                $responses = $envelope($padding);
+                $command = new SupplyTaskInput('scope', TaskFixture::id(), 'caller', $responses);
+                self::assertSame($responses, $command->responses);
+                self::assertSame($setting, ini_get('serialize_precision'));
+                $this->reject(
+                    fn () => new SupplyTaskInput('scope', TaskFixture::id(), 'caller', $envelope($padding.'x')),
+                    DomainException::class
+                );
+                self::assertSame($setting, ini_get('serialize_precision'));
+            }
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+    }
+
     public function test_that_corrupt_private_reconstruction_and_incoherent_producer_state_reject(): void
     {
         $batch = self::batch(); $inputs = TaskInputs::empty('scope', TaskFixture::id())->issue($batch, 0);
