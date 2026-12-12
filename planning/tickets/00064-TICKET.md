@@ -34,11 +34,14 @@ Compare setup, qualification evidence and guarded cleanup with the existing cont
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00326](../tasks/00326-TASK.md) | Move release workspace setup and cleanup to host PHP | ready-for-agent |
+| [TASK-00326](../tasks/00326-TASK.md) | Move release workspace setup and cleanup to host PHP | done |
 | [TASK-00327](../tasks/00327-TASK.md) | Verify the Python cutover across maintainer tooling | ready-for-agent |
 | [TASK-00333](../tasks/00333-TASK.md) | Finalize release handoff without host Python or premature success | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
-The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the original two-TASK split. The v2 release audit found a separate host Python call for handoff placement. [TASK-00333](../tasks/00333-TASK.md) owns that port and the cleanup outcome message, after the workspace port and before the EPIC-wide evidence check. The Board owns work selection.
+The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the original two-TASK split.
+The workspace port is accepted. The v2 release audit found a separate host Python call for handoff placement.
+[TASK-00333](../tasks/00333-TASK.md) owns that port and the cleanup outcome message, after the workspace port and
+before the EPIC-wide evidence check. The Board owns work selection.

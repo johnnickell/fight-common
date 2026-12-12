@@ -19,8 +19,11 @@ finalizing the handoff. These checks are snapshots: they do not lock the checkou
 between checks. Certification creates one Git archive from the recorded commit using only attributes committed
 in that candidate, not local repository, user, or system attributes.
 If the isolated export fails, certification stops before the product gate or packaging. The certifier extracts
-the same archive into separate product and package staging directories. In the product export it runs the
-complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
+the same archive into separate product and package staging directories. The certifier uses host PHP to set the
+product export's private Compose project before preparing images or dependencies. It verifies that the project's
+native resources are gone before removing temporary source. Use compatible host PHP or the explicitly prepared
+[bootstrap](../docs/engineering/LOCAL_TOOLING.md); Python 3 is still required to finalize the handoff.
+In the product export the certifier runs the complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
 resolves and installs the root dependencies, including development packages, for the candidate's constraints
 and PHP platform. The library checkout does not need a root lockfile. The certificate covers only the recorded
 resolution: it supplies no minimum-version test result or proof for consumers pinned to other versions.
