@@ -7,6 +7,7 @@ namespace Fight\Common\Tooling\LocalTooling;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use stdClass;
 
 /**
  * Class Checkout
@@ -34,6 +35,29 @@ final readonly class Checkout
     public static function configuration(string $root): array
     {
         return Native::decode(Native::read($root.'/etc/local-tooling.json'));
+    }
+
+    /**
+     * Reads tooling settings with a well-formed image-role list
+     *
+     * @return array{stdClass, non-empty-list<string>, string}
+     */
+    public static function imageConfiguration(string $root): array
+    {
+        // Associative decoding would also accept a JSON object with numeric keys as a list.
+        $source = Native::read($root.'/etc/local-tooling.json');
+        $configuration = self::configurationObject($source);
+        $roles = $configuration->images ?? null;
+        Native::require(is_array($roles) && $roles !== [], 'Expected a non-empty tooling image-role list');
+        foreach ($roles as $role) {
+            Native::require(
+                is_string($role) && preg_match('/\A[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*\z/', $role) === 1,
+                'Invalid tooling image role'
+            );
+        }
+        Native::require(count(array_unique($roles)) === count($roles), 'Duplicate tooling image roles');
+
+        return [$configuration, $roles, $source];
     }
 
     /**
@@ -132,6 +156,30 @@ final readonly class Checkout
     }
 
     /**
+     * Lists image roles that Compose can build without creating runtime state
+     *
+     * @return list<string>
+     */
+    public static function standaloneBuiltImageRoles(string $root, string $project, stdClass $config): array
+    {
+        [$command, $environment] = self::composeInput($root, $project, $config, false);
+        $model = Native::query([...$command, 'config', '--format=json'], $root, $environment);
+        Native::require(
+            isset($model['services']) && is_array($model['services']) && $model['services'] !== [],
+            'Native Compose service model unavailable'
+        );
+        $roles = [];
+        foreach ($model['services'] as $name => $service) {
+            Native::require(is_string($name) && is_array($service), 'Invalid native Compose service');
+            if (!empty($service['build'])) {
+                $roles[] = $name;
+            }
+        }
+
+        return $roles;
+    }
+
+    /**
      * Reads the surviving locator of an exact retired source path
      *
      * @return array{path: string, branch: string}|null
@@ -208,30 +256,15 @@ final readonly class Checkout
     {
         Native::require(is_dir($this->path), 'Selected source is absent');
         $this->guardMutableTrees();
-        $config = self::configuration($root);
-        $uid = (string) posix_getuid();
-        $gid = (string) posix_getgid();
-        $environment = self::environment();
-        foreach ($config['environment'] ?? [] as $key => $value) {
-            $environment[$key] = strtr($value, [
-                '{project}'  => $this->project,
-                '{checkout}' => $this->path,
-                '{uid}'      => $uid,
-                '{gid}'      => $gid
-            ]);
-        }
-        $environment['FIGHT_CHECKOUT'] = $this->path;
-        $environment['FIGHT_PROJECT'] = $this->project;
-        $environment['FIGHT_UID'] = $uid;
-        $environment['FIGHT_GID'] = $gid;
-        $dotEnv = $this->path.'/.env';
-        $command = [
-            'docker', 'compose', '--project-directory', $this->path, '--project-name', $this->project,
-            '--env-file', !$this->isolated() && is_file($dotEnv) ? $dotEnv : '/dev/null',
-            '--file', $this->path.'/compose.yaml'
-        ];
+        $config = self::configurationObject(Native::read($root.'/etc/local-tooling.json'));
+        [$command, $environment, $mountGit] = self::composeInput(
+            $this->path,
+            $this->project,
+            $config,
+            $this->isolated()
+        );
         $model = Native::query([...$command, 'config', '--format=json'], $this->path, $environment);
-        $override = $this->override($model, $config['mount_git'] ?? true);
+        $override = $this->override($model, $mountGit);
         $state = $this->state();
         Native::privateFile($state.'/override.yaml', $override);
         $locator = [...($this->registration ?? []), 'project' => $this->project];
@@ -250,6 +283,57 @@ final readonly class Checkout
             $this->path,
             capture: true
         );
+    }
+
+    /**
+     * Reads settings without losing the distinction between objects and lists
+     */
+    private static function configurationObject(string $source): stdClass
+    {
+        $config = json_decode($source, flags: JSON_THROW_ON_ERROR);
+        Native::require($config instanceof stdClass, 'Expected a tooling configuration object');
+
+        return $config;
+    }
+
+    /**
+     * Composes explicit native model inputs for the selected checkout
+     *
+     * @return array{non-empty-list<string>, array<string, string>, bool}
+     */
+    private static function composeInput(string $path, string $project, stdClass $config, bool $isolated): array
+    {
+        $mountGit = property_exists($config, 'mount_git') ? $config->mount_git : true;
+        Native::require(is_bool($mountGit), 'Expected a boolean tooling mount_git setting');
+        $uid = (string) posix_getuid();
+        $gid = (string) posix_getgid();
+        $environment = self::environment();
+        $configured = property_exists($config, 'environment') ? $config->environment : new stdClass();
+        Native::require($configured instanceof stdClass, 'Expected a tooling environment map');
+        foreach ((array) $configured as $key => $value) {
+            Native::require(
+                is_string($key) && preg_match('/\A[A-Za-z_][A-Za-z0-9_]*\z/', $key) === 1,
+                'Invalid tooling environment name'
+            );
+            Native::require(is_string($value) && !str_contains($value, "\0"), 'Invalid tooling environment value');
+            $environment[$key] = strtr($value, [
+                '{project}'  => $project,
+                '{checkout}' => $path,
+                '{uid}'      => $uid,
+                '{gid}'      => $gid
+            ]);
+        }
+        $environment['FIGHT_CHECKOUT'] = $path;
+        $environment['FIGHT_PROJECT'] = $project;
+        $environment['FIGHT_UID'] = $uid;
+        $environment['FIGHT_GID'] = $gid;
+        $dotEnv = $path.'/.env';
+        $command = [
+            'docker', 'compose', '--project-directory', $path, '--project-name', $project,
+            '--env-file', !$isolated && is_file($dotEnv) ? $dotEnv : '/dev/null', '--file', $path.'/compose.yaml'
+        ];
+
+        return [$command, $environment, $mountGit];
     }
 
     /**

@@ -66,30 +66,7 @@ cleanup() {
     local cleanup_status=0
     # Prove the export's native project is absent before deleting its source bind.
     if [[ -n "${BUILD_ROOT}" ]]; then
-        if ! (cd "${BUILD_ROOT}" && ./bin/down --worktree "${BUILD_ROOT}"); then
-            cleanup_status=1
-        elif ! python3 -B - "${BUILD_ROOT}" <<'PY'
-import hashlib
-from pathlib import Path
-import sys
-root = Path(sys.argv[1]).resolve()
-sys.path.insert(0, str(root / 'scripts'))
-from local_tooling import runtime
-from local_tooling.resources import native_ids, require, run
-project = runtime.selected(root, str(root))[2]
-require(project == 'fight-common-release-' + hashlib.sha256(str(root).encode()).hexdigest()[:16],
-        'Release build project identity changed; retain source')
-runtime.guard(root, root, project)
-for volume in native_ids(root, 'volumes', project):
-    runtime.guard(root, root, project)
-    run(['docker', 'volume', 'rm', volume], root)
-for tag in sorted(runtime.image_tags(root, project)):
-    runtime.guard(root, root, project)
-    run(['docker', 'image', 'rm', tag], root)
-require(not any(native_ids(root, kind, project) for kind in ('containers', 'networks', 'volumes'))
-        and not runtime.image_tags(root, project), 'Release native retirement incomplete; retain source')
-PY
-        then
+        if ! (cd "${BUILD_ROOT}" && ./bin/host-php --local-tooling scripts/release-workspace.php cleanup); then
             cleanup_status=1
         fi
     fi
@@ -201,18 +178,8 @@ prepare_candidate_archive
 export_candidate "${PRODUCT_ROOT}"
 export_candidate "${ARCHIVE_ROOT}"
 # Only the native project name varies from the exact archived candidate.
-python3 - "${PRODUCT_ROOT}" > "${WORKSPACE}/build-project.tsv" <<'PY'
-import hashlib
-import json
-from pathlib import Path
-import sys
-root = Path(sys.argv[1]).resolve()
-path = root / 'etc/local-tooling.json'
-config = json.loads(path.read_text())
-config['project'] = 'fight-common-release-' + hashlib.sha256(str(root).encode()).hexdigest()[:16]
-path.write_text(json.dumps(config, indent=2) + '\n')
-print(str(root) + '\t' + config['project'])
-PY
+(cd "${PRODUCT_ROOT}" && ./bin/host-php --local-tooling scripts/release-workspace.php setup) \
+    > "${WORKSPACE}/build-project.tsv"
 BUILD_ROOT="${PRODUCT_ROOT}"
 run_step 'product-gate' './bin/build --force' \
     "${BUILD_ROOT}" "${WORKSPACE}/product-gate.log" ./bin/build --force
