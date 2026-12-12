@@ -16,7 +16,7 @@ final readonly class Wayfinder
     /**
      * Constructs Wayfinder
      */
-    public function __construct(private string $root)
+    public function __construct(private string $root, private PlanningFiles $files)
     {
     }
 
@@ -35,10 +35,10 @@ final readonly class Wayfinder
      */
     public function load(): array
     {
-        $paths      = Markdown::paths($this->root.'/planning/wayfinder/tickets', 'WF-');
+        $paths      = $this->files->paths($this->root.'/planning/wayfinder/tickets', 'WF-');
         $byRealPath = [];
         foreach ($paths as $path) {
-            $realPath = realpath($path);
+            $realPath = $this->files->resolve($path);
             if ($realPath !== false) {
                 $byRealPath[$realPath] = $path;
             }
@@ -54,7 +54,7 @@ final readonly class Wayfinder
                 $errors[] = 'duplicate Wayfinder identifier: '.$identifier;
             }
             $seen[$identifier] = true;
-            $text   = Markdown::read($path);
+            $text   = $this->files->read($path);
             $fields = [];
             foreach (['Map', 'Status', 'Mode', 'Labels', 'Depends on'] as $field) {
                 $fields[$field] = Markdown::metadata($text, $field);
@@ -64,7 +64,10 @@ final readonly class Wayfinder
             }
             $map   = Markdown::links($fields['Map'])[0] ?? null;
             $owner = $map === null ? false : $this->resolveLink($path, $map);
-            if ($owner === false || !is_file($owner) || preg_match(Markdown::MAP_LABEL, Markdown::read($owner)) !== 1) {
+            if (
+                $owner === false || !$this->files->isFile($owner)
+                || preg_match(Markdown::MAP_LABEL, $this->files->read($owner)) !== 1
+            ) {
                 $errors[] = $relative.': requires an owning Wayfinder map';
             }
             $targets = [];
@@ -109,7 +112,9 @@ final readonly class Wayfinder
      */
     private function resolveLink(string $path, string $destination): string|false
     {
-        return realpath(str_starts_with($destination, '/') ? $destination : dirname($path).'/'.$destination);
+        $target = str_starts_with($destination, '/') ? $destination : dirname($path).'/'.$destination;
+
+        return $this->files->resolve($target);
     }
 
     /**

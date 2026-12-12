@@ -222,7 +222,8 @@ Recommendations never invoke a workflow. The TASK Board still owns execution ord
 ## Archive operation
 
 Archive only on an explicit request, never as a completion side effect. Use the owning tool rather than moving
-records by hand; inspect its dry run before applying it:
+records by hand; inspect its dry run before applying it. Both modes use the same
+[offline PHP runtime selection](../docs/engineering/LOCAL_TOOLING.md#offline-planning) as `planning-check`:
 
 | Operation | Command shape | Destination |
 |---|---|---|
@@ -233,7 +234,12 @@ records by hand; inspect its dry run before applying it:
 
 A selected TASK must be terminal. TICKETs additionally require all children terminal; EPICs require all TICKETs
 terminal. A Wayfinder map must be Closed with all decisions Closed, no frontier, and a linked implementation
-handoff. Archive moves preserve records, repair local Markdown references, and refresh generated views.
+handoff. Apply checks the resulting planning tree before moving files, then rebases affected destinations in
+tracked and unignored Markdown and refreshes affected views in the same PHP process. It preserves fragments
+and uses the same text replacement as the Python command: matching examples in code or comments can change,
+and titled links are not supported. See the [accepted matching rules](tasks/00317-TASK.md#accepted-decision-markdown-replacement-follows-the-python-baseline).
+Apply refuses writes to ignored untracked files or unrelated views. If a parent needs completion or an unrelated
+view is stale, handle that separately with `./bin/planning-check --write`.
 
 ## Branches and completion
 

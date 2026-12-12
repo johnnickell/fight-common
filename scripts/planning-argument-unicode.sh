@@ -1,4 +1,31 @@
-# Sourced only for rejected explicit values. Keep this path independent of PHP and Docker.
+# Match Python's option parsing and argument quoting without selecting PHP or Docker.
+argument_starts_with_unicode_decimal() (
+    export LC_ALL=C
+    char=${1%"${1#?}"}
+    rest=${1#?}
+    [ -n "$char" ] || return 1
+    byte=$(($(printf '%d' "'$char") & 255))
+    [ "$byte" -ge 128 ] || return 1
+    suffix_bytes=$rest
+    set --
+    for index in 1 2 3; do
+        [ -n "$rest" ] || break
+        set -- "$@" "'${rest%"${rest#?}"}"
+        rest=${rest#?}
+    done
+    rest=$suffix_bytes
+    [ "$#" -gt 0 ] && decode_argument_utf8 $(printf '%d ' "$@") || return 1
+    # Unicode 16.0 Nd sets: each starts at zero and contains ten decimal digits.
+    for zero in 660 6f0 7c0 966 9e6 a66 ae6 b66 be6 c66 ce6 d66 de6 e50 ed0 f20 \
+        1040 1090 17e0 1810 1946 19d0 1a80 1a90 1b50 1bb0 1c40 1c50 a620 a8d0 a900 a9d0 a9f0 aa50 abf0 ff10 \
+        104a0 10d30 10d40 11066 110f0 11136 111d0 112f0 11450 114d0 11650 116c0 116d0 116da 11730 118e0 11950 \
+        11bf0 11c50 11d50 11da0 11f50 16130 16a60 16ac0 16b50 16d70 1ccf0 1d7ce 1d7d8 1d7e2 1d7ec 1d7f6 \
+        1e140 1e2f0 1e4f0 1e5f1 1e950 1fbf0; do
+        [ "$codepoint" -ge "$((0x$zero))" ] && [ "$codepoint" -le "$((0x$zero + 9))" ] && return 0
+    done
+    return 1
+)
+
 quote_argument() (
     export LC_ALL=C
     tab=$(printf '\t')

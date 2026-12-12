@@ -2,14 +2,12 @@
 
 The quality runner moved from Bash to PHP without removing Python. This inventory records decisions for the remaining Python tooling and identifies alternatives to evaluate for open items. Those alternatives do not authorize new prerequisites.
 
-## Offline planning — TASK-00222
+## Offline planning — migrated to PHP
 
-| Tracked file | Entry point or caller | Runtime and disposition |
-| --- | --- | --- |
-| `scripts/planning_portfolio.py` | Retained for archive apply and parity. Build preflight and final validation call the PHP `bin/planning-check` wrapper read-only. | **Retain until TASK-00317.** See [offline planning setup](LOCAL_TOOLING.md#offline-planning) for the PHP runtime choices. |
-| `scripts/archive_planning.py` | `bin/archive-planning` (dry run or explicit `--apply`); apply invokes `scripts/planning_portfolio.py --write` using the same Python interpreter. | **Retain.** The Python 3 standard library handles terminal-state checks, filesystem moves and relative Markdown links. Apply includes tracked and unignored Markdown, preserves link anchors and refreshes views without PHP or Docker. |
-
-TASK-00316 moved `bin/planning-check` to PHP. TASK-00317 owns the archive cutover and removal of the retained Python planner. The public wrapper names and ordinary read-only check are unchanged.
+`./bin/planning-check` and `./bin/archive-planning` share the [offline PHP runtime selector](LOCAL_TOOLING.md#offline-planning).
+The former `scripts/planning_portfolio.py` and `scripts/archive_planning.py` have no live callers and were removed.
+The build still uses read-only `./bin/planning-check` before preparation and at completion. Archive apply refreshes
+views in the same PHP process; neither planning command requires Python or Composer dependencies.
 
 [The original TASK record](../../planning/tasks/archive/00222-TASK.md#completion-notes) summarizes the offline command comparisons, including refused writes, byte-equivalent generated views and archive apply on synthetic records only.
 

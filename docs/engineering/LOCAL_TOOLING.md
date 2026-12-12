@@ -77,26 +77,28 @@ directory is mounted read-only so linked-worktree locators function without a me
 ## Offline planning
 
 `./bin/planning-check` validates records and generated views without writing. Use `./bin/planning-check --write`
-to close eligible parents and refresh views after validation. Both work without Composer dependencies.
+to close eligible parents and refresh views after validation. `./bin/archive-planning` previews eligible moves by default; inspect the preview before
+explicitly requesting `--apply`. Both commands work without Python or Composer dependencies.
 
-The command prefers host PHP CLI 8.5 or later with `proc_open` and `proc_close`; with that PHP and Git, no
+The shared selector prefers host PHP CLI 8.5 or later with `proc_open` and `proc_close`; with that PHP and Git, no
 Docker access is needed. Otherwise it uses the running PHP service with the exact checkout mounted, or a
 network-disabled disposable container from that checkout's prepared local PHP image. The disposable checkout
-mount is read-only unless `--write` is requested. Linked worktrees also need their Git metadata mounted read-only.
+mount is read-only unless `--write` or `--apply` is requested. Linked worktrees also need their Git metadata mounted read-only.
 Running services keep their existing user and mount permissions; validation does not ask for write access.
 
 ```text
-planning-check
-  |-- compatible host PHP -----------------------> run planner
-  |-- else, exact running service qualifies -----> run planner
-  |-- else, local image with exact mounts -------> run planner
+planning-check / archive-planning
+  |-- compatible host PHP -----------------------> run selected command
+  |-- else, exact running service qualifies -----> run selected command
+  |-- else, local image with exact mounts -------> run selected command
   `-- else --------------------------------------> explain setup
 ```
 
-Once the planner starts, its exit is final. If neither container route is ready, explicitly prepare the image: `./bin/up --worktree "$(pwd -P)" --build-only`.
-This fallback is specific to `planning-check`; `up` and `build` need the host PHP described above.
-Planning never starts Compose, builds or pulls images, or retries a command that has started. The archive
-command still uses host Python 3.
+Once PHP starts the command, its exit is final. If neither container route is ready, explicitly prepare the image: `./bin/up --worktree "$(pwd -P)" --build-only`.
+This container fallback applies to the two planning commands; `up` and `build` need the host PHP described above.
+Build's read-only planning checks use the prepared host PHP pin if the PHP on PATH does not qualify.
+Neither planning command starts Compose, builds or pulls images, or retries a command that has started.
+Archive apply refreshes the views in the same PHP process. It still uses Git to check checkout scope.
 
 ## Two caches with different lifetimes
 
