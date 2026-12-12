@@ -1,6 +1,6 @@
 {
     "schema_version": "fight-common.compatibility-manifest/v1",
-    "operation_shapes_sha256": "4b4d8490db6b79c202f63be965e8b7b172d13bbabbae118681b80bcb772fe46c",
+    "operation_shapes_sha256": "3788bc9a36d54cc587910f581b29ccd414d6727ed1e33caae693fe17531055f2",
     "baseline": {
         "version": "1.1.0",
         "tag_name": "1.1.0",
@@ -13,11 +13,11 @@
             "functions": 15
         },
         "Application": {
-            "declarations": 392,
+            "declarations": 393,
             "functions": 0
         },
         "Adapter": {
-            "declarations": 245,
+            "declarations": 250,
             "functions": 0
         }
     },
@@ -246,6 +246,10 @@
             "path": "planning/adr/0009-public-api-manifest-baseline.md",
             "locator": "Decision paragraphs 1-2: authoritative 1.1.0 grandfathering"
         },
+        "fight-common.classification.dbal-event-identity-registration": {
+            "path": "docs/event-sourcing.md",
+            "locator": "Upgrade MySQL stream and worker identity columns: explicit registration in a separate DBAL type registry"
+        },
         "fight-common.classification.explicit-internal-annotation": {
             "path": "planning/adr/0009-public-api-manifest-baseline.md",
             "locator": "Decision paragraph 3: explicit internal classification"
@@ -323,6 +327,100 @@
         }
     },
     "declarations": [
+        {
+            "name": "Fight\\Common\\Adapter\\EventSourcing\\Dbal\\DbalEventIdentityColumn",
+            "source": "src/Adapter/EventSourcing/Dbal/DbalEventIdentityColumn.php",
+            "kind": "class",
+            "layer": "Adapter",
+            "classification": "internal",
+            "classification_evidence": {"authority": "fight-common.classification.explicit-internal-annotation", "rationale": "Schema column metadata and platform qualification helper."},
+            "members": [],
+            "operations": {
+                "callable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal schema helper."}},
+                "constructible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal schema helper."}},
+                "extensible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Final helper."}},
+                "implementable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Concrete helper."}}
+            }
+        },
+        {
+            "name": "Fight\\Common\\Adapter\\EventSourcing\\Dbal\\DbalEventIdentityType",
+            "source": "src/Adapter/EventSourcing/Dbal/DbalEventIdentityType.php",
+            "kind": "class",
+            "layer": "Adapter",
+            "classification": "public",
+            "classification_evidence": {"authority": "fight-common.classification.dbal-event-identity-registration", "rationale": "Consumers using a separate DBAL type registry are shown how to construct and register this type under its NAME."},
+            "members": [
+                {"name": "constant MYSQL_CHARSET", "signature": "public const string MYSQL_CHARSET = 'utf8mb4'"},
+                {"name": "constant MYSQL_COLLATION", "signature": "public const string MYSQL_COLLATION = 'utf8mb4_0900_bin'"},
+                {"name": "constant NAME", "signature": "public const string NAME = 'fight_common_event_identity'"}
+            ],
+            "operations": {
+                "callable": {"promised": true, "evidence": {"authority": "fight-common.operation.public-call", "rationale": "Registered DBAL type emits the documented event identity SQL declaration."}},
+                "constructible": {"promised": true, "evidence": {"authority": "fight-common.operation.public-construction", "rationale": "Documented separate-registry setup instantiates the type."}},
+                "extensible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Final DBAL type."}},
+                "implementable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Concrete DBAL type."}}
+            }
+        },
+        {
+            "name": "Fight\\Common\\Adapter\\Messaging\\CodeIgniter\\QueuedMessagePayload",
+            "source": "src/Adapter/Messaging/CodeIgniter/QueuedMessagePayload.php",
+            "kind": "class",
+            "layer": "Adapter",
+            "classification": "internal",
+            "classification_evidence": {"authority": "fight-common.classification.explicit-internal-annotation", "rationale": "Internal CodeIgniter Queue envelope encoding."},
+            "members": [],
+            "operations": {
+                "callable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal queue payload."}},
+                "constructible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal queue payload."}},
+                "extensible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Final payload."}},
+                "implementable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Concrete payload."}}
+            }
+        },
+        {
+            "name": "Fight\\Common\\Adapter\\Process\\Symfony\\LinuxShellProcess",
+            "source": "src/Adapter/Process/Symfony/LinuxShellProcess.php",
+            "kind": "class",
+            "layer": "Adapter",
+            "classification": "internal",
+            "classification_evidence": {"authority": "fight-common.classification.explicit-internal-annotation", "rationale": "Internal Symfony runner process for timed shell containment."},
+            "members": [],
+            "operations": {
+                "callable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal process implementation."}},
+                "constructible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal process implementation."}},
+                "extensible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Final process implementation."}},
+                "implementable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Concrete process implementation."}}
+            }
+        },
+        {
+            "name": "Fight\\Common\\Adapter\\Repository\\Doctrine\\AuditPageSqlWalker",
+            "source": "src/Adapter/Repository/Doctrine/AuditPageSqlWalker.php",
+            "kind": "class",
+            "layer": "Adapter",
+            "classification": "internal",
+            "classification_evidence": {"authority": "fight-common.classification.explicit-internal-annotation", "rationale": "Internal Doctrine audit pagination SQL walker."},
+            "members": [],
+            "operations": {
+                "callable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal query implementation."}},
+                "constructible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal query implementation."}},
+                "extensible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Final SQL walker."}},
+                "implementable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Concrete SQL walker."}}
+            }
+        },
+        {
+            "name": "Fight\\Common\\Application\\Mcp\\Protocol\\McpTaskWireJson",
+            "source": "src/Application/Mcp/Protocol/McpTaskWireJson.php",
+            "kind": "class",
+            "layer": "Application",
+            "classification": "internal",
+            "classification_evidence": {"authority": "fight-common.classification.explicit-internal-annotation", "rationale": "Internal lossless encoding for Task protocol responses."},
+            "members": [],
+            "operations": {
+                "callable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal protocol encoding."}},
+                "constructible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Internal protocol encoding."}},
+                "extensible": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Final encoder."}},
+                "implementable": {"promised": false, "evidence": {"authority": "fight-common.operation.not-promised", "rationale": "Concrete encoder."}}
+            }
+        },
         {"name":"Fight\\Common\\Adapter\\Persistence\\Doctrine\\DbalTableName","source":"src/Adapter/Persistence/Doctrine/DbalTableName.php","kind":"class","layer":"Adapter","classification":"public","classification_evidence":{"authority":"fight-common.classification.task-00207-tables","rationale":"Documented ordinary ASCII table-name boundary with explicit platform/schema quoting; shared across consumer-composed DBAL capabilities."},"members":[],"operations":{"callable":{"promised":true,"evidence":{"authority":"fight-common.operation.public-call","rationale":"Public name(), quoted(platform) and schemaName() preserve selected case and reject invalid identifiers without fallback."}},"constructible":{"promised":true,"evidence":{"authority":"fight-common.operation.public-construction","rationale":"Consumers explicitly construct validated names for checkpoint/cursor and multi-table selections."}},"extensible":{"promised":false,"evidence":{"authority":"fight-common.operation.not-promised","rationale":"Final readonly name type, not an extension point."}},"implementable":{"promised":false,"evidence":{"authority":"fight-common.operation.not-promised","rationale":"Concrete class, not a consumer interface."}}}},
         {"name":"Fight\\Common\\Adapter\\EventSourcing\\Dbal\\DbalEventStoreTables","source":"src/Adapter/EventSourcing/Dbal/DbalEventStoreTables.php","kind":"class","layer":"Adapter","classification":"public","classification_evidence":{"authority":"fight-common.classification.task-00207-tables","rationale":"Public explicit Event Store event/sequence selection shared by installer and runtime; partial defaults remain intentional, with no data migration."},"members":[],"operations":{"callable":{"promised":true,"evidence":{"authority":"fight-common.operation.public-call","rationale":"eventTable() and globalPositionTable() expose the actual immutable selected names."}},"constructible":{"promised":true,"evidence":{"authority":"fight-common.operation.public-construction","rationale":"Documented independently optional eventTable/globalPositionTable named construction with collision rejection."}},"extensible":{"promised":false,"evidence":{"authority":"fight-common.operation.not-promised","rationale":"Final readonly selection."}},"implementable":{"promised":false,"evidence":{"authority":"fight-common.operation.not-promised","rationale":"Concrete class."}}}},
         {"name":"Fight\\Common\\Adapter\\EventSourcing\\Dbal\\DbalPublicationFailureTables","source":"src/Adapter/EventSourcing/Dbal/DbalPublicationFailureTables.php","kind":"class","layer":"Adapter","classification":"public","classification_evidence":{"authority":"fight-common.classification.task-00207-tables","rationale":"Public parent/handler failure table selection shared by schema and recorder, retaining selected-parent FK and unchanged defaults."},"members":[],"operations":{"callable":{"promised":true,"evidence":{"authority":"fight-common.operation.public-call","rationale":"failureTable() and handlerFailureTable() expose actual immutable selected names."}},"constructible":{"promised":true,"evidence":{"authority":"fight-common.operation.public-construction","rationale":"Documented independent failureTable/handlerFailureTable named construction with collision rejection."}},"extensible":{"promised":false,"evidence":{"authority":"fight-common.operation.not-promised","rationale":"Final readonly selection."}},"implementable":{"promised":false,"evidence":{"authority":"fight-common.operation.not-promised","rationale":"Concrete class."}}}},
