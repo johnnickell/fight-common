@@ -22,11 +22,6 @@
     "site",
     "vendor/codeigniter4/framework/writable/logs"
   ],
-  "legacy_down": [
-    "python3",
-    "-B",
-    "scripts/retire-legacy-databases.py"
-  ],
   "runtime_probes": [
     [
       "exec",

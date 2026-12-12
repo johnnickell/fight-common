@@ -159,18 +159,29 @@ connection timeouts in the configured client. The adapters translate provider fa
 
 `Fight\Common\Adapter\FileTransfer\Sftp\SftpFileTransport`
 
-Wraps a `phpseclib3\Net\SFTP` connection. The SFTP object is constructed and authenticated
-externally then injected:
+Wraps a `phpseclib3\Net\SFTP` connection. The consumer constructs the client, verifies the server's host key,
+then authenticates and injects the connection. Obtain the expected key through a trusted channel before
+connecting. Store it in the same `algorithm base64-key` format returned by `getServerPublicHostKey()`.
+Never use the key from the current connection as the trusted value.
 
 ```php-inline
-use phpseclib3\Net\SFTP;
 use Fight\Common\Adapter\FileTransfer\Sftp\SftpFileTransport;
+use phpseclib3\Net\SFTP;
 
-$sftp = new SFTP('sftp.example.com');
-$sftp->login('user', 'password');
+$sftp = new SFTP($host);
+$serverHostKey = $sftp->getServerPublicHostKey();
+if (!is_string($serverHostKey) || !hash_equals($trustedHostKey, $serverHostKey)) {
+    throw new RuntimeException('SFTP host key could not be verified');
+}
+
+if (!$sftp->login($username, $password)) {
+    throw new RuntimeException('SFTP authentication failed');
+}
 
 $fileTransport = new SftpFileTransport($sftp);
 ```
+
+An unavailable or mismatched key, including an exception during key lookup, stops setup before `login()`.
 
 `readDirectory()` uses `SFTP::rawlist()` and maps phpseclib's numeric type codes to
 `ResourceType` values (1 → FILE, 2 → DIR, 3 → LINK, anything else → UNKNOWN).
@@ -234,6 +245,9 @@ consumer-owned spy when a test must assert the path or contents sent.
 
 ## Symfony Configuration
 
+Implement `App\FileTransfer\SftpConnectionFactory::connect()` in the consuming application. It must verify the
+host key before login, as above, and return the authenticated `SFTP` client rather than the transport wrapper.
+
 ```yaml
 # config/packages/common_file_transfer.yaml
 
@@ -244,10 +258,8 @@ services:
 
     # --- SFTP ---
     phpseclib3\Net\SFTP:
-        factory: ['phpseclib3\Net\SFTP', 'new']
-        arguments: ['%env(SFTP_HOST)%']
-        calls:
-            - [login, ['%env(SFTP_USER)%', '%env(SFTP_PASSWORD)%']]
+        factory: ['@App\FileTransfer\SftpConnectionFactory', 'connect']
+        arguments: ['%env(SFTP_HOST)%', '%env(SFTP_HOST_KEY)%', '%env(SFTP_USER)%', '%env(SFTP_PASSWORD)%']
 
     Fight\Common\Adapter\FileTransfer\Sftp\SftpFileTransport:
         arguments:

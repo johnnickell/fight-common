@@ -14,6 +14,7 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use Mockery;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use RuntimeException;
 
 #[CoversClass(QueryPipeline::class)]
 class QueryPipelineTest extends UnitTestCase
@@ -64,18 +65,31 @@ class QueryPipelineTest extends UnitTestCase
         self::assertSame($result, $actual);
     }
 
-    public function test_that_dispatch_resets_results_after_returning(): void
+    public function test_that_nested_dispatch_propagates_failure_without_losing_the_outer_result(): void
     {
-        /** @var MockInterface|QueryBus $queryBus */
+        $outerMessage = QueryMessage::create(new SamplePipelineQuery());
+        $innerMessage = QueryMessage::create(new SamplePipelineQuery());
+        $handlerFailure = new RuntimeException('Inner handler failed');
         $queryBus = $this->mock(QueryBus::class);
-        $queryBus->shouldReceive('dispatch')->andReturn('result');
-
+        $queryBus->shouldReceive('dispatch')->once()->with($outerMessage)->andReturn('outer result');
+        $queryBus->shouldReceive('dispatch')->once()->with($innerMessage)->andThrow($handlerFailure);
         $pipeline = new QueryPipeline($queryBus);
-        $pipeline->dispatch(QueryMessage::create(new SamplePipelineQuery()));
+        $filter = $this->mock(QueryFilter::class);
+        $pipeline->addFilter($filter);
+        $filter->shouldReceive('process')->once()->with($innerMessage, Mockery::type('callable'))
+            ->andReturnUsing(static fn(QueryMessage $message, callable $next) => $next($message));
+        $filter->shouldReceive('process')->once()->with($outerMessage, Mockery::type('callable'))
+            ->andReturnUsing(static function (QueryMessage $message, callable $next) use ($pipeline, $innerMessage, $handlerFailure): void {
+                $next($message);
+                try {
+                    $pipeline->dispatch($innerMessage);
+                    self::fail('Expected the inner handler failure');
+                } catch (RuntimeException $failure) {
+                    self::assertSame($handlerFailure, $failure);
+                }
+            });
 
-        $second = $pipeline->dispatch(QueryMessage::create(new SamplePipelineQuery()));
-
-        self::assertSame('result', $second);
+        self::assertSame('outer result', $pipeline->dispatch($outerMessage));
     }
 
     public function test_that_process_dispatches_the_original_envelope_to_the_inner_bus(): void
@@ -152,6 +166,35 @@ class QueryPipelineTest extends UnitTestCase
         $pipeline->dispatch(QueryMessage::create(new SamplePipelineQuery()));
 
         self::assertSame(['second', 'first', 'bus'], $calls);
+    }
+
+    public function test_that_nested_dispatch_keeps_the_filters_and_results_separate(): void
+    {
+        $outerMessage = QueryMessage::create(new SamplePipelineQuery());
+        $innerMessage = QueryMessage::create(new SamplePipelineQuery());
+        $queryBus = $this->mock(QueryBus::class);
+        $pipeline = new QueryPipeline($queryBus);
+        $remainingFilter = $this->mock(QueryFilter::class);
+        $nestedFilter = $this->mock(QueryFilter::class);
+        $pipeline->addFilter($remainingFilter);
+        $pipeline->addFilter($nestedFilter);
+
+        $continue = static fn(QueryMessage $message, callable $next) => $next($message);
+        $nestedFilter->shouldReceive('process')->once()->with($outerMessage, Mockery::type('callable'))
+            ->globally()->ordered()->andReturnUsing(static function (QueryMessage $message, callable $next) use ($pipeline, $innerMessage): void {
+                self::assertSame('inner result', $pipeline->dispatch($innerMessage));
+                $next($message);
+            });
+        $nestedFilter->shouldReceive('process')->once()->with($innerMessage, Mockery::type('callable'))
+            ->globally()->ordered()->andReturnUsing($continue);
+        $remainingFilter->shouldReceive('process')->once()->with($innerMessage, Mockery::type('callable'))
+            ->globally()->ordered()->andReturnUsing($continue);
+        $queryBus->shouldReceive('dispatch')->once()->with($innerMessage)->globally()->ordered()->andReturn('inner result');
+        $remainingFilter->shouldReceive('process')->once()->with($outerMessage, Mockery::type('callable'))
+            ->globally()->ordered()->andReturnUsing($continue);
+        $queryBus->shouldReceive('dispatch')->once()->with($outerMessage)->globally()->ordered()->andReturn('outer result');
+
+        self::assertSame('outer result', $pipeline->dispatch($outerMessage));
     }
 }
 

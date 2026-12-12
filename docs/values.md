@@ -21,6 +21,25 @@ The recommended way to construct value objects is via the helper functions in `F
 Sections show helpers where available and named factories; the IP, phone, calendar/local-time and Duration values have no helpers.
 WeekDay is a native enum, not a ValueObject.
 
+### Base64URL helpers
+
+`Fight\Common\Domain\base64_url_encode($bytes)` encodes arbitrary bytes using the RFC 4648 URL-safe
+alphabet (`-` and `_` instead of `+` and `/`) and omits padding. `base64_url_decode($encoded)` returns the original
+bytes, including an empty string for empty input. It accepts canonical text with no padding or exactly the padding
+needed by the final group. It returns `false` for malformed input, including whitespace, standard Base64 alphabet
+substitutions, partial or extra padding, impossible lengths, and nonzero unused bits in the final character. Check
+for `false` explicitly so a valid empty result is not treated as an error.
+
+```php-inline
+use function Fight\Common\Domain\base64_url_encode;
+
+$encoded = base64_url_encode('fo'); // "Zm8"
+```
+
+For example, `f` encodes as `Zg` and `fo` as `Zm8`; `Zg==` and `Zm8=` also decode successfully. The bytes
+`"\xfb\xff\0\x80"` encode as `-_8AgA`. Do not substitute these helpers for standard Base64 or for a protocol's
+own grammar, size, or integrity checks. Base64URL is an encoding, not encryption or authentication.
+
 ---
 
 ## Table of Contents
@@ -297,7 +316,7 @@ serializers on reads. Legacy associative text decoding/encoding collapses `{}` t
 and `1.0` to `1`. These limitations explain why snapshot reconstruction has its own factory; they are not repaired or
 silently replaced. Existing StrictJson/MCP semantics remain independent and unchanged.
 
-Both canonical and deprecated Doctrine `JsonObjectDataType` identities write a snapshot via its captured string.
+The canonical Doctrine `JsonObjectDataType` writes a snapshot via its captured string.
 Hydration from database text still calls legacy `fromString()`: it does **not** restore snapshot mode or faithfully
 round-trip all snapshot shapes/numeric representations. Applications needing snapshot restoration must explicitly
 use the snapshot-aware text boundary in their own composition; no automatic Doctrine opt-in, persisted-data rewrite
@@ -870,15 +889,27 @@ An abstract base class for entity identity types. Wraps a `Uuid` under the hood 
 
 ### Creating a Typed Identity
 
-To create an identity for a domain entity, extend `UniqueId` with no additional code:
+For a UUID-backed domain entity, put its typed ID beside the aggregate. For example, create `UserId.php` in
+its Domain namespace. Keep the class `final readonly`; it needs no members of its own.
 
-```php-inline
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Accounts\User;
+
 use Fight\Common\Domain\Identity\UniqueId;
 
-final readonly class UserId extends UniqueId {}
+/**
+ * Class UserId
+ */
+final readonly class UserId extends UniqueId
+{
+}
 ```
 
-That is all that is needed. The `UserId` class automatically inherits:
+The `UserId` class inherits:
 
 ```php-inline
 // Generate a new ID

@@ -130,7 +130,7 @@ overall N/A, plus every required acceptance check. A green build alone is insuff
 records this administrative closeout; Review/QA publish reports without changing planning. Record publication,
 merge, release and deployment separately; done grants none of those authorities.
 
-This prospective rule was approved in [TASK-00172](tasks/00172-TASK.md). Preserve historical implementation-complete
+This prospective rule was approved in [TASK-00172](tasks/archive/00172-TASK.md). Preserve historical implementation-complete
 statuses and reports under their original policy; do not mass-reopen or infer current acceptance from old `done`.
 The [Delivery contract](../docs/engineering/standards/Delivery.md#acceptance-and-administrative-closeout) separates
 accepted content from administrative metadata and any required final-head delivery checks.
@@ -222,7 +222,8 @@ Recommendations never invoke a workflow. The TASK Board still owns execution ord
 ## Archive operation
 
 Archive only on an explicit request, never as a completion side effect. Use the owning tool rather than moving
-records by hand; inspect its dry run before applying it:
+records by hand; inspect its dry run before applying it. Both modes use the same
+[offline PHP runtime selection](../docs/engineering/LOCAL_TOOLING.md#offline-planning) as `planning-check`:
 
 | Operation | Command shape | Destination |
 |---|---|---|
@@ -233,15 +234,21 @@ records by hand; inspect its dry run before applying it:
 
 A selected TASK must be terminal. TICKETs additionally require all children terminal; EPICs require all TICKETs
 terminal. A Wayfinder map must be Closed with all decisions Closed, no frontier, and a linked implementation
-handoff. Archive moves preserve records, repair local Markdown references, and refresh generated views.
+handoff. Apply checks the resulting planning tree before moving files, then rebases affected destinations in
+tracked and unignored Markdown and refreshes affected views in the same PHP process. It preserves fragments
+and uses the same text replacement as the Python command: matching examples in code or comments can change,
+and titled links are not supported. See the [accepted matching rules](tasks/00317-TASK.md#accepted-decision-markdown-replacement-follows-the-python-baseline).
+Apply refuses writes to ignored untracked files or unrelated views. If a parent needs completion or an unrelated
+view is stale, handle that separately with `./bin/planning-check --write`.
 
 ## Branches and completion
 
 New TASK branches use `feature/task-NNNNN-<slug>` from `develop`, and PR titles use
 `TASK-NNNNN — <TASK title>`. Preserve established branch/PR identities without retrospective renaming; release and
 patch conventions remain unchanged. Never commit directly to `develop` or `main`. Choose the main checkout or an
-isolated worktree with the user outside `.runs/`. Ignored `.runs/worktrees/` coordination scratch, `.runs/notes/`, `.runs/handoffs/`, `.runs/reviews/`, and
-`.runs/archive/` hold local execution material. Use the prospective [evidence layout](agents/shared-workflows.md#ignored-evidence)
+isolated worktree with the user. Create new source worktrees at `<repo_path>/.runs/worktrees/<slug>/`, where
+`repo_path` is the canonical base checkout resolved through Git metadata; preserve existing registered paths.
+Ignored `.runs/notes/`, `.runs/handoffs/`, `.runs/reviews/`, and `.runs/archive/` hold local execution evidence. Use the prospective [evidence layout](agents/shared-workflows.md#ignored-evidence)
 for Build coordination, task runs and canonical QA reports; do not migrate historical evidence implicitly.
 [Review](../docs/engineering/standards/Review.md) and [QA](../docs/engineering/standards/QA.md) own their independent
 base-worktree reports. Durable requirements and outcomes belong in planning records.

@@ -25,8 +25,14 @@ final readonly class DoctrineTransactionalUnitOfWork implements TransactionalUni
      */
     public function commitTransactional(callable $operation): mixed
     {
-        if ($this->entityManager->getConnection()->isTransactionActive()) {
+        $connection = $this->entityManager->getConnection();
+        if ($connection->isTransactionActive()) {
             throw new LogicException('Nested transactional execution is not supported.');
+        }
+
+        // DBAL otherwise auto-starts an outer transaction while establishing a lazy connection.
+        if (!$connection->isAutoCommit()) {
+            throw new LogicException('DBAL auto-commit-off transaction composition is not supported.');
         }
 
         return $this->entityManager->wrapInTransaction($operation);

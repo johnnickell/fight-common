@@ -31,7 +31,7 @@ final readonly class SupplyTaskInput implements Command
         $responses = StrictJson::fromData($responses, 32);
         if (
             !$responses->isObject() || count($responses->properties()) > 64
-            || strlen($responses->toString()) > self::MAX_BYTES
+            || self::responseBytes($responses) > self::MAX_BYTES
         ) {
             throw new DomainException('Invalid Task input response envelope.');
         }
@@ -67,5 +67,19 @@ final readonly class SupplyTaskInput implements Command
             'caller'    => $this->caller,
             'responses' => $this->responses
         ];
+    }
+
+    /**
+     * Counts response bytes without rounding floats
+     */
+    private static function responseBytes(StrictJson $responses): int
+    {
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '-1');
+        try {
+            return strlen($responses->toString());
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
     }
 }

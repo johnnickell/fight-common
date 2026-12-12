@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Fight\Common\Application\Mcp\Task;
 
+use Closure;
 use DateTimeImmutable;
-use Fight\Common\Application\Mcp\Capability\McpCapability;
+use Fight\Common\Application\Mcp\Capability\McpMetadataAwareCapability;
 use Fight\Common\Application\Mcp\Protocol\Exception\McpProtocolException;
+use Fight\Common\Application\Mcp\Protocol\McpJsonResponse;
 use Fight\Common\Application\Mcp\Protocol\McpProtocolError;
 use Fight\Common\Application\Mcp\Protocol\McpRequest;
 use Fight\Common\Application\Mcp\Protocol\McpResult;
@@ -21,7 +23,7 @@ use Fight\Common\Domain\Value\Basic\StrictJson;
 /**
  * Class McpTasks
  */
-final readonly class McpTasks implements McpCapability
+final readonly class McpTasks implements McpMetadataAwareCapability
 {
     public const string EXTENSION = 'io.modelcontextprotocol/tasks';
     public const int MAX_RESPONSE_BYTES = 65536;
@@ -103,28 +105,20 @@ final readonly class McpTasks implements McpCapability
      */
     public function handle(McpRequest $request): McpResult
     {
-        $this->validate($request);
-        if ($request->method() === 'tasks/update') {
-            return $this->taskInput->handle($request)->withResponseLimit($this->maxResponseBytes);
-        }
+        return $this->dispatch($request);
+    }
 
-        if ($request->method() === 'tasks/cancel') {
-            return $this->taskCancellation->handle($request)->withResponseLimit($this->maxResponseBytes);
-        }
-
-        $parameters = $request->parameters();
-        if (count($parameters) !== 1 || !is_string($parameters['taskId'] ?? null)) {
-            throw new McpProtocolException(McpProtocolError::invalidParams(), $request->id());
-        }
-
-        try {
-            $taskId = TaskId::fromString($parameters['taskId']);
-        } catch (DomainException) {
-            throw new McpProtocolException(McpProtocolError::invalidParams(), $request->id());
-        }
-
-        return McpResult::complete($this->project($this->read($taskId), true))
-            ->withResponseLimit($this->maxResponseBytes);
+    /**
+     * @inheritDoc
+     */
+    public function handleWithMetadata(McpRequest $request, array $metadata): McpResult
+    {
+        return $this->dispatch($request, function (McpResult $acknowledgment) use ($request, $metadata): void {
+            McpJsonResponse::success(
+                $request->id(),
+                $acknowledgment->withResponseLimit($this->maxResponseBytes)->withMetadata($metadata)
+            );
+        });
     }
 
     /**
@@ -154,6 +148,37 @@ final readonly class McpTasks implements McpCapability
         $this->validateView($view, $taskId);
 
         return $this->project($view, true);
+    }
+
+    /**
+     * Dispatches the negotiated Task method with the serving acknowledgment check when available
+     *
+     * @phpstan-param (Closure(McpResult): void)|null $preflight
+     */
+    private function dispatch(McpRequest $request, ?Closure $preflight = null): McpResult
+    {
+        $this->validate($request);
+        if ($request->method() === 'tasks/update') {
+            return $this->taskInput->handle($request, $preflight)->withResponseLimit($this->maxResponseBytes);
+        }
+
+        if ($request->method() === 'tasks/cancel') {
+            return $this->taskCancellation->handle($request, $preflight)->withResponseLimit($this->maxResponseBytes);
+        }
+
+        $parameters = $request->parameters();
+        if (count($parameters) !== 1 || !is_string($parameters['taskId'] ?? null)) {
+            throw new McpProtocolException(McpProtocolError::invalidParams(), $request->id());
+        }
+
+        try {
+            $taskId = TaskId::fromString($parameters['taskId']);
+        } catch (DomainException) {
+            throw new McpProtocolException(McpProtocolError::invalidParams(), $request->id());
+        }
+
+        return McpResult::complete($this->project($this->read($taskId), true))
+            ->withResponseLimit($this->maxResponseBytes);
     }
 
     /**

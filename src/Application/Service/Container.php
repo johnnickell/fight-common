@@ -25,16 +25,20 @@ final class Container implements ArrayAccess, ContainerInterface
     private array $parameters = [];
 
     /**
-     * Sets a service factory (returns the same instance on each call)
+     * Sets a service factory whose first successful result is cached
      */
     public function set(string $id, callable $factory): void
     {
         $this->factories[$id] = function (Container $container) use ($factory) {
-            static $instance;
+            static $initialized = false;
+            static $result;
 
-            $instance ??= $factory($container);
+            if (!$initialized) {
+                $result = $factory($container);
+                $initialized = true;
+            }
 
-            return $instance;
+            return $result;
         };
     }
 
@@ -79,7 +83,7 @@ final class Container implements ArrayAccess, ContainerInterface
      */
     public function getParameter(string $id, mixed $default = null): mixed
     {
-        return $this->parameters[$id] ?? $default;
+        return $this->hasParameter($id) ? $this->parameters[$id] : $default;
     }
 
     /**

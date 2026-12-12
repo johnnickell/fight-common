@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\Messaging\Serializer;
 
 use stdClass;
-use Fight\Common\Adapter\Messaging\Serializer\SymfonyMessageSerializer;
+use Fight\Common\Adapter\Messaging\Symfony\Serializer\SymfonyMessageSerializer;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Application\Serialization\JsonSerializer;
@@ -60,12 +60,13 @@ class SymfonyMessageSerializerTest extends UnitTestCase
         self::assertArrayHasKey('X-Message-Stamp-BusNameStamp', $encoded['headers']);
     }
 
-    public function test_that_decode_returns_envelope_with_message_and_stamps(): void
+    public function test_that_decode_preserves_message_and_stamps_with_extra_transport_metadata(): void
     {
         $message = CommandMessage::create(new SampleCommand('round-trip'));
         $originalEnvelope = new Envelope($message, [new BusNameStamp('test_bus')]);
 
         $encoded = $this->serializer->encode($originalEnvelope);
+        $encoded['extra'] = ['transport' => 'local'];
         $decodedEnvelope = $this->serializer->decode($encoded);
 
         $decodedMessage = $decodedEnvelope->getMessage();

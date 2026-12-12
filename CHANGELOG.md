@@ -7,6 +7,88 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-12
+
+For the cutover, rollback and public API changes, see the [v1.5.3 to v2.0 upgrade guide](UPGRADE.md).
+
+### Changed
+
+- **2.0 upgrade — CodeIgniter Queue (breaking):** Queued command and event envelopes preserve exact numeric
+  values and types. Payload and metadata accept only nested arrays and JSON scalars; convert objects before
+  submission. 2.0 workers cannot read old jobs. Before switching, pause submissions and use the old version
+  to drain pending jobs and resolve failed jobs and retries. Do not mix old and new producers or workers on
+  the same queue. For MySQL database queues, the consuming application must widen both `queue_jobs.payload`
+  and `queue_jobs_failed.payload` to at least `MEDIUMTEXT` before enabling upgraded writes. Keep existing
+  `MEDIUMTEXT` and `LONGTEXT` columns. See the [queue upgrade steps](docs/messaging.md#codeigniter-queue-capability-delegation).
+- **2.0 upgrade — DBAL Event Sourcing (breaking on Oracle MySQL):** Oracle MySQL 8.4+ is required. Six
+  identity columns use `utf8mb4_0900_bin` so case, accents and trailing spaces remain distinct. For existing
+  tables, stop writers and workers, verify a backup and check for identities or diagnostics affected by the
+  old comparison. Follow both procedures in the [upgrade guide](UPGRADE.md#oracle-mysql-event-sourcing-identity-migration),
+  including the two publication-failure tables and their foreign key. `install()` does not upgrade existing
+  columns. MariaDB and other backends keep their existing comparisons.
+- **2.0 upgrade — OAuth:** After successful authentication and identity handoff, downstream handlers receive
+  the request without the `Authorization` header. Use the validated identity instead of rereading the token.
+  See the [OAuth upgrade notes](UPGRADE.md#oauth-and-safe-http-properties).
+- **2.0 upgrade — Scheduler dates (breaking):** Invalid or noncanonical one-off `Y-m-d H:i:s` schedules
+  are rejected instead of being silently adjusted. An invalid enabled schedule aborts the current run
+  before later jobs are checked, even if they are due. Jobs that already ran are not undone. Check and correct
+  existing one-off schedules before switching. Valid schedules still match by local minute. See the
+  [Scheduler schedule formats](docs/scheduler.md#schedule-formats)
+  and [upgrade steps](UPGRADE.md#scheduler).
+- **2.0 upgrade — Scheduler timeouts:** The built-in Symfony runner requires the Linux launcher for timed
+  shell jobs. It refuses to launch them on unsupported hosts or with a custom Symfony process factory.
+  This timeout restriction does not apply to PHP callables. See the [Scheduler guide](docs/scheduler.md#locking).
+- **2.0 upgrade — repository pagination (breaking):** `Pagination` and `ResultSet` constructors enforce
+  the same bounds as their `strict()` factories. See the [repository changes](UPGRADE.md#repositories-and-doctrine).
+
+- **Breaking in v2.0:** Durable Task storage preserves numeric values and types on new writes, and new
+  creation and transition digests match exact retries regardless of the worker's PHP precision setting.
+  Older snapshots remain readable without migration, but previously rounded digits cannot be recovered.
+  Against an older digest, an identical retry can conflict if the number is encoded differently, even
+  when the stored value is exact. A changed retry can be accepted as a no-op if it matches the old rounded
+  value. Old rows and digests written with `serialize_precision=-1` keep their representation. See the
+  [Durable Task retry rules](docs/durable-tasks.md#state-concurrency-and-retries).
+
+### Added
+
+- Strict, unpadded Base64URL helpers for callers that need URL-safe encoding. Existing encodings do not change.
+
+### Fixed
+
+- Durable Task input writes use one decision time for retention and input expiry. Retained input bounds and
+  form comparisons no longer depend on the PHP worker's `serialize_precision` setting.
+- DBAL event publication rejects a recorder connection in a caller-owned transaction or with auto-commit
+  disabled, so the cursor cannot advance past failure diagnostics that have not committed.
+- The Guzzle PSR-18 adapter returns valid HTTP error responses instead of throwing. Cache adapters report
+  mutation failures, and the PHP and Blade adapters isolate template renders.
+
+### Removed
+
+- **2.0 upgrade — deprecated public contracts:** Removed deprecated declarations, public property reads,
+  default table constants and legacy Scheduler construction. Follow the [upgrade guide](UPGRADE.md) and
+  [removal inventory](docs/maintenance/v2-removal-inventory.md) for replacements and consumer preparation.
+  The legacy AI webhook flow has no drop-in replacement.
+
+## [1.5.3] - 2026-12-03
+
+### Fixed
+
+- Release certification stops if Git cannot verify a clean checkout before certification or before finalizing the handoff. It also refuses to finalize if HEAD no longer matches the recorded candidate.
+- Stabilized the native HTTP subscription and Task delivery fixtures without changing the library API or dependencies.
+
+## [1.5.2] - 2026-12-02
+
+### Fixed
+
+- Improved signed-request validation on the 1.5 line while preserving existing caller and error contracts.
+- Aligned the Symfony Messenger serializer's internal type documentation with the supported envelope. Runtime behavior is unchanged.
+
+## [1.5.1] - 2026-11-13
+
+### Security
+
+- Corrected execution-inspection permissions. Activity grants now constrain activity-derived counts, usage, freshness, ordering and phase model projections, not just activity browsing. Restricted callers can see lower totals or fewer models; custom readers must enforce the corrected visibility contract. Public signatures, wire shapes and schema are unchanged. No schema migration is required.
+
 ## [1.5.0] - 2026-11-09
 
 Initial preparation was on 2026-11-07; these notes were refreshed on 2026-11-09 before publication.
@@ -471,7 +553,11 @@ for exact limits and composition requirements.
 - PHP 8.5+ required
 - PSR-3, PSR-6, PSR-7, PSR-11, PSR-17, PSR-18 interface compliance
 
-[Unreleased]: https://github.com/johnnickell/fight-common/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/johnnickell/fight-common/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/johnnickell/fight-common/compare/v1.5.3...v2.0.0
+[1.5.3]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.3
+[1.5.2]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.2
+[1.5.1]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.1
 [1.5.0]: https://github.com/johnnickell/fight-common/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/johnnickell/fight-common/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/johnnickell/fight-common/compare/v1.4.0...v1.4.1

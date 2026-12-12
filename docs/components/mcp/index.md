@@ -59,18 +59,16 @@ atlas_local_contents:
 
 Read released MCP limit values through typed property-name getters such as `maxBytes()`, `maxDepth()`,
 `pageSize()` and `maxResultBytes()`. Skill members likewise expose `path()`, `bytes()`, `mimeType()`, `text()`
-and `digest()`. Their old public readonly properties remain supported; documentation-only deprecation is
-first shipped in released v1.5.0;
-see the [complete getter migration and release window](../../maintenance/public-property-getters.md).
-No budget, validation or wire representation changes with getter adoption.
+and `digest()`. The [getter migration map](../../maintenance/v2-removal-inventory.md#readonly-property-reads)
+lists the removed reads and saved-data checks. Budgets, validation and explicit wire projections are unchanged.
 
 ## Ownership
 
 Concrete shared-Query inspection Tools are presentation adapters under `Adapter\Mcp\Tool\{Aggregate}`;
 aggregate handlers and ports remain directly under `Application\Mcp\{Aggregate}`. MCP persistence uses
 `Adapter\Mcp\Persistence\{Aggregate}\Dbal`, with genuinely cross-aggregate execution support under
-`Persistence\Execution\Dbal`. These direct never-released moves do not move the generic protocol engine,
-HTTP integrations or released foundation compatibility owners. See the
+`Persistence\Execution\Dbal`. This aggregate alignment is separate from the foundation and HTTP
+adapter moves. See the
 [complete aggregate migration map](../../mcp-namespaces.md#approved-aggregate-alignment-target).
 
 `Application\Mcp` implements framework-neutral MCP `2026-07-28` semantics. It decodes a JSON-RPC request,
@@ -84,10 +82,9 @@ principal, or make an authorization decision.
 percent-encoding and Base64 rules. Both live under `Fight\Common\Application\Mcp\Protocol` and move directly
 as untagged internals, without root aliases or deprecations. Public foundation imports now use `Capability`,
 `Protocol` (including `Protocol\Exception`), `Http` and `Tool`; `McpResponder` and `McpDiagnostics` remain at root.
-The 17 relocated root spellings remain functional; documentation-only deprecation first shipped in
-released v1.5.0. Canonical aliases preserve
-released runtime identities, both consumer type directions and saved values; see the
-[complete foundation migration map](../../maintenance/mcp-foundation-namespaces.md).
+The 17 old root spellings are removed. The canonical names now own the actual declarations. See the
+[foundation migration map](../../maintenance/v2-removal-inventory.md#mcp-foundation-declaration-moves)
+for old imports, literal container IDs and saved PHP objects that need pre-upgrade work.
 Neither collaborator is a consumer validator API or an additional composition step. This extraction preserves
 accepted/rejected inputs, open objects and schema-permitted empty strings;
 metadata remains neither credentials nor authorization. Decoder byte/depth limits and usable error IDs remain
@@ -1136,22 +1133,13 @@ Paths below omit the common `Fight\Common\` prefix.
 | `Adapter\Http\Symfony\McpResponseFactory` | `Adapter\Mcp\Symfony\McpResponseFactory` |
 | `Adapter\Http\CodeIgniter\McpResponse` | `Adapter\Mcp\CodeIgniter\McpResponse` |
 
-All nine deprecated names remain functional throughout 1.x, with PHPDoc/documentation-only deprecation and no
-runtime notices. Their first deprecation shipped in released v1.5.0; removal requires separate
-future-major authorization and at least one actually released minor of deprecation. Existing consumers need not change immediately. Native Symfony
-responses remain usable by Laravel; no extra Laravel adapter or container auto-registration is introduced.
+All nine deprecated spellings shipped in v1.5.0 and are now removed. The canonical adapters do not promise
+consumer inheritance. Convert or drain trusted old native `McpOrigin` objects before upgrading; the normalized
+origin text retains its meaning. Native Symfony responses remain usable by Laravel; no extra Laravel adapter or
+automatic container registration is introduced.
 
-Eight legacy classes are final compatibility subclasses of their canonical implementations. The canonical parents
-are non-final only to preserve these released names; consumer inheritance is **not** a promised extension point.
-`McpOrigin` instead retains an explicit final legacy value implementation: validation delegates to the final canonical
-value while its factory still returns the old concrete class and preserves its original serialized private value.
-The old and canonical Origin values are distinct classes with the same normalized text, not interchangeable type aliases.
-Private serialization of service graphs is not a migration format or a new compatibility promise.
-
-The internal `McpEventStream` and `McpRequestBodyReader` move directly to `Adapter\Mcp\Http`. Their old names carry
-no public compatibility promise. The manifest adds nine public names without removing the nine released public
-names; the two helpers remain internal. This relocation adds no protocol methods, dependencies, permission policy,
-transaction guarantee or consumer runtime qualification. Existing product contracts and release probes remain intact.
+`McpEventStream` and `McpRequestBodyReader` remain internal to `Adapter\Mcp\Http`. The migration adds no protocol
+methods, dependencies, permission policy or transaction guarantee.
 
 ## Guarded HTTP
 
@@ -1165,9 +1153,10 @@ Origin policy or invocation guard.
 
 The handler checks a supplied Origin before reading the body, on every method. Next it checks POST, `Accept`,
 and JSON content type; reads and decodes within finite budgets; validates the complete mirror set; checks the supported version; asks
-the invocation guard; and only then invokes a capability. Tool mirror selection performs only metadata lookup and
-availability before custom-header comparison; it does not validate arguments or execute the Tool. Invocation
-reevaluates current availability after the guard rather than caching an earlier authorization decision.
+the invocation guard; and only then invokes a capability. Denial prevents direct and streamed dispatch: the
+Tool does not run and no stream starts. Capability lookup and mirror validation may run before denial but must
+not invoke the Tool or change application state. Tool mirror selection checks only metadata and availability,
+not arguments. Invocation reevaluates current availability after the guard rather than caching an earlier decision.
 `server/discover` passes through the same safeguards.
 
 | Outcome | HTTP status | Representation |
@@ -1263,6 +1252,28 @@ quotas do not replace byte/depth bounds; none of these mechanics grants authoriz
 including no-read early rejection, exactly-at-limit Unicode input, excess bodies, partial-read failure and unchanged
 mirror/guard enforcement. These are package-owned scenarios, not a new blanket MCP conformance or upstream-I/O claim.
 
+### Signed MCP request bodies
+
+For a consumer-owned route using [HMAC request verification](../auth/index.md#hmacauthenticator),
+prepare the complete body **before** calling `HmacAuthenticator`:
+
+1. Enforce the route's byte budget on the actual encoded body at ingress, no higher than the MCP decoder's
+   `McpRequestLimits::maxBytes()`. When reading the body yourself, read in bounded chunks, up to the budget
+   plus one byte. Return an empty **413** on excess before verification; do not drain, truncate, or trust
+   `Content-Length` as proof of size. Reject incomplete or unreadable input before verification as well.
+2. Give verification and MCP the same complete bytes. Rewind a bounded, seekable body to its start, or copy
+   a non-seekable body from its start while enforcing the budget and attach a seekable stream containing the
+   exact copy to the PSR-7 request. Do not decode and re-encode the JSON. If you cannot supply a complete,
+   replayable body within budget, reject the request before calling the verifier.
+3. Verify the prepared request with the existing HMAC and nonce checks. Only after verification succeeds,
+   pass that prepared request to `McpRequestHandler`. Its byte/depth checks and the consumer's authorization
+   still apply. Do not log the signed body or credentials.
+
+Passing an unprepared non-seekable body through both components is unsupported: verification can read the
+stream to the end and consume the nonce, leaving no complete body for MCP to parse. The handler's own byte
+check runs too late to protect the verifier. `SignedMcpBodyJourneyTest` exercises the bounded-copy option with
+real signing and verification and the real MCP handler.
+
 ### Origins, guards, and diagnostics
 
 `ExactMcpOriginPolicy` canonicalizes configured HTTP/HTTPS origins with `McpOrigin::fromString()`: scheme/host case,
@@ -1297,9 +1308,10 @@ cannot be repaired by the package. Values and JSON property names remain case-se
   For example, `['arguments', 'account', 'region']` and `Region` mirror into `Mcp-Param-Region`. Only object properties
   are traversed, never array items. A null or absent path requires omission; a present non-null value requires a
   matching header. Case-insensitive declaration collisions are composition errors.
-- Strings, booleans (`true`/`false`), and JavaScript-safe integers are supported. Integer comparison is exact and
-  numerical, including equivalent decimal/exponent forms, without floating-point rounding of header values.
-  Non-integral numbers, unsafe integers, arrays, and objects cannot be mirrored.
+- Strings, booleans (`true`/`false`), and JavaScript-safe integers are supported. Integer mirrors compare the
+  decoded body value, not the original JSON number text. Equivalent decimal and exponent forms in headers
+  are compared exactly, without floating-point rounding. Non-integral numbers, unsafe integers, arrays, and
+  objects cannot be mirrored.
 - Non-ASCII, control-bearing, or edge-whitespace strings require the case-sensitive `=?base64?...?=` UTF-8 sentinel.
   Literal sentinel-shaped strings must themselves be encoded. Decoding requires valid canonical Base64 and UTF-8;
   malformed encodings fail closed. Plain values permit only visible ASCII, internal spaces and horizontal tabs.

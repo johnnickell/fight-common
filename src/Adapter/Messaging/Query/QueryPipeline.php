@@ -24,7 +24,7 @@ final class QueryPipeline implements QueryBus, QueryFilter
      * @var LinkedStack<object>
      */
     private ?LinkedStack $executionStack = null;
-    private mixed $queryResult;
+    private mixed $queryResult = null;
 
     /**
      * Constructs QueryPipeline
@@ -56,13 +56,19 @@ final class QueryPipeline implements QueryBus, QueryFilter
      */
     public function dispatch(QueryMessage $queryMessage): mixed
     {
+        $previousStack = $this->executionStack;
+        $previousResult = $this->queryResult;
         $this->executionStack = clone $this->filters;
-        $this->pipe($queryMessage);
-
-        $queryResult = $this->queryResult;
         $this->queryResult = null;
 
-        return $queryResult;
+        try {
+            $this->pipe($queryMessage);
+
+            return $this->queryResult;
+        } finally {
+            $this->executionStack = $previousStack;
+            $this->queryResult = $previousResult;
+        }
     }
 
     /**

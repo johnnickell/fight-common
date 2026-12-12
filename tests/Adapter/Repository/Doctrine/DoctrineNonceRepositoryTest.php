@@ -48,17 +48,15 @@ class DoctrineNonceRepositoryTest extends UnitTestCase
         return new DoctrineNonceRepository($entityManager);
     }
 
-    public function test_that_consume_inserts_nonce_row(): void
+    public function test_that_consume_inserts_nonce_row_with_utc_expiry(): void
     {
-        $nonce = new Nonce('abc123', new DateTimeImmutable('+5 minutes'));
+        $nonce = new Nonce('abc123', new DateTimeImmutable('2026-01-02 00:15:00+09:00'));
 
         /** @var MockInterface&Connection $connection */
         $connection = $this->mock(Connection::class);
         $connection->shouldReceive('insert')
             ->once()
-            ->withArgs(fn(string $table, array $data): bool =>
-                $table === 'nonces' && $data['nonce'] === 'abc123'
-            );
+            ->with('nonces', ['nonce' => 'abc123', 'expires_at' => '2026-01-01 15:15:00']);
 
         $this->makeRepo($connection)->consume($nonce);
     }

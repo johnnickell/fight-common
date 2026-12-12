@@ -7,7 +7,6 @@ namespace Fight\Common\Adapter\Http\Symfony\EventSubscriber;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Validation\ValidationService;
 use ReflectionClass;
-use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -16,7 +15,6 @@ use Throwable;
 /**
  * Class SymfonyValidationSubscriber
  */
-#[AsEventListener(event: KernelEvents::CONTROLLER, method: 'validateControllerInput')]
 readonly class SymfonyValidationSubscriber implements EventSubscriberInterface
 {
     /**

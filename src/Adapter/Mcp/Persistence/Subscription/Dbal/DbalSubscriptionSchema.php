@@ -17,14 +17,6 @@ use RuntimeException;
 final readonly class DbalSubscriptionSchema
 {
     /**
-     * Default table names only, not the configured storage selection
-     *
-     * @deprecated Planned v1.5.0; targeted for v2.0.0 removal after the released-minor window
-     * Use DbalSubscriptionTables accessors for selected names instead
-     */
-    public const array TABLES = ['fight_mcp_subscription_state', 'fight_mcp_subscriptions'];
-
-    /**
      * Constructs DbalSubscriptionSchema
      */
     public function __construct(private DbalSubscriptionTables $tables = new DbalSubscriptionTables())
@@ -52,7 +44,8 @@ final readonly class DbalSubscriptionSchema
         }
 
         $subscriptionTable->setPrimaryKey(['registration_id']);
-        $subscriptionTable->addIndex(['expires_at'], $this->expiryIndex());
+        $subscriptionTable->addIndex(['expires_at'], $this->indexName('expiry'));
+        $subscriptionTable->addIndex(['opened_at', 'registration_id'], $this->indexName('opened'));
         if ($platform instanceof AbstractMySQLPlatform) {
             foreach ($this->selectedTables() as $name) {
                 $table = $schema->getTable($name->schemaName());
@@ -88,7 +81,7 @@ final readonly class DbalSubscriptionSchema
                         $this->tables->stateTable()->quoted($connection->getDatabasePlatform())
                     )
                 ) !== 1 || !$schemaManager->introspectTable($this->tables->subscriptionTable()->schemaName())
-                    ->hasIndex($this->expiryIndex())
+                    ->hasIndex($this->indexName('expiry'))
             ) {
                 throw new RuntimeException('Unsupported subscription schema.');
             }
@@ -121,13 +114,13 @@ final readonly class DbalSubscriptionSchema
     /**
      * Returns a coexistence-safe index name while preserving the default schema
      */
-    private function expiryIndex(): string
+    private function indexName(string $purpose): string
     {
         $tableName = $this->tables->subscriptionTable()->name();
-        if ($tableName === self::TABLES[1]) {
-            return 'fight_mcp_subscription_expiry';
+        if ($tableName === 'fight_mcp_subscriptions') {
+            return 'fight_mcp_subscription_'.$purpose;
         }
 
-        return 'mcp_subscription_expiry_'.substr(hash('sha256', $tableName), 0, 16);
+        return 'mcp_subscription_'.$purpose.'_'.substr(hash('sha256', $tableName), 0, 16);
     }
 }

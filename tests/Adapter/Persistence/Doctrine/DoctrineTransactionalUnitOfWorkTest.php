@@ -19,6 +19,7 @@ class DoctrineTransactionalUnitOfWorkTest extends TransactionalUnitOfWorkConform
     {
         $transactionActive = false;
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isAutoCommit')->andReturnTrue();
         $connection->shouldReceive('isTransactionActive')->andReturnUsing(
             static function () use (&$transactionActive): bool {
                 return $transactionActive;
@@ -54,6 +55,23 @@ class DoctrineTransactionalUnitOfWorkTest extends TransactionalUnitOfWorkConform
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Nested transactional execution is not supported.');
+        $unitOfWork->commitTransactional(static fn(): null => null);
+    }
+
+    public function test_that_commit_transactional_rejects_disabled_auto_commit(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('isTransactionActive')->once()->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->once()->andReturnFalse();
+
+        $entityManager = $this->mock(EntityManagerInterface::class);
+        $entityManager->shouldReceive('getConnection')->once()->andReturn($connection);
+        $entityManager->shouldNotReceive('wrapInTransaction');
+
+        $unitOfWork = new DoctrineTransactionalUnitOfWork($entityManager);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('DBAL auto-commit-off transaction composition is not supported.');
         $unitOfWork->commitTransactional(static fn(): null => null);
     }
 

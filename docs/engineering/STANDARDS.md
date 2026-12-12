@@ -24,7 +24,7 @@ The root [AGENTS.md](../../AGENTS.md) contains the shared policy with project-re
 | Document | SHA-256 |
 |---|---|
 | `AGENTS.md baseline` | `026dbae813a7962b104ecf5785429f24bb7dbcacd866a66cea9b9d1e7dae10db` |
-| `AGENTS.md installed` | `187248c51307fce8ba3fb3d3df24c15eaceee1c3a208f5d8aac372548984d444` |
+| `AGENTS.md installed` | `264a3d6556ec64abb766f4fcb7c61e485eb890498031c32a24600f4f908b7b6f` |
 | `standards/Architecture.md` | `82816e86ee2ec91f0b244e968eaa4c67889a63145124a5243e78a26b3780a6fb` |
 | `standards/Delivery.md` | `edea87ae0c622b604bf81bbb457d65fa563105445a98886cdb8f12d17b2010e8` |
 | `standards/Frontend.md` | `236d9fae3bd94af3a22b6158953979be04c0c8e388f62d56461579d58e9eb8ec` |
@@ -34,10 +34,10 @@ The root [AGENTS.md](../../AGENTS.md) contains the shared policy with project-re
 | `standards/PHP.md` | `b102071e4939424796e4edc20d0b46373210634189c8f024038214e0e18cf623` |
 | `standards/Planning.md` | `3977009d18e64afe804a80fa3f6dcef5ff062ea9694f890717a3b8b84bc22c66` |
 | `standards/Review.md` | `cd86ecfa4f1a9b7a73394ff14c97dbf12def59ebb3bdea084f18253be5f21277` |
-| `standards/Testing.md` | `f893cb8525d526987f0fe9f98909afff05575c29829eb4fb5814a00d39ac9519` |
+| `standards/Testing.md` | `0bfd7227dc763ec3ae08d24151f32b6db723696eacf4c19c6893c0cc68fc35dd` |
 | `standards/QA.md` | `715aa0bb9caf81c03f5949cca0c4d2cecad1cc1b82b30c1b55cd38fe111c3258` |
 | `QA_REPORT_TEMPLATE.md` | `1e71e01157b297abdfef19fc146fb18cfc36337abb1fcd984f2dd7b7bf8aa7e6` |
-| `planning/agents/shared-workflows.md` | `f1522da4c0ba1cd77839135a1fd26253bfa123d0145a9c9e96230d1b5c9ef166` |
+| `planning/agents/shared-workflows.md` | `7c48d1c4930a63dc73aa5eadd4cfee277acd62b6e0f40dd9ec2da55eb0f57e1a` |
 
 ## Project scope and unresolved work
 
@@ -51,7 +51,7 @@ Planning now distinguishes unfinished, executable and attention-needed work, wit
 
 ## Scoped compatibility exception — 2026-09-27
 
-For [TASK-00116](../../planning/tasks/00116-TASK.md), the maintainer explicitly retained DBAL 4.4 support before
+For [TASK-00116](../../planning/tasks/archive/00116-TASK.md), the maintainer explicitly retained DBAL 4.4 support before
 2.0 and separately approved the four-site constructor diagnostic exception documented in the
 [project profile](../../planning/agents/project-profile.md#approved-dbal-schema-compatibility-exception).
 This reconciles DBAL 4.5's new `@internal` annotation with the still-supported 4.4 public API. It does not change
@@ -74,7 +74,7 @@ installed skill files, hosted workflows, branch protections, release certificati
 
 ## Bounded adoption — TASK-00115
 
-[TASK-00115](../../planning/tasks/00115-TASK.md) records the maintainer-approved planning frontier, prospective TASK
+[TASK-00115](../../planning/tasks/archive/00115-TASK.md) records the maintainer-approved planning frontier, prospective TASK
 branch/PR identity, implementation-complete done, independent two-pass accept/revise review, canonical version-3
 handoff and mechanical-reconciliation provenance. This replaces the fixed dual-model percentage review contract;
 historical reports retain their original identities and meanings. Review and Testing now permit necessary reviewer
@@ -117,7 +117,7 @@ The installed Delivery digest above identifies this reviewed local amendment.
 ## Hosted CI discretion correction — 2026-10-09
 
 John explicitly corrected the project policy: a hosted green result has never been a prerequisite for human PR
-merge in Fight Common. [TASK-00146](../../planning/tasks/00146-TASK.md) aligns the project profile, ADR 0008,
+merge in Fight Common. [TASK-00146](../../planning/tasks/archive/00146-TASK.md) aligns the project profile, ADR 0008,
 release ADR 0028 and the local Testing standard. The existing Tests and Deploy Docs workflows remain useful
 independent signals; missing/failing results are disclosed with their cause, not labeled green. When current local
 acceptance and applicable QA are satisfied, land can finish its ready-for-human handoff despite optional CI
@@ -131,7 +131,7 @@ remain unchanged.
 
 ## Shared workflows and independent QA — 2026-10-20
 
-John approved [TASK-00172](../../planning/tasks/00172-TASK.md) to bind installed shared skills to Common-owned
+John approved [TASK-00172](../../planning/tasks/archive/00172-TASK.md) to bind installed shared skills to Common-owned
 policy and adopt Agent OS's independent QA contract. TASK `done` now requires independent Review acceptance and
 satisfied required QA (or justified overall N/A), in addition to implementation acceptance and required verification.
 This supersedes TASK-00115's earlier completion rule prospectively; historical statuses, approvals and reports
@@ -161,7 +161,7 @@ the installed Architecture digest above is refreshed from the prior TASK-00183 d
 
 ## Aggregate-first architecture and descriptive naming — TASK-00183
 
-John's 2026-11-02 decision in [TASK-00183](../../planning/tasks/00183-TASK.md) amends the local
+John's 2026-11-02 decision in [TASK-00183](../../planning/tasks/archive/00183-TASK.md) amends the local
 [Architecture](standards/Architecture.md#aggregate-ownership-and-namespaces) and
 [Naming](standards/Naming.md#variables-properties-and-parameters) standards. Architecture owns aggregate identity,
 repository and invariant placement, matching Application handler ownership, separate repository/transaction
@@ -178,7 +178,7 @@ conformance, independent acceptance, release or publication is asserted by this 
 
 ## No post-merge Board chore — historical 2026-10-27 checkpoint
 
-During [TASK-00166](../../planning/tasks/00166-TASK.md#latest-base-integration-and-permanent-delivery-policy), John
+During [TASK-00166](../../planning/tasks/archive/00166-TASK.md#latest-base-integration-and-permanent-delivery-policy), John
 rejected persistent merge-handoff notes and even a renamed post-merge burden, then directed that the docs be fixed.
 [The checkpoint conventions](https://github.com/johnnickell/fight-common/blob/9c66408eea782b2a975f893e0a0442e58ac2d536/planning/CONVENTIONS.md#current-delivery-handoffs) recorded the then-current Common rule: ordinary Land
 records verified PR URL and historical acceptance/publication, but creates no new delivery marker, tracked current
@@ -203,3 +203,11 @@ and independent reports, human-only merge and open-PR remote heads. No renamed q
 planning chore replaces the removed mechanism. Planning/routing stays offline; uncertainty holds the affected
 effect. No local TASK, publication or independent acceptance is created by this central repair. Current installed
 digests above identify the amended documents, not fresh upstream provider qualification.
+
+## Test clarity and coverage amendment — 2026-11-12
+
+John required 100% Unit-only line coverage and practical guidance for clear assertions, useful DTO tests,
+tautologies, focused mutation analysis and suite balance. The local Testing standard owns the policy and
+discloses current enforcement limits. Root instructions add plain-language output guidance. Existing statement
+gates, product contracts and build/cache reuse rules remain in force. Installed hashes reflect these local
+edits; source/baseline hashes and historical acceptance remain provenance, not a claim of earlier adoption.

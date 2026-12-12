@@ -7,6 +7,7 @@ namespace Fight\Common\Application\Mcp\Subscription;
 use Closure;
 use Fight\Common\Application\Mcp\McpDiagnostics;
 use Fight\Common\Application\Mcp\Notice\Data\NoticeRecoveryBatch;
+use Fight\Common\Application\Mcp\Protocol\McpTaskWireJson;
 use Fight\Common\Application\Mcp\Task\McpTasks;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Mcp\Notice\Notice;
@@ -159,6 +160,7 @@ final class McpSubscriptionExecution
                 $this->disclose($subscriber, $states, function () use (
                     $write,
                     $accepted,
+                    $subscriber,
                     $id,
                     $owner,
                     $deadline,
@@ -170,6 +172,20 @@ final class McpSubscriptionExecution
 
                     if ($this->taskCapability !== null) {
                         $this->renew($id, $owner);
+                        if ($this->shouldStop($deadline)) {
+                            return;
+                        }
+
+                        // The guard protects Task state; tracking may change independent signal grants.
+                        $acceptedGenericFilters = $this->requested->accepted(
+                            array_values(array_diff($this->supported, ['taskIds'])),
+                            $this->subscriptionAdmission,
+                            $subscriber
+                        );
+                        $this->requireFreshness();
+                        if ($acceptedGenericFilters !== array_diff_key($accepted, ['taskIds' => true])) {
+                            throw new RuntimeException('Subscription permission changed during opening.');
+                        }
                     }
 
                     if (!$this->shouldStop($deadline)) {
@@ -263,7 +279,7 @@ final class McpSubscriptionExecution
                             if (
                                 $write($this->frame([
                                     'jsonrpc' => '2.0', 'method' => 'notifications/tasks', 'params' => $state
-                                ]))
+                                ], preserveTaskNumbers: true))
                             ) {
                                 $revisions[$taskId] = $revision;
                             }
@@ -326,19 +342,7 @@ final class McpSubscriptionExecution
             if (!$this->cancelled) {
                 $this->finish($id, $owner);
                 $opened = false;
-                // Expiry may complete an acknowledged stream, but callbacks can still cancel that final write.
-                if ($this->cancelled) {
-                    return;
-                }
-
-                $emit($this->frame([
-                    'jsonrpc' => '2.0',
-                    'id'      => $this->requestId,
-                    'result'  => [
-                        'resultType' => 'complete',
-                        '_meta'      => [self::META => $this->requestId]
-                    ]
-                ]));
+                $this->emitCompletion($emit);
             }
         } catch (Throwable $throwable) {
             $this->diagnose($diagnostics, $throwable);
@@ -451,6 +455,28 @@ final class McpSubscriptionExecution
     }
 
     /**
+     * Sends completion only if tracking callbacks did not cancel the final write
+     *
+     * @phpstan-param callable(string): void $emit
+     */
+    private function emitCompletion(callable $emit): void
+    {
+        // Expiry may complete an acknowledged stream; cancellation must still suppress that final write.
+        if ($this->cancelled) {
+            return;
+        }
+
+        $emit($this->frame([
+            'jsonrpc' => '2.0',
+            'id'      => $this->requestId,
+            'result'  => [
+                'resultType' => 'complete',
+                '_meta'      => [self::META => $this->requestId]
+            ]
+        ]));
+    }
+
+    /**
      * Records a bounded work check while observing cancellation and monotonic lifetime
      *
      * @phpstan-impure
@@ -516,9 +542,10 @@ final class McpSubscriptionExecution
      *
      * @param array<string, mixed> $message
      */
-    private function frame(array $message): string
+    private function frame(array $message, bool $preserveTaskNumbers = false): string
     {
-        $frame = 'data: '.json_encode($message, JSON_THROW_ON_ERROR)."\n\n";
+        $json = $preserveTaskNumbers ? McpTaskWireJson::encode($message) : json_encode($message, JSON_THROW_ON_ERROR);
+        $frame = 'data: '.$json."\n\n";
         if (strlen($frame) > $this->maxFrameBytes) {
             throw new RuntimeException('Live MCP frame exceeds bounds.');
         }

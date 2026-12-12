@@ -187,6 +187,43 @@ final class CustomSniffTest extends UnitTestCase
         self::assertFalse($fixed->fixer->fixFile());
     }
 
+    public function test_that_strict_types_reports_but_does_not_fix_a_template_starting_with_literal_output(): void
+    {
+        $file = $this->processSource("<p>Before PHP</p>\n<?php echo 'first'; ?>\n<?php echo 'second'; ?>\n");
+
+        self::assertSame(['Phpcs.Files.RequireStrictTypes.Missing'], $this->errorSources($file));
+        self::assertSame(0, $file->getFixableCount());
+        self::assertFalse($file->fixer->fixFile());
+    }
+
+    public function test_that_strict_types_fixes_a_php_cli_script_after_its_shebang(): void
+    {
+        $file = $this->processSource("#!/usr/bin/env php\n<?php\n\necho 1;\n");
+
+        self::assertSame(['Phpcs.Files.RequireStrictTypes.Missing'], $this->errorSources($file));
+        self::assertTrue($file->fixer->fixFile());
+        self::assertSame(
+            "#!/usr/bin/env php\n<?php\n\ndeclare(strict_types=1);\n\necho 1;\n",
+            $file->fixer->getContents(),
+        );
+
+        $fixed = $this->processSource($file->fixer->getContents());
+
+        self::assertSame([], $this->errorSources($fixed));
+        self::assertFalse($fixed->fixer->fixFile());
+    }
+
+    public function test_that_strict_types_does_not_treat_output_after_a_shebang_as_part_of_it(): void
+    {
+        foreach (["<p>Output</p>\n", "\n", '<?= 1 ?>', ' '] as $output) {
+            $file = $this->processSource("#!/usr/bin/env php\n".$output."<?php echo 2;\n");
+
+            self::assertSame(['Phpcs.Files.RequireStrictTypes.Missing'], $this->errorSources($file));
+            self::assertSame(0, $file->getFixableCount());
+            self::assertFalse($file->fixer->fixFile());
+        }
+    }
+
     public function test_that_blank_line_before_return_preserves_indentation_and_is_idempotent(): void
     {
         $file = $this->processSource(

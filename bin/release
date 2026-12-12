@@ -7,8 +7,9 @@ DOCKER_BIN="${DOCKER_BIN:-docker}"
 GIT_BIN="${GIT_BIN:-git}"
 PHP_IMAGE="${FIGHT_COMMON_PHP_IMAGE:-}"
 WORKSPACE=''
+HANDOFF_SAVED=0
 COMMAND_OUTCOMES_PATH=''
-LANE_CHECKOUTS=()
+BUILD_ROOT=''
 
 usage() {
     echo 'Usage: ./bin/release certify <version>' >&2
@@ -21,6 +22,31 @@ sha256_file() {
     else
         sha256sum "$1" | awk '{print $1}'
     fi
+}
+
+require_clean_checkout() {
+    local phase="$1"
+    local checkout_status
+
+    if ! checkout_status="$("${GIT_BIN}" status --porcelain --untracked-files=all)"; then
+        echo "bin/release: cannot check Git status ${phase}; fix the Git error and retry." >&2
+        return 1
+    fi
+    if [[ -n "${checkout_status}" ]]; then
+        echo "bin/release: checkout is dirty ${phase}; use a clean checkout and retry." >&2
+        return 1
+    fi
+}
+
+verified_head() {
+    local phase="$1"
+    local commit
+
+    if ! commit="$("${GIT_BIN}" rev-parse --verify 'HEAD^{commit}')" || [[ ! "${commit}" =~ ^[a-f0-9]{40}$ ]]; then
+        echo "bin/release: cannot verify HEAD as a commit ${phase}; check the checkout and retry." >&2
+        return 1
+    fi
+    printf '%s\n' "${commit}"
 }
 
 validate_changelog_version() {
@@ -38,58 +64,55 @@ cleanup() {
 
     trap - EXIT
     set +e
-    local cleanup_status=0 lane_root
-    # Exported lanes are independent temporary repositories, never registered worktrees.
-    # Their unique native projects must be absent before deleting their source binds.
-    for lane_root in ${LANE_CHECKOUTS[@]+"${LANE_CHECKOUTS[@]}"}; do
-        if ! (cd "${lane_root}" && ./bin/down --worktree "${lane_root}"); then
-            cleanup_status=1
-            continue
-        fi
-        if ! python3 -B - "${lane_root}" <<'PY'
-import hashlib
-from pathlib import Path
-import sys
-root = Path(sys.argv[1]).resolve()
-sys.path.insert(0, str(root / 'scripts'))
-from local_tooling import runtime
-from local_tooling.resources import native_ids, require, run
-project = runtime.selected(root, str(root))[2]
-require(project == 'fight-common-release-' + hashlib.sha256(str(root).encode()).hexdigest()[:16],
-        'Release lane identity changed; retain source')
-runtime.guard(root, root, project)
-for volume in native_ids(root, 'volumes', project):
-    runtime.guard(root, root, project)
-    run(['docker', 'volume', 'rm', volume], root)
-for tag in sorted(runtime.image_tags(root, project)):
-    runtime.guard(root, root, project)
-    run(['docker', 'image', 'rm', tag], root)
-require(not any(native_ids(root, kind, project) for kind in ('containers', 'networks', 'volumes'))
-        and not runtime.image_tags(root, project), 'Release native retirement incomplete; retain source')
-PY
-        then
+    local cleanup_status=0
+    # Prove the export's native project is absent before deleting its source bind.
+    if [[ -n "${BUILD_ROOT}" ]]; then
+        if ! (cd "${BUILD_ROOT}" && ./bin/host-php --local-tooling scripts/release-workspace.php cleanup); then
             cleanup_status=1
         fi
-    done
+    fi
     if (( cleanup_status == 0 )); then
         if [[ -n "${WORKSPACE}" && -d "${WORKSPACE}" ]]; then
             find "${WORKSPACE}" -depth -delete || cleanup_status=1
         fi
-    else
-        printf 'bin/release: native cleanup incomplete; source and evidence retained at %s\n' "${WORKSPACE}" >&2
     fi
-    if (( intended_status == 0 && cleanup_status != 0 )); then
-        intended_status=1
+    if (( cleanup_status != 0 )); then
+        printf 'bin/release: cleanup incomplete; inspect the retained workspace at %s\n' "${WORKSPACE}" >&2
+        if (( HANDOFF_SAVED == 1 )); then
+            printf 'bin/release: handoff saved at %s\n' "${HANDOFF_DIR}/certification.json" >&2
+        fi
+        if (( intended_status == 0 )); then
+            intended_status=1
+        fi
+    elif (( intended_status == 0 && HANDOFF_SAVED == 1 )); then
+        printf 'Certified %s at %s\nEvidence: %s/certification.json\n' "${VERSION}" "${COMMIT}" "${HANDOFF_DIR}"
     fi
     exit "${intended_status}"
+}
+
+without_ambient_git_settings() {
+    env -i PATH="${PATH}" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 "$@"
+}
+
+prepare_candidate_archive() {
+    local archive_repository="${WORKSPACE}/export.git"
+    local candidate_objects
+
+    candidate_objects="$(without_ambient_git_settings "${GIT_BIN}" -C "${ROOT_DIR}" \
+        rev-parse --path-format=absolute --git-path objects)"
+    # Read the candidate's objects without opening the source repository's refs or attributes.
+    without_ambient_git_settings "${GIT_BIN}" init --quiet --bare --template= "${archive_repository}"
+    without_ambient_git_settings GIT_OBJECT_DIRECTORY="${candidate_objects}" "${GIT_BIN}" \
+        --git-dir="${archive_repository}" -c core.attributesFile=/dev/null \
+        archive --format=tar "${COMMIT}" > "${WORKSPACE}/candidate.tar"
 }
 
 export_candidate() {
     local candidate_root="$1"
 
     mkdir -p "${candidate_root}"
-    "${GIT_BIN}" -C "${ROOT_DIR}" archive "${COMMIT}" | tar -x -C "${candidate_root}"
-    "${GIT_BIN}" -C "${candidate_root}" init --quiet
+    tar -x -f "${WORKSPACE}/candidate.tar" -C "${candidate_root}"
+    without_ambient_git_settings "${GIT_BIN}" -C "${candidate_root}" init --quiet --template=
 }
 
 run_step() {
@@ -128,42 +151,6 @@ run_step() {
     return "${status}"
 }
 
-resolve_lowest_dependencies() {
-    local lane_root="$1"
-
-    "${DOCKER_BIN}" container run --rm \
-        -v "${lane_root}:/app:delegated" \
-        -w /app \
-        --user "$(id -u):$(id -g)" \
-        --env COMPOSER_HOME=/tmp/fight-common-release-composer \
-        "${PHP_IMAGE}" \
-        bash -c '
-composer update --no-interaction --no-progress --prefer-dist
-LOWEST_PACKAGES="$(php -r '\''
-$composer = json_decode(file_get_contents("composer.json"), true, flags: JSON_THROW_ON_ERROR);
-$requirements = $composer["require"];
-$packages = array_filter(
-    array_keys($requirements),
-    static fn (string $package): bool => str_contains($package, "/"),
-);
-echo implode(" ", $packages);
-'\'')"
-composer update ${LOWEST_PACKAGES} --no-interaction --no-progress --prefer-dist --prefer-lowest --prefer-stable --with-all-dependencies
-'
-}
-
-resolve_default_dependencies() {
-    local lane_root="$1"
-
-    "${DOCKER_BIN}" container run --rm \
-        -v "${lane_root}:/app:delegated" \
-        -w /app \
-        --user "$(id -u):$(id -g)" \
-        --env COMPOSER_HOME=/tmp/fight-common-release-composer \
-        "${PHP_IMAGE}" \
-        composer update --no-interaction --no-progress --prefer-dist
-}
-
 if (( $# != 2 )) || [[ "$1" != 'certify' ]]; then
     usage
 fi
@@ -174,20 +161,11 @@ if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 cd "${ROOT_DIR}"
-if [[ -n "$("${GIT_BIN}" status --porcelain --untracked-files=all)" ]]; then
-    echo 'bin/release: certification requires a clean checkout.' >&2
-    exit 3
-fi
-
+require_clean_checkout 'before certification' || exit 3
 validate_changelog_version "${VERSION}"
-
-COMMIT="$("${GIT_BIN}" rev-parse --verify HEAD)"
-if [[ ! "${COMMIT}" =~ ^[a-f0-9]{40}$ ]]; then
-    echo 'bin/release: the exact candidate commit is unavailable.' >&2
-    exit 3
-fi
+COMMIT="$(verified_head 'before certification')" || exit 3
 HANDOFF_DIR="${ROOT_DIR}/.runs/handoffs/release-${VERSION}-${COMMIT}"
-if [[ -e "${HANDOFF_DIR}" ]]; then
+if [[ -e "${HANDOFF_DIR}" || -L "${HANDOFF_DIR}" ]]; then
     echo "bin/release: certification handoff already exists: ${HANDOFF_DIR}" >&2
     exit 3
 fi
@@ -198,79 +176,26 @@ trap cleanup EXIT
 COMMAND_OUTCOMES_PATH="${WORKSPACE}/command-outcomes.tsv"
 touch "${COMMAND_OUTCOMES_PATH}"
 
-DEFAULT_ROOT="${WORKSPACE}/default"
-LATEST_ROOT="${WORKSPACE}/latest"
-LOWEST_ROOT="${WORKSPACE}/lowest"
+PRODUCT_ROOT="${WORKSPACE}/product"
 ARCHIVE_ROOT="${WORKSPACE}/archive-source"
 ARTIFACT_ROOT="${WORKSPACE}/artifacts"
 CONSUMER_ROOT="${WORKSPACE}/consumer"
 mkdir -p "${ARTIFACT_ROOT}" "${CONSUMER_ROOT}"
-export_candidate "${DEFAULT_ROOT}"
-export_candidate "${LATEST_ROOT}"
-export_candidate "${LOWEST_ROOT}"
-# Only native runtime identity varies from the exact archived candidate. Each lane
-# is its own canonical repository, so qualify a unique project before any Docker use.
-for lane_root in "${DEFAULT_ROOT}" "${LATEST_ROOT}" "${LOWEST_ROOT}"; do
-    python3 - "${lane_root}" <<'PY'
-import hashlib
-import json
-from pathlib import Path
-import sys
-root = Path(sys.argv[1]).resolve()
-path = root / 'etc/local-tooling.json'
-config = json.loads(path.read_text())
-config['project'] = 'fight-common-release-' + hashlib.sha256(str(root).encode()).hexdigest()[:16]
-path.write_text(json.dumps(config, indent=2) + '\n')
-print(str(root) + '\t' + config['project'])
-PY
-    LANE_CHECKOUTS+=("${lane_root}")
-done > "${WORKSPACE}/lane-projects.tsv"
-run_step 'prepare-certifier-image' './bin/up --worktree selected --build-only' \
-    "${ROOT_DIR}" "${WORKSPACE}/prepare-image.log" ./bin/up --worktree "${ROOT_DIR}" --build-only
-PHP_IMAGE="${PHP_IMAGE:-$(./bin/runtime image-name php)}"
-run_step \
-    'default-dependency-resolution' \
-    'composer update' \
-    "${DEFAULT_ROOT}" \
-    "${WORKSPACE}/default.log" \
-    resolve_default_dependencies "${DEFAULT_ROOT}"
-run_step 'default-product-gate' 'FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build' "${DEFAULT_ROOT}" "${WORKSPACE}/default-product-gate.log" env FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build
-run_step \
-    'latest-dependency-resolution' \
-    'composer update' \
-    "${LATEST_ROOT}" \
-    "${WORKSPACE}/latest.log" \
-    "${DOCKER_BIN}" container run --rm \
-        -v "${LATEST_ROOT}:/app:delegated" \
-        -w /app \
-        --user "$(id -u):$(id -g)" \
-        --env COMPOSER_HOME=/tmp/fight-common-release-composer \
-        "${PHP_IMAGE}" \
-        composer update --no-interaction --no-progress --prefer-dist
-run_step \
-    'latest-product-gate' \
-    'FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build' \
-    "${LATEST_ROOT}" \
-    "${WORKSPACE}/latest-product-gate.log" \
-    env FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build
-run_step \
-    'lowest-dependency-resolution' \
-    'composer update --prefer-lowest --prefer-stable' \
-    "${LOWEST_ROOT}" \
-    "${WORKSPACE}/lowest.log" \
-    resolve_lowest_dependencies "${LOWEST_ROOT}"
-run_step \
-    'lowest-product-gate' \
-    'FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build' \
-    "${LOWEST_ROOT}" \
-    "${WORKSPACE}/lowest-product-gate.log" \
-    env FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build
+prepare_candidate_archive
+export_candidate "${PRODUCT_ROOT}"
+export_candidate "${ARCHIVE_ROOT}"
+# Only the native project name varies from the exact archived candidate.
+(cd "${PRODUCT_ROOT}" && ./bin/host-php --local-tooling scripts/release-workspace.php setup) \
+    > "${WORKSPACE}/build-project.tsv"
+BUILD_ROOT="${PRODUCT_ROOT}"
+run_step 'product-gate' './bin/build --force' \
+    "${BUILD_ROOT}" "${WORKSPACE}/product-gate.log" ./bin/build --force
+PHP_IMAGE="${PHP_IMAGE:-$(cd "${BUILD_ROOT}" && ./bin/runtime image-name php)}"
 
 # Keep installed dependencies and build output out of the consumer archive.
-export_candidate "${ARCHIVE_ROOT}"
 ARCHIVE="${ARTIFACT_ROOT}/fight-common-${VERSION}.tar"
 "${DOCKER_BIN}" container run --rm \
-    -v "${DEFAULT_ROOT}:/source:ro" \
+    -v "${BUILD_ROOT}:/source:ro" \
     -v "${ARCHIVE_ROOT}:/archive:delegated" \
     -w /source \
     --user "$(id -u):$(id -g)" \
@@ -296,7 +221,7 @@ run_step \
 }
 
 "${DOCKER_BIN}" container run --rm \
-    -v "${DEFAULT_ROOT}:/source:ro" \
+    -v "${BUILD_ROOT}:/source:ro" \
     -v "${CONSUMER_ROOT}:/consumer:delegated" \
     -v "${ARTIFACT_ROOT}:/artifacts:ro" \
     -w /source \
@@ -336,7 +261,7 @@ run_step \
     "${ROOT_DIR}" \
     "${WORKSPACE}/consumer.json" \
     "${DOCKER_BIN}" container run --rm \
-        -v "${DEFAULT_ROOT}:/source:ro" \
+        -v "${BUILD_ROOT}:/source:ro" \
         -v "${CONSUMER_ROOT}:/consumer:ro" \
         -w /source \
         "${PHP_IMAGE}" \
@@ -347,7 +272,7 @@ run_step \
     "${ROOT_DIR}" \
     "${WORKSPACE}/surface.json" \
     "${DOCKER_BIN}" container run --rm \
-        -v "${DEFAULT_ROOT}:/source:ro" \
+        -v "${BUILD_ROOT}:/source:ro" \
         -v "${CONSUMER_ROOT}:/consumer:ro" \
         -w /source \
         "${PHP_IMAGE}" \
@@ -358,10 +283,9 @@ run_step \
 
 STAGED_HANDOFF="${WORKSPACE}/handoff"
 mkdir -p "${STAGED_HANDOFF}"
-cp "${WORKSPACE}/lane-projects.tsv" "${STAGED_HANDOFF}/"
-cp "${ARCHIVE}" "${STAGED_HANDOFF}/"
+cp "${WORKSPACE}/build-project.tsv" "${WORKSPACE}/product-gate.log" "${BUILD_ROOT}/composer.lock" "${ARCHIVE}" "${STAGED_HANDOFF}/"
 "${DOCKER_BIN}" container run --rm \
-    -v "${DEFAULT_ROOT}:/source:ro" \
+    -v "${BUILD_ROOT}:/source:ro" \
     -v "${WORKSPACE}:/evidence:ro" \
     -v "${STAGED_HANDOFF}:/handoff:delegated" \
     -w /source \
@@ -372,14 +296,25 @@ cp "${ARCHIVE}" "${STAGED_HANDOFF}/"
         "${COMMIT}" \
         "/evidence/artifacts/$(basename "${ARCHIVE}")" \
         /evidence/command-outcomes.tsv \
-        /source/composer.lock \
-        /evidence/latest/composer.lock \
-        /evidence/lowest/composer.lock \
+        /evidence/handoff/composer.lock \
         /evidence/surface.json \
         /evidence/consumer.json \
         /source/release/starter-receipts.json \
         /handoff/certification.json
 
 mkdir -p "$(dirname "${HANDOFF_DIR}")"
-mv "${STAGED_HANDOFF}" "${HANDOFF_DIR}"
-printf 'Certified %s at %s\nEvidence: %s/certification.json\n' "${VERSION}" "${COMMIT}" "${HANDOFF_DIR}"
+# Reuse the shell guards from inside the placement lock, after staging finishes.
+CHECKOUT_GUARD="$(declare -f require_clean_checkout verified_head)"'
+GIT_BIN="$1"
+COMMIT="$2"
+require_clean_checkout "before finalizing the certification handoff" || exit 4
+CURRENT_COMMIT="$(verified_head "before finalizing the certification handoff")" || exit 4
+if [[ "${CURRENT_COMMIT}" != "${COMMIT}" ]]; then
+    printf "bin/release: HEAD changed during certification (expected %s, found %s); restore the candidate checkout and retry.\n" \
+        "${COMMIT}" "${CURRENT_COMMIT}" >&2
+    exit 4
+fi
+'
+./bin/host-php --local-tooling scripts/release-handoff.php \
+    "${STAGED_HANDOFF}" "${HANDOFF_DIR}" "${BASH}" "${GIT_BIN}" "${COMMIT}" "${CHECKOUT_GUARD}"
+HANDOFF_SAVED=1

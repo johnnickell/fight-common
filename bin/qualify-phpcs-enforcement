@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd -P)
+case "${1:-}" in
+    --help|-h) printf '%s\n' 'Usage: ./bin/qualify-phpcs-enforcement'; exit 0 ;;
+esac
+if [ "$#" -ne 0 ]; then
+    printf '%s\n' 'Usage: ./bin/qualify-phpcs-enforcement' >&2
+    exit 2
+fi
+exec "$root/bin/host-php" "$root/scripts/qualify-phpcs-enforcement.php"

@@ -224,7 +224,7 @@ final readonly class Task
             $input = $next->data()->get('input');
             if (
                 ($outstanding->properties() !== []) !== ($next->status() === 'input_required')
-                || ($input instanceof StrictJson && $input->toString() !== $outstanding->toString())
+                || ($input instanceof StrictJson && !self::sameInput($input, $outstanding))
             ) {
                 throw new DomainException('Producer state cannot replace retained input.');
             }
@@ -470,13 +470,33 @@ final readonly class Task
     }
 
     /**
+     * Returns whether the ordered forms match without rounding or collapsing whole-valued floats
+     */
+    private static function sameInput(StrictJson $input, StrictJson $outstanding): bool
+    {
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '-1');
+        try {
+            return $input->toString() === $outstanding->toString();
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+    }
+
+    /**
      * Creates exact encoded-content retry evidence without hidden historical payload copies
      *
      * @param array<mixed> $data
      */
     private static function digest(array $data): string
     {
-        return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '-1');
+        try {
+            return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
     }
 
     /**

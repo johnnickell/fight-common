@@ -43,11 +43,12 @@ git pull --ff-only
 git switch -c feature/task-NNNNN-short-description
 ```
 
-For coordinated or concurrent work, use a linked checkout outside the repository's ignored run area:
+For coordinated or concurrent work, create a linked source checkout under the canonical base repository's
+`.runs/worktrees/` directory. Run this example from that base checkout:
 
 ```bash
 git worktree add -b feature/task-NNNNN-short-description \
-  ../.worktrees/fight-common-short-description develop
+  .runs/worktrees/fight-common-short-description develop
 ```
 
 Run every command from the selected checkout. Keep investigation notes in `.runs/notes/`, reusable local handoffs
@@ -56,6 +57,13 @@ and retired scratch in `.runs/archive/`. Those paths are local evidence and must
 staged. Removing a worktree or other run material is a separate cleanup action.
 
 ## Implement and verify
+
+Use Git, Docker with Compose v2 and compatible host PHP. The
+[local tooling guide](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md)
+lists the exact PHP requirements and the explicit bootstrap if your PHP does not qualify. Do not install host
+Python for normal develop commands. MkDocs and Python-Markdown run in the docs image; the
+[Python inventory](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/PYTHON_INVENTORY.md)
+explains the manual legacy receipt exception.
 
 Production tests cover owned production code and meaningful behavior. Every PHPUnit class extends
 `Fight\Test\Common\TestCase\UnitTestCase` and carries explicit coverage metadata. Direct unit tests use
@@ -101,10 +109,10 @@ The canonical pre-submit gate is:
 ./bin/build
 ```
 
-It validates planning freshly and prepares dependencies with `composer update` on every invocation. It can
-reuse a verified successful application receipt only when source, dependencies, instructions, runtime,
-owned fixture data, artifacts and original evidence still match. Use `./bin/build --force` for deliberate fresh
-execution. See `docs/engineering/LOCAL_TOOLING.md` in the source checkout for startup and guarded teardown.
+It validates planning freshly on every invocation. It prepares dependencies with `composer update` on a
+cache miss, not on a verified application receipt hit. Reuse requires matching source, dependencies,
+instructions, runtime, fixture data, artifacts and original evidence. Use `./bin/build --force` for deliberate
+fresh execution. See the local tooling guide for startup and guarded teardown.
 
 On a cache miss the complete gate validates the documentation artifact and runs Composer validation, syntax
 checks, PHPCS, PHPStan, Deptrac, Rector's dry run, direct unit tests with exact statement coverage, integration
@@ -120,16 +128,8 @@ behavior, including libraries and executable instructions; it is not replaced by
 owns the later push and PR creation. Installed shared skills use the repository's
 `planning/agents/shared-workflows.md` binding; automation is optional for contributors.
 
-To enable the tracked pre-commit gate:
-
-```bash
-git config core.hooksPath .githooks
-```
-
-The hook runs `./bin/build`. If it fails or is interrupted, diagnose the cause and run it again to completion.
-Never use `git commit --no-verify`, disable, or otherwise bypass the hook merely because the gate is slow,
-interrupted, or inconvenient. An exception requires explicit authorization for that exact commit and leaves
-delivery unverified.
+Run the gate explicitly before committing. This checkout no longer ships a tracked pre-commit hook.
+If you have an existing local hook, let it complete; do not bypass it because the gate is slow or interrupted.
 
 ## Refresh build runtimes and TLS trust
 
@@ -141,9 +141,10 @@ cannot patch a consumer's web-serving PHP: its operator must urgently upgrade th
 Common's CLI verification is not a consumer deployment or proof of web-runtime safety.
 
 The documentation base is deliberately digest-pinned. `--pull` retrieves that digest; it **cannot** advance the
-pin. When maintaining trust inputs, inspect the official Python 3.13 image manifest, update both its version
-and digest in `etc/docker/python/Dockerfile`, and update the default local tag in `bin/docs`. Check the actual
-OS bundle and pip-vendored certifi before using that base to retrieve packages. For the
+pin. When maintaining trust inputs, inspect the official Python 3.13 image manifest and update both its version
+and digest in `etc/docker/python/Dockerfile`. `bin/docs` gets its default image tag from the selected checkout's
+runtime, not the Python version. Update the version in the manual example tags below when moving the pin.
+Check the actual OS bundle and pip-vendored certifi before using that base to retrieve packages. For the
 [emSign incident](https://discuss.python.org/t/information-for-python-users-regarding-emudhra-emsign-ca-certificate-security-incident/109576),
 certifi must be at least 2026.10.19 and pip at least 26.2.2; updating top-level certifi does not repair pip's
 separate vendor bundle. Keep unrelated documentation dependencies pinned.
@@ -163,22 +164,32 @@ Inspect each trust store separately; the affected `emSign ECC Root CA - G3` root
 prints bundle identities and rejects that root without contacting an untrusted TLS endpoint:
 
 ```bash
-for image in fight-common fight-common-docs-python-3.13.17; do
-  docker run --rm -i --pull=never --network=none --read-only "$image" python3 - <<'PY'
+set -euo pipefail
+docker run --rm --pull=never --network=none --read-only fight-common \
+  dpkg-query -W ca-certificates
+docker run --rm --pull=never --network=none --read-only fight-common \
+  php /usr/local/share/fight-common/check-ca-bundle.php
+
+docker run --rm --pull=never --network=none --read-only fight-common-docs-python-3.13.17 \
+  dpkg-query -W ca-certificates
+docker run --rm -i --pull=never --network=none --read-only fight-common-docs-python-3.13.17 python3 - <<'PY'
 import hashlib
 import importlib.metadata
 import ssl
+import sys
 
-paths = {"os": "/etc/ssl/certs/ca-certificates.crt"}
-for name in ("certifi", "pip._vendor.certifi"):
-    try:
-        module = __import__(name, fromlist=["where"])
-    except ImportError:
-        continue
-    print(name, module.__version__)
-    if name == "pip._vendor.certifi":
-        print("pip", importlib.metadata.version("pip"))
-    paths[name] = module.where()
+import certifi
+from pip._vendor import certifi as vendored_certifi
+
+print("python", sys.version.split()[0])
+print("pip", importlib.metadata.version("pip"))
+print("certifi", certifi.__version__)
+print("pip._vendor.certifi", vendored_certifi.__version__)
+paths = {
+    "os": "/etc/ssl/certs/ca-certificates.crt",
+    "certifi": certifi.where(),
+    "pip._vendor.certifi": vendored_certifi.where(),
+}
 for name, path in paths.items():
     with open(path, "rb") as bundle:
         print(name, path, hashlib.sha256(bundle.read()).hexdigest())
@@ -189,8 +200,6 @@ for name, path in paths.items():
                    for rdn in cert["subject"]
                    for key, value in rdn if key == "commonName"), name
 PY
-  if [ "$?" -ne 0 ]; then exit 1; fi
-done
 ```
 
 Record image IDs, actual interpreter/certifi/pip versions, OS `ca-certificates` package provenance, bundle
@@ -237,16 +246,15 @@ that have been explicitly authorized.
 ## Certify a release candidate
 
 A successful `./bin/build` proves the checkout's submit gate; it does not certify or publish a release.
-Certification requires a clean, committed candidate and resolves its own baseline, latest-compatible, and
-lowest-compatible dependency lanes in exported workspaces:
+Certification requires a clean, committed candidate:
 
 ```bash
 ./bin/release certify <version>
 ```
 
-It binds evidence to the exact `HEAD`, runs the complete product gate for those three lanes, builds the Composer
-archive, probes an installed consumer, and writes the result under `.runs/handoffs/`. A pre-existing root lockfile
-is not a certification prerequisite. See the
+It binds evidence to the exact `HEAD`, runs the complete product gate once with the ordinary `composer update`
+resolution, builds a pristine archive, and probes a separate production installation. The result under
+`.runs/handoffs/` covers the recorded versions, not minimum versions. A pre-existing root lockfile is not required. See the
 [release module guide](https://github.com/johnnickell/fight-common/blob/develop/release/README.md) for the full contract.
 
 Certification does not merge, tag, push, create a GitHub release, publish to Packagist, or deploy documentation.
@@ -264,8 +272,10 @@ Use the pinned documentation runtime:
 ```
 
 `preview` allocates a loopback port by default; set `FIGHT_COMMON_DOCS_PORT` for an explicit port and inspect the selected project with `./bin/runtime docker ps`. `build` creates the disposable, ignored `site/` artifact.
-`validate` performs the strict render and current artifact checks. Review changed routes in the supported viewport
-and color-scheme combinations before treating the documentation as accepted.
+`validate` renders the site in strict mode and checks the site artifact, README, identity assets, and Pages
+workflow. It runs `php scripts/validate_docs_workflow.php .github/workflows/docs.yml` in the docs image to
+check that validation must succeed before upload. Review changed routes in the supported viewport and
+color-scheme combinations before treating the documentation as accepted.
 
 Pull requests validate documentation but do not deploy it. The hosted workflow deploys only after a push to
 `main`; a local artifact, successful build, or uploaded workflow artifact is not production publication evidence.

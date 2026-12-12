@@ -24,6 +24,8 @@ use Throwable;
 #[CoversClass(DbalSubscriptionSchema::class)]
 final class DbalSubscriptionStoreTest extends UnitTestCase
 {
+    private const array DEFAULT_SUBSCRIPTION_TABLE_NAMES = ['fight_mcp_subscription_state', 'fight_mcp_subscriptions'];
+
     private const string ID = '11111111111111111111111111111111';
     private const string OWNER = '22222222222222222222222222222222';
 
@@ -80,12 +82,26 @@ final class DbalSubscriptionStoreTest extends UnitTestCase
         self::assertSame(3841, (int) $db->fetchOne('SELECT COUNT(*) FROM fight_mcp_subscriptions'));
     }
 
+    public function test_that_writes_reject_auto_commit_off_before_beginning_a_transaction(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('isTransactionActive')->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->andReturnFalse();
+        $connection->shouldNotReceive('beginTransaction');
+        $subscriptionStore = new DbalSubscriptionStore($connection);
+
+        $this->expectException(LogicException::class);
+        $subscriptionStore->cleanup(100, 1);
+    }
+
     public function test_that_store_faults_are_terminal_and_noop_mysql_updates_verify_real_ownership(): void
     {
         foreach (['begin', 'commit', 'rollback', 'noop'] as $failure) {
             $db = $this->mock(Connection::class);
             $db->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
             $db->shouldReceive('isTransactionActive')->andReturn(false, $failure !== 'begin');
+            $db->shouldReceive('isAutoCommit')->andReturnTrue();
             $db->shouldReceive('beginTransaction')->andReturnUsing(static function () use ($failure): void { if ($failure === 'begin') { throw new RuntimeException('begin'); } });
             $db->shouldReceive('executeStatement')->andReturn(0);
             $db->shouldReceive('fetchOne')->andReturn(1, $failure === 'noop' ? self::ID : false);
@@ -94,6 +110,34 @@ final class DbalSubscriptionStoreTest extends UnitTestCase
             $subscriptionStore = new DbalSubscriptionStore($db);
             try { $subscriptionStore->heartbeat(self::ID, self::OWNER, 100, 105); self::assertSame('noop', $failure); } catch (RuntimeException) { self::assertNotSame('noop', $failure); }
         }
+    }
+
+    public function test_that_sqlite_cleanup_failure_preserves_the_commit_failure_and_keeps_the_store_terminal(): void
+    {
+        $commitFailure = new RuntimeException('Commit failed');
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('isTransactionActive')->twice()->andReturnFalse();
+        $connection->shouldReceive('isAutoCommit')->once()->andReturnTrue();
+        $connection->shouldReceive('beginTransaction')->once();
+        $connection->shouldReceive('executeStatement')
+            ->with('UPDATE "fight_mcp_subscription_state" SET version = version WHERE singleton = 1')->once();
+        $connection->shouldReceive('fetchOne')
+            ->with('SELECT version FROM "fight_mcp_subscription_state" WHERE singleton = 1')->once()->andReturn(1);
+        $connection->shouldReceive('fetchFirstColumn')->once()->andReturn([]);
+        $connection->shouldReceive('commit')->once()->andThrow($commitFailure);
+        $connection->shouldReceive('executeStatement')->with('ROLLBACK')->once()->andThrow(new RuntimeException('Rollback failed'));
+        $store = new DbalSubscriptionStore($connection);
+
+        try {
+            $store->cleanup(100, 1);
+            self::fail('Expected the original commit failure.');
+        } catch (RuntimeException $failure) {
+            self::assertSame($commitFailure, $failure);
+        }
+
+        $this->expectException(LogicException::class);
+        $store->cleanup(100, 1);
     }
 
     public function test_that_schema_installation_is_idle_versioned_complete_and_public_api_mysql_compatible(): void
@@ -107,7 +151,7 @@ final class DbalSubscriptionStoreTest extends UnitTestCase
         $db->executeStatement('DROP TABLE fight_mcp_subscriptions');
         try { $schema->install($db); self::fail('Partial'); } catch (RuntimeException) { self::assertTrue(true); }
         $schemaManager = $this->database()->createSchemaManager(); $model = $schemaManager->introspectSchema();
-        foreach (DbalSubscriptionSchema::TABLES as $table) { $model->dropTable($table); }
+        foreach (self::DEFAULT_SUBSCRIPTION_TABLE_NAMES as $table) { $model->dropTable($table); }
         $schema->addTo($model, new MySQL84Platform());
         self::assertSame('InnoDB', $model->getTable('fight_mcp_subscriptions')->getOption('engine'));
     }

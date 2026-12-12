@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Domain\EventSourcing;
 
+use Closure;
 use Fight\Common\Adapter\EventSourcing\InMemory\InMemoryEventStore;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\EventSourcing\AggregateDefinition;
@@ -13,6 +14,7 @@ use Fight\Common\Domain\EventSourcing\EventMapping;
 use Fight\Common\Domain\EventSourcing\EventSourcedAggregate;
 use Fight\Common\Domain\EventSourcing\EventSourcedRepository;
 use Fight\Common\Domain\EventSourcing\EventStore;
+use Fight\Common\Domain\EventSourcing\StoredEvent;
 use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Identity\Identifier;
 use Fight\Common\Domain\Identity\UniqueId;
@@ -20,6 +22,7 @@ use Fight\Common\Domain\Messaging\Event\Event;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 
 #[CoversClass(EventSourcedRepository::class)]
@@ -177,6 +180,139 @@ class EventSourcedRepositoryTest extends UnitTestCase
         self::assertSame([], $aggregate->releaseEvents());
     }
 
+    public function test_that_find_starts_replaying_before_reading_the_rest_of_the_stream(): void
+    {
+        $id = RepositoryAggregateId::fromString('6ff84280-669f-40ba-b974-dc27587b17aa');
+        $streamId = new StreamId('orders', $id->toString());
+        $eventStore = $this->mock(EventStore::class);
+        $replayed = false;
+        $eventStore->shouldReceive('readStream')->once()->andReturnUsing(
+            static function () use ($id, $streamId, &$replayed): iterable {
+                $event = new RepositoryAggregateCreated($id, 'first', static function () use (&$replayed): void {
+                    $replayed = true;
+                });
+
+                yield new StoredEvent($streamId, 'orders.created', 1, 1, 1, EventMessage::create($event));
+
+                self::assertTrue($replayed, 'The aggregate must apply the first event before the next read.');
+
+                yield new StoredEvent(
+                    $streamId,
+                    'orders.renamed',
+                    1,
+                    2,
+                    2,
+                    EventMessage::create(new RepositoryAggregateRenamed('second')),
+                );
+            },
+        );
+        $aggregateRepository = new EventSourcedRepository(
+            $eventStore,
+            new AggregateDefinition('orders', RepositoryAggregate::class),
+        );
+
+        $aggregate = $aggregateRepository->find($id);
+
+        self::assertInstanceOf(RepositoryAggregate::class, $aggregate);
+        self::assertSame('second', $aggregate->name());
+    }
+
+    #[TestWith([true], 'later read failure takes precedence')]
+    #[TestWith([false], 'valid remainder leaves the original replay failure')]
+    public function test_that_find_validates_remaining_history_without_replaying_it_after_a_replay_failure(
+        bool $readFails
+    ): void {
+        $id = RepositoryAggregateId::fromString('6ff84280-669f-40ba-b974-dc27587b17aa');
+        $streamId = new StreamId('orders', $id->toString());
+        $replayFailure = new RuntimeException('The aggregate rejected the first event.');
+        $readFailure = new RuntimeException('The stream failed after the first event.');
+        $replayed = 0;
+        $read = 0;
+        $onReplay = static function () use (&$replayed, $replayFailure): void {
+            ++$replayed;
+            throw $replayFailure;
+        };
+        $eventStore = $this->mock(EventStore::class);
+        $eventStore->shouldReceive('readStream')->once()->andReturnUsing(
+            static function () use ($id, $streamId, $onReplay, $readFails, $readFailure, &$read): iterable {
+                yield new StoredEvent(
+                    $streamId,
+                    'orders.created',
+                    1,
+                    1,
+                    ++$read,
+                    EventMessage::create(new RepositoryAggregateCreated($id, 'first', $onReplay)),
+                );
+
+                yield new StoredEvent(
+                    $streamId,
+                    'orders.created',
+                    1,
+                    2,
+                    ++$read,
+                    EventMessage::create(new RepositoryAggregateCreated($id, 'second', $onReplay)),
+                );
+
+                if ($readFails) {
+                    throw $readFailure;
+                }
+            },
+        );
+        $aggregateRepository = new EventSourcedRepository(
+            $eventStore,
+            new AggregateDefinition('orders', RepositoryAggregate::class),
+        );
+
+        try {
+            $aggregateRepository->find($id);
+            self::fail('A failed replay should prevent returning an aggregate.');
+        } catch (RuntimeException $exception) {
+            self::assertSame($readFails ? $readFailure : $replayFailure, $exception);
+            self::assertNull($exception->getPrevious());
+        }
+
+        self::assertSame(2, $read);
+        self::assertSame(1, $replayed);
+    }
+
+    #[TestWith([UnconfiguredAggregate::class], 'aggregate replays only the first event')]
+    #[TestWith([PartialReplayAggregate::class], 'aggregate catches the read failure and returns partial state')]
+    public function test_that_find_propagates_a_read_failure_even_if_reconstitution_returns(string $aggregateClass): void
+    {
+        $id = RepositoryAggregateId::fromString('6ff84280-669f-40ba-b974-dc27587b17aa');
+        $streamId = new StreamId('orders', $id->toString());
+        $failure = new RuntimeException('Stream read failed after the first event.');
+        $eventStore = $this->mock(EventStore::class);
+        $eventStore->shouldReceive('readStream')->once()->andReturnUsing(
+            static function () use ($id, $streamId, $failure): iterable {
+                yield new StoredEvent(
+                    $streamId,
+                    'orders.created',
+                    1,
+                    1,
+                    1,
+                    EventMessage::create(new RepositoryAggregateCreated($id, 'first')),
+                );
+
+                throw $failure;
+            },
+        );
+        $aggregateRepository = new EventSourcedRepository(
+            $eventStore,
+            new AggregateDefinition('orders', $aggregateClass),
+        );
+
+        try {
+            $aggregateRepository->find($id);
+        } catch (RuntimeException $exception) {
+            self::assertSame($failure, $exception);
+
+            return;
+        }
+
+        self::fail('A stream read failure should prevent returning an aggregate.');
+    }
+
     public function test_that_find_returns_null_for_an_empty_stable_stream_without_reconstituting(): void
     {
         $eventStore = new EmptyStreamEventStore();
@@ -275,6 +411,7 @@ final readonly class RepositoryAggregateCreated implements Event
     public function __construct(
         public RepositoryAggregateId $id,
         public string $name,
+        public ?Closure $onReplay = null,
     ) {
     }
 
@@ -364,6 +501,7 @@ final class RepositoryAggregate extends AggregateRoot
     private function whenAggregateCreated(RepositoryAggregateCreated $event): void
     {
         $this->name = $event->name;
+        $event->onReplay?->__invoke();
     }
 
     private function whenAggregateRenamed(RepositoryAggregateRenamed $event): void
@@ -422,6 +560,37 @@ final class UnconfiguredAggregate implements EventSourcedAggregate
 
     public static function reconstitute(iterable $events): static
     {
-        throw new RuntimeException('Not needed by this test.');
+        foreach ($events as $event) {
+            if ($event instanceof RepositoryAggregateCreated) {
+                return new static($event->id);
+            }
+        }
+
+        throw new RuntimeException('Expected a creation event.');
+    }
+}
+
+final class PartialReplayAggregate extends AggregateRoot
+{
+    public static function reconstitute(iterable $events): static
+    {
+        $aggregate = null;
+
+        try {
+            foreach ($events as $event) {
+                if ($event instanceof RepositoryAggregateCreated) {
+                    $aggregate = new static($event->id);
+                    $aggregate->replay($event);
+                }
+            }
+        } catch (RuntimeException) {
+            // This consumer returns what it has replayed even when advancing the stream fails.
+        }
+
+        return $aggregate ?? throw new RuntimeException('Expected a creation event.');
+    }
+
+    protected function apply(Event $event): void
+    {
     }
 }

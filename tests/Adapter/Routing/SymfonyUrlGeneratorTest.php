@@ -13,6 +13,7 @@ use Fight\Common\Application\Routing\UrlGenerator;
 use Fight\Test\Common\TestCase\Routing\UrlGeneratorConformanceTestCase;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Routing\Exception\InvalidParameterException as ParameterException;
 use Symfony\Component\Routing\Exception\MissingMandatoryParametersException as MissingException;
@@ -86,6 +87,69 @@ class SymfonyUrlGeneratorTest extends UrlGeneratorConformanceTestCase
         $generator = new SymfonyUrlGenerator($symfony);
 
         self::assertSame('/search?page=1&sort=asc', $generator->generate('search', ['q' => 'test'], ['page' => 1, 'sort' => 'asc']));
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, int|string>, bool, string, array<string, string>}>
+     */
+    public static function nativeQueryCases(): iterable
+    {
+        yield 'plain path' => [
+            'account.show',
+            ['id' => 42],
+            false,
+            '/accounts/42?filter=open+%26+new%23',
+            ['filter' => 'open & new#']
+        ];
+        yield 'native query' => [
+            'account.show',
+            ['id' => 42, 'view' => 'old & new'],
+            false,
+            '/accounts/42?view=old%20%26%20new&filter=open+%26+new%23',
+            ['view' => 'old & new', 'filter' => 'open & new#']
+        ];
+        yield 'default fragment' => [
+            'account.details',
+            ['id' => 42],
+            false,
+            '/accounts/42?filter=open+%26+new%23#details?tab%3Dall%23more',
+            ['filter' => 'open & new#']
+        ];
+        yield 'absolute URL with native query and default fragment' => [
+            'account.details',
+            ['id' => 42, 'view' => 'old & new'],
+            true,
+            'https://fight.example/accounts/42?view=old%20%26%20new&filter=open+%26+new%23#details?tab%3Dall%23more',
+            ['view' => 'old & new', 'filter' => 'open & new#']
+        ];
+    }
+
+    /**
+     * @param array<string, int|string> $routeParameters
+     * @param array<string, string> $expectedQuery
+     */
+    #[DataProvider('nativeQueryCases')]
+    public function test_that_generate_places_extra_query_before_the_native_fragment(
+        string $routeName,
+        array $routeParameters,
+        bool $absolute,
+        string $expectedUrl,
+        array $expectedQuery
+    ): void {
+        $routes = new RouteCollection();
+        $routes->add('account.show', new Route('/accounts/{id}'));
+        $routes->add('account.details', new Route('/accounts/{id}', defaults: ['_fragment' => 'details?tab=all#more']));
+        $generator = new SymfonyUrlGenerator(
+            new NativeUrlGenerator($routes, new RequestContext('', 'GET', 'fight.example', 'https'))
+        );
+
+        $url = $generator->generate($routeName, $routeParameters, ['filter' => 'open & new#'], $absolute);
+
+        self::assertSame($expectedUrl, $url);
+        $queryString = parse_url($url, PHP_URL_QUERY);
+        self::assertIsString($queryString);
+        parse_str($queryString, $decodedQuery);
+        self::assertSame($expectedQuery, $decodedQuery);
     }
 
     public function test_that_generate_throws_route_not_found_exception(): void

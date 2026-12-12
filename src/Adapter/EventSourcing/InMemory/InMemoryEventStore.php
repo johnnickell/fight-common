@@ -12,6 +12,7 @@ use Fight\Common\Domain\EventSourcing\StoredEvent;
 use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
+use InvalidArgumentException;
 
 /**
  * Class InMemoryEventStore
@@ -115,10 +116,14 @@ final class InMemoryEventStore implements EventStore
     }
 
     /**
-     * Reads events strictly after a global position
+     * @inheritDoc
      */
     public function readAllAfter(int $globalPosition, int $limit): iterable
     {
+        if ($limit < 0) {
+            throw new InvalidArgumentException('The global event feed limit must be non-negative.');
+        }
+
         $yielded = 0;
 
         foreach ($this->records as $record) {

@@ -37,7 +37,12 @@ final readonly class JsonRequestMiddleware implements MiddlewareInterface
      */
     private function isJsonStateChange(ServerRequestInterface $request): bool
     {
-        return in_array($request->getMethod(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
-            && str_starts_with($request->getHeaderLine('Content-Type'), 'application/json');
+        if (!in_array($request->getMethod(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+            return false;
+        }
+
+        $mediaType = explode(';', $request->getHeaderLine('Content-Type'), 2)[0];
+
+        return strcasecmp(trim($mediaType, " \t"), 'application/json') === 0;
     }
 }

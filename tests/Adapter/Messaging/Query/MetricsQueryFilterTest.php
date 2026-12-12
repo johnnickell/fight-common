@@ -4,52 +4,82 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\Messaging\Query;
 
+use Error;
 use Fight\Common\Adapter\Messaging\Query\MetricsQueryFilter;
+use Fight\Common\Adapter\Messaging\Query\QueryPipeline;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Observability\MetricsCollector;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Fight\Test\Common\TestCase\UnitTestCase;
-use Mockery\MockInterface;
+use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use RuntimeException;
 
 #[CoversClass(MetricsQueryFilter::class)]
+#[UsesClass(QueryPipeline::class)]
 class MetricsQueryFilterTest extends UnitTestCase
 {
-    public function test_that_process_emits_executed_and_latency_on_success(): void
+    public static function collectorModes(): array
     {
-        $message = QueryMessage::create(new SampleMetricsQuery());
-
-        /** @var MockInterface|MetricsCollector $metricsCollector */
-        $metricsCollector = $this->mock(MetricsCollector::class);
-        $metricsCollector->shouldReceive('increment')
-            ->once()
-            ->withArgs(fn(string $metricName, array $tags): bool => $metricName === 'query.executed' && isset($tags['type']));
-        $metricsCollector->shouldReceive('histogram')
-            ->once()
-            ->withArgs(fn(string $metricName): bool => $metricName === 'query.latency_ms');
-
-        $filter = new MetricsQueryFilter($metricsCollector);
-        $filter->process($message, function (QueryMessage $queryMessage): void {});
+        return [
+            'healthy collector' => [null],
+            'throwing counter' => ['increment'],
+            'throwing histogram' => ['histogram'],
+        ];
     }
 
-    public function test_that_process_emits_failed_and_rethrows_on_exception(): void
+    #[DataProvider('collectorModes')]
+    public function test_that_dispatch_preserves_query_result(?string $throwingMethod): void
     {
         $message = QueryMessage::create(new SampleMetricsQuery());
+        $queryResult = ['matches' => 2];
+        $queryBus = $this->mock(QueryBus::class);
+        $queryBus->shouldReceive('dispatch')->once()->with($message)->andReturn($queryResult);
+        $pipeline = new QueryPipeline($queryBus);
+        $pipeline->addFilter($this->createFilter($throwingMethod));
 
-        /** @var MockInterface|MetricsCollector $metricsCollector */
+        self::assertSame($queryResult, $pipeline->dispatch($message));
+    }
+
+    #[DataProvider('collectorModes')]
+    public function test_that_dispatch_preserves_query_failure(?string $throwingMethod): void
+    {
+        $message = QueryMessage::create(new SampleMetricsQuery());
+        $handlerFailure = new Error('Query handler failed');
+        $queryBus = $this->mock(QueryBus::class);
+        $queryBus->shouldReceive('dispatch')->once()->with($message)->andThrow($handlerFailure);
+        $pipeline = new QueryPipeline($queryBus);
+        $pipeline->addFilter($this->createFilter($throwingMethod, $handlerFailure));
+
+        try {
+            $pipeline->dispatch($message);
+            self::fail('Expected the original handler failure');
+        } catch (Error $actualFailure) {
+            self::assertSame($handlerFailure, $actualFailure);
+        }
+    }
+
+    private function createFilter(?string $throwingMethod, ?Error $handlerFailure = null): MetricsQueryFilter
+    {
+        $latencyTags = ['type' => SampleMetricsQuery::class];
+        $counterTags = $handlerFailure === null ? $latencyTags : $latencyTags + ['exception' => $handlerFailure::class];
+        $counterName = $handlerFailure === null ? 'query.executed' : 'query.failed';
         $metricsCollector = $this->mock(MetricsCollector::class);
-        $metricsCollector->shouldReceive('increment')
-            ->once()
-            ->withArgs(fn(string $metricName, array $tags): bool => $metricName === 'query.failed' && isset($tags['exception']));
-        $metricsCollector->shouldReceive('histogram')
-            ->once()
-            ->withArgs(fn(string $metricName): bool => $metricName === 'query.latency_ms');
+        $counter = $metricsCollector->shouldReceive('increment')->once()->with($counterName, $counterTags);
+        $histogram = $metricsCollector->shouldReceive('histogram')->once()
+            ->with('query.latency_ms', Mockery::type('float'), $latencyTags);
 
-        $filter = new MetricsQueryFilter($metricsCollector);
+        if ($throwingMethod === 'increment') {
+            $counter->andThrow(new RuntimeException('Counter unavailable'));
+        }
+        if ($throwingMethod === 'histogram') {
+            $histogram->andThrow(new Error('Histogram unavailable'));
+        }
 
-        $this->expectException(RuntimeException::class);
-        $filter->process($message, fn(QueryMessage $queryMessage): never => throw new RuntimeException('oops'));
+        return new MetricsQueryFilter($metricsCollector);
     }
 }
 

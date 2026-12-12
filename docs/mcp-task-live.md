@@ -143,7 +143,9 @@ The first successful frame is `notifications/subscriptions/acknowledged`, listin
 currently readable and independently signal-permitted IDs. Missing/denied/expired/withheld identities are omitted
 identically, without reasons/counts/private diagnostics. Empty accepted objects reveal no absence cause. Full acceptance
 is checked again at final preparation; changed acceptance prevents acknowledgment. The complete proposed accepted
-set then passes guarded disclosure and final owned readiness; a source-side revocation cannot escape in acknowledgment.
+set then passes guarded disclosure and final owned readiness. On a mixed stream, Common rechecks generic filters
+under the Task guard after the final tracking heartbeat, without repeating the Task Query. If the generic subset
+changed, the stream closes without acknowledgment or successful completion.
 Task bodies never enter technical tracking or an asynchronous output queue. After acknowledgment, fetch a fresh full-state baseline, **including already-terminal Tasks**,
 then follow current state. Changes during opening/acknowledgment/baseline are therefore observed by the next Query.
 
@@ -234,7 +236,8 @@ producer expected-version, notice continuation, Workflow state nor acknowledgmen
   checks). Actual cadence includes Query/policy/tracking/write time, not guaranteed zero latency. No catch-up buffer.
 - Final **encoded JSON-RPC + SSE** frame defaults to **16,384 bytes**, configurable **256–65,536**. Include nested
   result/text, escaping/multibyte characters, revision, exact typed subscription ID, envelope and `data: ` / blank-line
-  framing. Ordinary get's central metadata is covered by its separate complete-response guard. A stored-valid state
+  framing. Task notifications use the same numeric encoding as `tasks/get`, including whole-valued floats. Ordinary
+  get's central metadata is covered by its separate complete-response guard. A stored-valid state
   can exceed the serving budget: stop without emitting any oversized/partial frame, never truncate outstanding forms
   or a result. Acknowledgment and graceful completion use the same frame budget. Keepalive is a 13-byte comment.
 - Reuse existing 256-active/4,096-retained capacity, owner-bound five-second observations, heartbeat/close/expiry and

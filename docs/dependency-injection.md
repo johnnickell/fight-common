@@ -49,7 +49,7 @@ public function has(string $id): bool;
 
 `set(string $id, callable $factory): void`
 
-The factory receives the container as its only argument. The return value is cached — subsequent `get($id)` calls return the **same instance**.
+The factory receives the container as its only argument. The first successful result is cached, even if it is `null`. If the factory throws, `get($id)` propagates the exception and the next lookup retries the factory.
 
 ```php-inline
 use Fight\Common\Application\Service\Container;

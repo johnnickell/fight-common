@@ -11,9 +11,11 @@ use Fight\Common\Application\Cache\MutableCache;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 #[CoversClass(Psr6Cache::class)]
 class Psr6CacheTest extends UnitTestCase
@@ -49,13 +51,16 @@ class Psr6CacheTest extends UnitTestCase
         self::assertSame('cached-value', $cache->read('key', fn (): string => 'loader-value', 300));
     }
 
-    public function test_that_read_stores_the_loader_value_and_expiry_when_the_pool_item_is_a_miss(): void
+    #[TestWith([300])]
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function test_that_read_passes_expiry_to_the_pool_on_a_miss(int $ttl): void
     {
         /** @var MockInterface|CacheItemInterface $item */
         $item = $this->mock(CacheItemInterface::class);
         $item->shouldReceive('isHit')->once()->andReturn(false);
         $item->shouldReceive('set')->once()->with('loader-value')->andReturnSelf();
-        $item->shouldReceive('expiresAfter')->once()->with(300)->andReturnSelf();
+        $item->shouldReceive('expiresAfter')->once()->with($ttl)->andReturnSelf();
         $item->shouldReceive('get')->once()->andReturn('loader-value');
 
         /** @var MockInterface|CacheItemPoolInterface $pool */
@@ -69,7 +74,28 @@ class Psr6CacheTest extends UnitTestCase
 
         $cache = new Psr6Cache($pool, $logger);
 
-        self::assertSame('loader-value', $cache->read('key', fn (): string => 'loader-value', 300));
+        self::assertSame('loader-value', $cache->read('key', fn (): string => 'loader-value', $ttl));
+    }
+
+    #[TestWith([300])]
+    #[TestWith([0])]
+    public function test_that_read_reports_a_rejected_save(int $ttl): void
+    {
+        /** @var MockInterface|CacheItemInterface $item */
+        $item = $this->mock(CacheItemInterface::class);
+        $item->shouldReceive('isHit')->once()->andReturn(false);
+        $item->shouldReceive('set')->once()->with('loader-value')->andReturnSelf();
+        $item->shouldReceive('expiresAfter')->once()->with($ttl)->andReturnSelf();
+
+        /** @var MockInterface|CacheItemPoolInterface $pool */
+        $pool = $this->mock(CacheItemPoolInterface::class);
+        $pool->shouldReceive('getItem')->once()->with('key')->andReturn($item);
+        $pool->shouldReceive('save')->once()->with($item)->andReturn(false);
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('PSR-6 cache save failed.');
+
+        (new Psr6Cache($pool, new NullLogger()))->read('key', fn (): string => 'loader-value', $ttl);
     }
 
     public function test_that_read_translates_invalid_key_and_provider_failures(): void
@@ -106,6 +132,18 @@ class Psr6CacheTest extends UnitTestCase
         self::addToAssertionCount(1);
     }
 
+    public function test_that_delete_reports_a_rejected_pool_delete(): void
+    {
+        /** @var MockInterface|CacheItemPoolInterface $pool */
+        $pool = $this->mock(CacheItemPoolInterface::class);
+        $pool->shouldReceive('deleteItem')->once()->with('key')->andReturn(false);
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('PSR-6 cache delete failed.');
+
+        (new Psr6Cache($pool, new NullLogger()))->delete('key');
+    }
+
     public function test_that_delete_translates_pool_failures(): void
     {
         /** @var MockInterface|CacheItemPoolInterface $pool */
@@ -119,6 +157,18 @@ class Psr6CacheTest extends UnitTestCase
         $this->expectExceptionMessage('delete error');
 
         (new Psr6Cache($pool, $logger))->delete('key');
+    }
+
+    public function test_that_clear_reports_a_rejected_pool_clear(): void
+    {
+        /** @var MockInterface|CacheItemPoolInterface $pool */
+        $pool = $this->mock(CacheItemPoolInterface::class);
+        $pool->shouldReceive('clear')->once()->andReturn(false);
+
+        $this->expectException(CacheException::class);
+        $this->expectExceptionMessage('PSR-6 cache clear failed.');
+
+        (new Psr6Cache($pool, new NullLogger()))->clear();
     }
 
     public function test_that_clear_translates_pool_failures(): void

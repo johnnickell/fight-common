@@ -89,6 +89,10 @@ The mapping namespace and local names combine into the stable event names
 if the PHP event classes move. Likewise, `orders` below is the stable aggregate name
 used in stream identity; it is deliberately separate from `Order::class`.
 
+New DBAL event rows preserve whole-valued floats in the payload and metadata: `1.0` reads back as a
+float, and `1` reads back as an integer. Existing rows are not rewritten; values already stored as
+integers still read as integers.
+
 Install the reference DBAL event-store schema once for the connection, then
 construct the mapper, store, and repository directly:
 
@@ -105,16 +109,29 @@ replay, and returns `null` when no stream exists:
 --8<-- "tests/Documentation/EventSourcingGuideExample.php:persist-reload"
 ```
 
+Reconstitution receives a single-pass iterable. Replay it in order during the call rather than retaining it
+or assuming it is an array. If replay throws, `find()` reads and validates the rest without replaying it.
+A read or hydration failure takes precedence; otherwise `find()` rethrows the original replay error.
+DBAL reads and hydrates stream rows as needed, but a database driver may buffer rows, and an aggregate may
+retain history in its own state. If you read directly from `readStream()`
+and stop early, discard any reference to the iterator to release the DBAL result. On drivers with an unbuffered
+result, finish or release it before issuing another query on that connection.
+
 After a successful save, the released batch is no longer pending on that
 instance. Reconstitution replays history without recording it again, so the
 reloaded aggregate has the restored version and no pending events.
 
 An append is an exact retry only when the same message IDs occupy the intended
 consecutive stream positions immediately after the supplied expected version.
-That retry succeeds without writing again or comparing payload or metadata
-content. If any ID is partial, misplaced, reordered, or owned by another stream,
-the append fails closed. A stale expected version also fails closed when none of
-the requested IDs establish an exact retry.
+That retry succeeds without writing again, mapping the batch, or comparing
+payload or metadata content. A partial match, a misplaced or reordered ID, an ID
+owned by another stream, or a stale expected version without an exact retry
+raises `OptimisticConcurrencyException` before mapping. If mapping a new batch
+fails, no events are appended and the position allocator does not advance.
+
+On MySQL, append checks current rows while holding the position allocator lock,
+even if the caller's transaction has an older snapshot. This does not change
+what `readStream()` sees or finish the caller's transaction.
 
 Both stream and global reads use the store's complete `EventMapper`. They retain
 the persisted schema version, apply the complete sequential upcaster chain in
@@ -163,6 +180,26 @@ operations before resuming. Do not treat a configuration change as resolution of
 All append identity/version checks, rollback/error boundaries and prefix-stable committed ordering remain
 unchanged. Consumers retain database privileges, deployment sequencing and application permissions.
 
+The global feed (`readAllAfter()`) requires a non-negative batch size. Both built-in stores throw
+`InvalidArgumentException` on iteration for a negative size, before reading events. Projection and publication
+then run no handlers and leave their checkpoint or cursor unchanged. A zero size returns an empty batch under
+the usual polling requirements; a positive size bounds the batch.
+
+For committed-only DBAL polling, use an auto-commit connection outside a
+transaction and manage transactions through DBAL's APIs. Use a separate reader or poll after commit.
+MySQL-compatible readers need session isolation of `READ COMMITTED` or stronger. SQLite readers must keep
+`PRAGMA read_uncommitted` off. PostgreSQL does not allow dirty reads at any isolation level.
+
+On iteration, the feed checks DBAL's transaction state and auto-commit mode, plus live MySQL-compatible
+session defaults or SQLite's read pragma. If a check fails, it throws `LogicException` before querying events.
+Publication and projection then run no handlers and do not advance their progress. The feed does not change
+connection settings or finish a caller's transaction.
+
+Raw SQL that changes transaction state or overrides isolation for the next transaction is outside the
+committed-read guarantee. These changes can go undetected. For example, a MySQL one-transaction override
+can allow a dirty read without changing the session default the feed checks. Appends inside a caller's
+transaction and stream reads are unchanged.
+
 ### Reusable Adapter seam
 
 `Adapter\Persistence\Doctrine\DbalTableName` validates an ordinary name at construction. `name()` returns the
@@ -172,6 +209,129 @@ This is an Adapter/composition helper, not a Domain value, connection router or 
 selection adds its own two-table collision rule; checkpoint storage uses the same identifier helper with its
 own default and explicit schema/runtime composition below. Publication cursors use the same helper; the
 publication-failure pair adds the same case-insensitive collision rule as the Event Store pair.
+
+## Upgrade MySQL stream and worker identity columns
+
+The DBAL event store, publication cursor, publication failure recorder, and projection checkpoint schemas require
+**Oracle MySQL 8.4 or later** on Oracle MySQL. MariaDB and other backends keep their existing database comparisons.
+The MySQL identity columns remain `VARCHAR(255)` and use `utf8mb4_0900_bin` to distinguish case, accents, and
+trailing spaces. For the two failure tables, also follow the [foreign-key upgrade](#upgrade-mysql-publication-failure-keys).
+The older `utf8mb4_bin` collation ignores trailing spaces and is not a substitute.
+
+- **Recommended for new tables:** Call `install($connection)`. It rejects older Oracle MySQL servers before
+  issuing DDL and creates only missing tables. It does not upgrade existing columns. Use an accurate DBAL server
+  version if you set one.
+- **Manage your own migrations:** Use `schema($platform)` with the target connection's platform (or
+  `MySQL84Platform` for offline Oracle MySQL 8.4+ generation). This uses native DBAL column metadata and needs
+  no type registration. To generate SQL, call `schema($platform)->toSql($platform)`.
+- **Publication failure recorder:** On Oracle MySQL, change any `schema()->toSql($platform)` call to the explicit
+  platform form. Without the platform, the builder uses plain `VARCHAR` and the database can compare names using
+  its default collation. On other backends, the no-argument form still works with a separate standard type registry.
+- **Other three builders:** The event store, publication cursor and projection checkpoint still support
+  `schema()->toSql($platform)` with Doctrine's shared registry. For that form with a separate registry, register
+  the type below in your platform's registry. Without registration, the call fails instead of generating SQL
+  with the wrong comparison rules. Older Oracle MySQL platforms are rejected before SQL is returned.
+
+```php
+use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventIdentityType;
+
+$registry->register(DbalEventIdentityType::NAME, new DbalEventIdentityType());
+```
+
+Register the type for SQL generation only. Do not map database `VARCHAR` to this type. These three builders'
+no-argument schemas resolve the text declaration at SQL generation time; use the platform-specific schema
+for migration diffs.
+
+For existing Oracle MySQL tables, stop event writers and publication/projection workers before checking or changing
+storage. Confirm `SELECT VERSION()` reports Oracle MySQL 8.4 or later before applying these changes, then run
+`SHOW COLLATION LIKE 'utf8mb4_0900_bin'`:
+expect character set `utf8mb4` and `NO PAD`. Check the actual columns, not the database default. Substitute your
+configured physical names for the defaults in these statements:
+
+```sql
+SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND ((TABLE_NAME = 'event_store_events' AND COLUMN_NAME IN ('aggregate_name', 'aggregate_identifier'))
+    OR (TABLE_NAME = 'publication_cursors' AND COLUMN_NAME = 'publication_name')
+    OR (TABLE_NAME = 'projection_checkpoints' AND COLUMN_NAME = 'projector_name'));
+```
+
+Before altering anything, take a verified backup of the selected storage, including the event position allocator
+and both progress tables. Check exact saved keys (use `HEX(column)` to reveal spaces and other byte differences),
+stream versions, and saved positions against trusted source records, worker configuration, and operational history.
+Rows alone cannot prove that an old collation never combined two identities: a worker's cursor may have overwritten
+another's without leaving a second row. If you find or suspect mixed histories or shared progress, keep the affected
+work stopped for operator reconciliation. Do not split a stream or copy a cursor by guessing from the surviving data.
+
+For the reference `utf8mb4` `VARCHAR(255) NOT NULL` columns that lack the target collation, run the applicable
+changes below in a maintenance window. Check `SHOW CREATE TABLE` first; adapt the DDL to preserve any custom
+attributes and indexes. Review any non-`utf8mb4` definitions as a separate character-set conversion before proceeding.
+MySQL DDL commits implicitly; don't rely on a transaction to roll back these changes.
+
+```sql
+ALTER TABLE `event_store_events`
+    MODIFY `aggregate_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL,
+    MODIFY `aggregate_identifier` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+ALTER TABLE `publication_cursors`
+    MODIFY `publication_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+ALTER TABLE `projection_checkpoints`
+    MODIFY `projector_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+```
+
+Recheck column and index definitions, exact stored keys and event versions, global positions (including the
+allocator), and both sets of saved worker positions against the backup before restarting. If any check fails,
+leave writers and workers stopped and resolve the discrepancy with the backup. This changes comparison and
+indexing only; it does not replay events, rewrite history, or reset progress.
+
+## Upgrade MySQL publication failure keys
+
+Both diagnostic tables use the publication cursor's exact comparison for `publication_name`. Upgrade them together:
+`publication_handler_failures` references `publication_failures` on `(publication_name, global_position)`.
+`install()` does not migrate existing tables. This procedure applies only to Oracle MySQL 8.4 or later.
+
+1. Stop all writers to both failure tables, including publication workers. Take and verify a backup of both tables
+   with their definitions and full rows. Use `SHOW CREATE TABLE` to identify the actual table names, column attributes,
+   indexes and foreign-key name and actions. The example assumes the shipped `utf8mb4` definitions and only the
+   shipped foreign key. Review a character-set conversion or custom dependencies separately before proceeding.
+2. Compare the saved diagnostic keys (`HEX(publication_name)` and `global_position`) with configured publication names,
+   cursor positions and incident records. A case-insensitive key could block a second diagnostic at the same position;
+   surviving rows cannot prove that no record was missed. If diagnostics may be missing, keep affected workers stopped
+   for operator reconciliation. The migration cannot recreate a diagnostic that was never stored.
+3. Run the query below with your actual table names. It must return no rows. An older foreign key may have accepted
+   a handler linked to a parent with different name bytes. If the query finds any, stop and resolve those links with
+   trusted records before changing the schema; do not lower-case names, delete rows or guess the intended links.
+
+```sql
+SELECT HEX(handler.publication_name), handler.global_position, handler.handler_position
+FROM `publication_handler_failures` AS handler
+LEFT JOIN `publication_failures` AS failure
+  ON CAST(handler.publication_name AS BINARY) = CAST(failure.publication_name AS BINARY)
+  AND handler.global_position = failure.global_position
+WHERE failure.publication_name IS NULL;
+```
+
+In the maintenance window, replace the example `existing_fk_name` with the name from `SHOW CREATE TABLE`, and
+use the configured table names. Drop the foreign key, modify both columns, then restore the same foreign key
+with its original actions (`ON DELETE CASCADE` in the shipped schema). Leave foreign-key checks enabled.
+
+```sql
+ALTER TABLE `publication_handler_failures` DROP FOREIGN KEY `existing_fk_name`;
+ALTER TABLE `publication_failures`
+    MODIFY `publication_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+ALTER TABLE `publication_handler_failures`
+    MODIFY `publication_name` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL;
+ALTER TABLE `publication_handler_failures`
+    ADD CONSTRAINT `existing_fk_name` FOREIGN KEY (`publication_name`, `global_position`)
+    REFERENCES `publication_failures` (`publication_name`, `global_position`) ON DELETE CASCADE;
+```
+
+Before resuming writes, compare all saved event and handler rows with the backup, including exact name bytes,
+positions and diagnostic text. Confirm both collations, primary keys and the restored foreign key and delete rule
+with `SHOW CREATE TABLE`, and rerun the exact-link query. MySQL DDL commits implicitly. If a step or check fails,
+keep writes stopped; resolve the discrepancy or restore both tables from the verified backup before resuming.
+After new writes, do not blindly restore or revert the collation: that can discard new diagnostics or collide with
+newly distinct keys.
 
 ## Migrate durable names and event schemas
 
@@ -252,8 +412,6 @@ the compiler pass neither instantiates nor reflects over them. Symfony resolves
 the provider references and calls `EventMapper::registerProvider()`
 when the mapper is resolved,
 so the portable mapper validation remains authoritative.
-The former `Fight\Common\Adapter\DependencyInjection\EventMappingProviderCompilerPass`
-remains a deprecated 1.x compatibility identity.
 Duplicate aliases, duplicate event classes, invalid durable names, and invalid
 upcaster chains therefore raise `EventMappingException` through the same path as
 manual registration. The mapper needs to be public only if application code
@@ -265,7 +423,8 @@ not require that.
 Run projections in a worker that is separate from the command or request that
 appends events. A `Projector` owns one stable name, declares the current event
 payload classes it handles, and performs an idempotent read-model update for
-each delivered `StoredEvent`.
+each delivered `StoredEvent`. A checkpoint records progress; it does not claim work.
+Run one active poller per projector name, or coordinate pollers in the application.
 
 The read-model storage remains application-owned. For example, this writer's
 `upsertIfNewer()` operation must atomically update an order only when the
@@ -377,7 +536,10 @@ Publish committed stored events from a worker that is separate from command
 handling and from projection workers. Give each subscriber pipeline an
 explicit stable publication name. Its `PublicationCursorStore` and failure
 records use that name as durable identity, so independent pipelines can read
-the same `EventStore` without sharing progress.
+the same `EventStore` without sharing progress. A cursor records progress; it does
+not claim work. Run one active poller per publication name, or coordinate
+pollers in the application. Keep subscriber effects safe to repeat when duplicate
+delivery would matter.
 
 Install the cursor and failure schemas independently as deployment steps. The
 logging recorder is composable: it logs a portable failure snapshot first,
@@ -441,9 +603,10 @@ selected storage means zero there, not recovered publication progress: switching
 
 Cursor loads, monotonic saves and duplicate-key recovery all use the selected cursor table. Parent and ordered
 handler snapshots are recorded atomically under their selected names; recording failure rolls back the attempt,
-and retries retain the first evidence per publication name/global position. Stable identities, stored columns,
-bounded diagnostics and delivery/retry semantics below are unchanged. There is no new reset, automatic replay,
-exactly-once guarantee or permission boundary.
+and retries retain the first evidence per publication name/global position. On Oracle MySQL, both diagnostic
+columns compare publication names exactly, like the cursor. See [the upgrade steps](#upgrade-mysql-publication-failure-keys)
+for existing tables. Stored columns, bounded diagnostics and delivery semantics below are unchanged. There is
+no new reset, automatic replay, exactly-once guarantee or public query.
 
 ### Poll and diagnose
 
@@ -478,8 +641,26 @@ idempotent.
 The logging decorator logs before delegation.
 A logger or recorder infrastructure failure propagates and blocks cursor
 advancement; a retry can therefore produce a duplicate log. The DBAL recorder
-is idempotent by stable publication name and global position and retains the
-first evidence for that key. It is a durable operational record.
+keeps the first evidence for a stable publication name and global position.
+After a uniqueness failure, it accepts the retry only if it can confirm
+a committed parent row and at least one matching handler row for that key.
+The application connection needs write access to its selected diagnostic tables
+and read access to `publication_name` and `global_position` on both tables for
+this check. It does not need to read the other diagnostic columns. If those
+reads are denied, the retry fails and the cursor stays unchanged.
+
+Manage transactions through DBAL. Call the recorder on an idle connection with
+DBAL auto-commit enabled. It rejects an active caller transaction or disabled
+auto-commit before writing diagnostics, leaving the caller's transaction untouched
+and preventing the runner from advancing its cursor. After a uniqueness failure,
+the recorder still refuses to count evidence while a transaction is active.
+Keep SQLite's `PRAGMA read_uncommitted` off; otherwise the recorder refuses to
+confirm a retry. PostgreSQL does not permit dirty reads, even at `READ UNCOMMITTED`.
+On MySQL-compatible transactional storage, the retry check uses a shared locking
+read on both rows, so it can wait for a concurrent write to finish rather than
+count its uncommitted data. A lock timeout or any other failed proof blocks cursor
+advancement.
+The record is durable operational evidence.
 It has no public query API in Fight Common 1.2.
 
 Failure evidence includes handler identity, exception class and code, and a
@@ -505,7 +686,7 @@ selected, platform-quoted identifier. `database/` contains no alternative Event 
 | `event_store_global_position` / `DbalEventStoreTables::globalPositionTable()` | Same schema defines singleton/position; installer checks/initializes the selected singleton at zero | Same store `append()` SQLite writer-reservation update, sequence read (server `FOR UPDATE`) and sequence update in the append transaction |
 | `projection_checkpoints` / explicit `DbalTableName` | [DbalProjectionCheckpointStoreSchema](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalProjectionCheckpointStoreSchema.php) `schema()` defines selected table/key; `install()` checks/creates selected storage | [DbalProjectionCheckpointStore](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalProjectionCheckpointStore.php) `load()`, `save()` conditional `advance()`/insert/duplicate recovery/read, and `reset()` update/insert/duplicate recovery |
 | `publication_cursors` / explicit `DbalTableName` | [DbalPublicationCursorStoreSchema](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationCursorStoreSchema.php) `schema()` defines selected table/key; `install()` checks/creates selected storage | [DbalPublicationCursorStore](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationCursorStore.php) `load()`, `save()` conditional `advance()`/insert/duplicate recovery/read; no reset |
-| `publication_failures` / `DbalPublicationFailureTables::failureTable()` | [DbalPublicationFailureRecorderSchema](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationFailureRecorderSchema.php) `schema()` defines parent/key; `install()` checks/creates selected parent first | [DbalPublicationFailureRecorder](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationFailureRecorder.php) `record()` selected parent insert inside the shared parent/handler transaction; duplicate-key rollback retains first evidence |
+| `publication_failures` / `DbalPublicationFailureTables::failureTable()` | [DbalPublicationFailureRecorderSchema](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationFailureRecorderSchema.php) `schema()` defines parent/key; `install()` checks/creates selected parent first | [DbalPublicationFailureRecorder](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/EventSourcing/Dbal/DbalPublicationFailureRecorder.php) `record()` selected parent insert inside the shared parent/handler transaction; after a uniqueness rollback, checks for a committed selected parent and at least one committed handler snapshot for the same key |
 | `publication_handler_failures` / `DbalPublicationFailureTables::handlerFailureTable()` | Same schema defines handler columns/key and selected-parent composite FK/cascade; installer checks/creates selected handler after parent | Same recorder `record()` inserts ordered snapshots into the selected handler table inside that transaction |
 
 Aggregate repositories, `ProjectionRunner` and `EventPublicationRunner` use inward ports, not separate SQL.

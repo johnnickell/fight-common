@@ -9,7 +9,5 @@ to chart a new uncertain scope. New planning must not reopen an archived map.
 <!-- planning:maps -->
 | Map | Status |
 |---|---|
-| [fight-common-mcp-http-support-map](fight-common-mcp-http-support-map.md) | Closed |
-| [fight-common-mcp-resources-skills-map](fight-common-mcp-resources-skills-map.md) | Closed |
-| [mcp-execution-introspection-map](mcp-execution-introspection-map.md) | Closed |
+| None | — |
 <!-- /planning:maps -->

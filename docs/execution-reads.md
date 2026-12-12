@@ -412,9 +412,10 @@ These Execution declarations shipped in `v1.5.0`; the provisional descriptions a
 pre-release introduction, not their current compatibility status. Compatibility is against released tags, not
 development snapshots.
 
-### Activity-visibility correction on main (TASK-00214)
+### Activity-visibility correction on develop (TASK-00215)
 
-This forward port applies the published v1.5.1 correction (TASK-00211) to main. It deliberately changes the
+This forward port applies the independently accepted main correction (TASK-00214), originally published in
+v1.5.1 (TASK-00211), to develop. It deliberately changes the
 released v1.5.0 browsing-only permission contract: concealed activities previously influenced aggregate
 counts/usage, freshness/order and phase models. Restricted callers now receive only currently permitted
 activity contributions, including `GetExecution` statistics and all five safe MCP Tools. This is a security
@@ -425,7 +426,7 @@ session/phase state and independent reference/body grants remain unchanged. No m
 The prior no-existing-consumer version decision was specific to v1.5.1: this port grants no new incompatible-patch
 exception, new version, release certification/publication, timeout cure or consumer adoption/qualification.
 
-`compatibility/manifest.json` records these TASKs' declarations and inventory deltas. TASK-00214 derives the
+`compatibility/manifest.json` records these TASKs' declarations and inventory deltas. TASK-00215 derives the
 operation-shape fingerprint from the actual target inventory, including the new internal activity constraint
 method, without changing public operation promises or the checker. This is not release certification or consumer
 runtime qualification. No package/release-process tests are added.

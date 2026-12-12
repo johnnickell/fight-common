@@ -170,7 +170,10 @@ myapp.query.failed:1|c|#type:App\Domain\Order\FindOrders,exception:App\Domain\Or
 
 ### Adding bus middleware
 
-Add `MetricsCommandFilter` and `MetricsQueryFilter` to your pipelines. They wrap `$next($message)` in a try/catch and emit on both success and failure paths.
+Add `MetricsCommandFilter` and `MetricsQueryFilter` to your pipelines. Each filter attempts an outcome counter
+and a latency measurement after the downstream call, whether it succeeds or throws. A collector exception or
+error does not prevent the other measurement or change the bus outcome: a successful command completes, a
+successful query returns its result, and a failing handler's original throwable propagates unchanged.
 
 ```php
 use Fight\Common\Adapter\Messaging\Command\MetricsCommandFilter;
@@ -264,6 +267,8 @@ translates this to `e.timestamp >= :from AND e.timestamp <= :to` with the suppli
 implicitly convert to audit bounds. Direct unit tests retain query-translation proof;
 `DoctrineMappedStorageIntegrationTest` additionally exercises actual XML mapping, persist/flush, a reopened
 connection/EntityManager, actor/action/inclusive-time queries, pagination and existing Doctrine types on SQLite.
+The adapter reads the selected page and its total in one statement, including when an offset falls past the end.
+It uses the existing connection without opening, closing, or changing the caller's transaction.
 
 `DoctrineAuditRepository` defaults to `audit_entries` through the existing ORM XML mapping. Consumers retain native
 mapping/metadata overrides; no DBAL naming object or ordinary-name restriction applies. `add()` schedules persistence,

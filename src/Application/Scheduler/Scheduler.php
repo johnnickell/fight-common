@@ -11,7 +11,7 @@ use DateTimeZone;
 use Fight\Common\Application\Mail\Exception\MailException;
 use Fight\Common\Application\Mail\MailService;
 use Fight\Common\Application\Mail\Message\MailMessage;
-use Fight\Common\Application\Process\ProcessBuilder;
+use Fight\Common\Application\Process\Process;
 use Fight\Common\Application\Process\ProcessRunner;
 use Fight\Common\Application\Scheduler\Exception\LockException;
 use Fight\Common\Application\Scheduler\Exception\SchedulerException;
@@ -37,7 +37,6 @@ use Throwable;
  */
 final class Scheduler
 {
-    private ?ProcessRunner $processRunner = null;
     /**
      * @var list<JobConfig>
      */
@@ -50,13 +49,13 @@ final class Scheduler
     /**
      * Constructs Scheduler
      */
-    public function __construct(
+    private function __construct(
         private readonly Timezone $timezone,
         private readonly string $tempDirectory,
-        private readonly ?LoggerInterface $logger = null,
-        private readonly ?MailService $mailService = null,
-        private readonly string $fromEmail = '',
-        private readonly ?Closure $processFactory = null
+        private readonly ProcessRunner $processRunner,
+        private readonly ?LoggerInterface $logger,
+        private readonly ?MailService $mailService,
+        private readonly string $fromEmail
     ) {
     }
 
@@ -71,10 +70,7 @@ final class Scheduler
         ?MailService $mailService = null,
         string $fromEmail = ''
     ): self {
-        $scheduler = new self($timezone, $tempDirectory, $logger, $mailService, $fromEmail);
-        $scheduler->processRunner = $processRunner;
-
-        return $scheduler;
+        return new self($timezone, $tempDirectory, $processRunner, $logger, $mailService, $fromEmail);
     }
 
     /**
@@ -122,7 +118,7 @@ final class Scheduler
         $this->jobs[] = $this->normalizeJob(
             $name,
             $schedule,
-            $job,
+            Closure::fromCallable($job),
             $enabled,
             $output,
             $maxRuntime,
@@ -159,16 +155,7 @@ final class Scheduler
         $lockFile = $this->getLockFile($job['name']);
 
         try {
-            $this->checkMaxRuntime($lockFile, $job['maxRuntime']);
-        } catch (Throwable $throwable) {
-            $this->logError($throwable);
-            $this->notify($throwable, $job);
-
-            return;
-        }
-
-        try {
-            $this->acquireLock($lockFile);
+            $this->acquireLock($lockFile, $job['maxRuntime']);
         } catch (LockException $exception) {
             if ($this->logger instanceof LoggerInterface) {
                 $this->logger->debug($exception->getMessage(), ['job' => $job['name']]);
@@ -210,7 +197,7 @@ final class Scheduler
         $now = new DateTimeImmutable('now', $nativeTimezone);
 
         $scheduledAt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $schedule, $nativeTimezone);
-        if ($scheduledAt !== false) {
+        if ($scheduledAt !== false && $scheduledAt->format('Y-m-d H:i:s') === $schedule) {
             return $scheduledAt->format('Y-m-d H:i') === $now->format('Y-m-d H:i');
         }
 
@@ -257,76 +244,18 @@ final class Scheduler
      * Runs a shell command job
      *
      * @phpstan-param JobConfig $job
-     *
-     * @throws SchedulerException When the command exits with a non-zero status
      */
     private function runCommand(array $job): void
     {
-        if ($this->processRunner instanceof ProcessRunner) {
-            $process = ProcessBuilder::create()
-                ->shellCommand($job['command'])
-                ->stdout(fn(string $outputChunk) => $this->writeLine($outputChunk, $job))
-                ->stderr(fn(string $outputChunk) => $this->writeLine($outputChunk, $job))
-                ->getProcess();
+        $process = new Process(
+            command:             $job['command'],
+            stdout:              fn(string $outputChunk) => $this->writeLine($outputChunk, $job),
+            stderr:              fn(string $outputChunk) => $this->writeLine($outputChunk, $job),
+            requiresContainment: true
+        );
 
-            $this->processRunner->attach($process);
-            $this->processRunner->run();
-
-            return;
-        }
-
-        $process = $this->createProcess($job['command']);
-
-        /**
-         * @var Closure(callable(string, string): void): int $run
-         */
-        $run = Closure::fromCallable([$process, 'run']);
-        $run(function (string $outputType, string $outputChunk) use ($job): void {
-            $this->writeLine($outputChunk, $job);
-        });
-
-        /**
-         * @var Closure(): bool $isSuccessful
-         */
-        $isSuccessful = Closure::fromCallable([$process, 'isSuccessful']);
-        if ($isSuccessful()) {
-            return;
-        }
-
-        /**
-         * @var Closure(): (int|null) $getExitCode
-         */
-        $getExitCode = Closure::fromCallable([$process, 'getExitCode']);
-        throw new SchedulerException(sprintf(
-            'Command exited with non-zero status %d',
-            $getExitCode()
-        ));
-    }
-
-    /**
-     * Creates the legacy process without making Symfony Process a required package dependency
-     */
-    private function createProcess(string $command): object
-    {
-        if ($this->processFactory instanceof Closure) {
-            /**
-             * @var object $process
-             */
-            $process = ($this->processFactory)($command);
-        } else {
-            $processClass = 'Symfony\\Component\\Process\\Process';
-            if (!class_exists($processClass)) {
-                throw new SchedulerException('Command jobs require symfony/process or a custom processFactory');
-            }
-
-            /**
-             * @var Closure(string): object $processFactory
-             */
-            $processFactory = Closure::fromCallable([$processClass, 'fromShellCommandline']);
-            $process = $processFactory($command);
-        }
-
-        return $process;
+        $this->processRunner->attach($process);
+        $this->processRunner->run();
     }
 
     /**
@@ -427,11 +356,7 @@ final class Scheduler
      */
     private function getLockLifetime(string $lockFile): int
     {
-        if (!file_exists($lockFile)) {
-            return 0;
-        }
-
-        $pid = file_get_contents($lockFile);
+        $pid = file_exists($lockFile) ? file_get_contents($lockFile) : false;
 
         if (empty($pid)) {
             return 0;
@@ -447,12 +372,12 @@ final class Scheduler
     }
 
     /**
-     * Acquires an exclusive file lock for the job
+     * Acquires an exclusive file lock or checks the runtime on contention
      *
-     * @throws RuntimeException When the lock is already acquired by this instance
-     * @throws LockException When the file is locked by another process
+     * @throws RuntimeException When the lock cannot be created or opened, or this instance already holds it
+     * @throws LockException When the lock cannot be acquired after retries
      */
-    private function acquireLock(string $lockFile): void
+    private function acquireLock(string $lockFile, ?int $maxRuntime): void
     {
         if (array_key_exists($lockFile, $this->lockHandles)) {
             throw new RuntimeException(sprintf('Lock already acquired (File: %s)', $lockFile));
@@ -469,8 +394,9 @@ final class Scheduler
         }
 
         $attempts = 5;
+        $wouldBlock = 0;
         while ($attempts > 0) {
-            if (flock($handle, LOCK_EX | LOCK_NB)) {
+            if (flock($handle, LOCK_EX | LOCK_NB, $wouldBlock)) {
                 $this->lockHandles[$lockFile] = $handle;
                 ftruncate($handle, 0);
                 fwrite($handle, (string) getmypid());
@@ -480,6 +406,10 @@ final class Scheduler
 
             usleep(250);
             $attempts--;
+        }
+
+        if ($wouldBlock === 1) {
+            $this->checkMaxRuntime($lockFile, $maxRuntime);
         }
 
         throw new LockException(sprintf('Job is still locked (File: %s)', $lockFile));

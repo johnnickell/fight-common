@@ -13,31 +13,72 @@ The only release command is:
 ./bin/release certify <version>
 ```
 
-Certification requires a clean checkout and binds all evidence to the exact `HEAD` commit. It resolves a baseline
-lockfile in an exported candidate, then resolves separate latest-compatible and lowest-compatible lockfiles in
-their own exported candidates, and runs the mode-free complete product gate once for each lane. The root library
-checkout does not need or retain a `composer.lock`. After each exported candidate's explicit dependency
-resolution, certification invokes the full build with `FIGHT_COMMON_DEPENDENCY_PROFILE=resolved`. That profile
-uses `composer update --lock` to retain the resolved versions while validating lock metadata; it requires an
-existing candidate lockfile. Without this boundary, the ordinary build's `composer update` would upgrade the
-lowest-compatible lane back to latest-compatible versions. No product checks are skipped. Ordinary library
-builds use the default profile and resolve dependency versions afresh.
+Git must confirm a clean checkout and verify `HEAD` as a commit at intake and immediately before finalizing
+the handoff. If a check fails or the final `HEAD` differs from the recorded commit, the command stops without
+finalizing the handoff. These checks are snapshots: they do not lock the checkout or detect changes reverted
+between checks. Certification creates one Git archive from the recorded commit using only attributes committed
+in that candidate, not local repository, user, or system attributes.
+If the isolated export fails, certification stops before the product gate or packaging. The certifier extracts
+the same archive into separate product and package staging directories. The certifier uses host PHP to set the
+product export's private Compose project before preparing images or dependencies. It verifies that the project's
+native resources are gone before removing temporary source. Use compatible host PHP or the explicitly prepared
+[bootstrap](../docs/engineering/LOCAL_TOOLING.md). Handoff placement also uses host PHP; certification does not
+require host Python.
+In the product export the certifier runs the complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
+resolves and installs the root dependencies, including development packages, for the candidate's constraints
+and PHP platform. The library checkout does not need a root lockfile. The certificate covers only the recorded
+resolution: it supplies no minimum-version test result or proof for consumers pinned to other versions.
 
-After the lane gates, certification exports the same exact candidate commit into a separate pristine archive
-staging directory. Only that staging directory's Composer manifest receives the requested version annotation;
-no dependencies are installed and no build runs there. The certifier uses the baseline lane's development
+After the product gate, only the pristine package staging directory's Composer manifest receives the requested
+version annotation; no dependencies are installed and no build runs there. The certifier uses the product build's development
 autoloader to run its manifest helper without adding `vendor/` to the archive staging directory. Composer archives
-this pristine content, excluding installed dependencies, generated lane lockfiles and build output. It then
+this pristine content without installed dependencies, the generated lockfile or build output. It then
 resolves and installs that archive with `--no-dev` into an isolated consumer with its own dependencies, exercises
 one installed-consumer behavior probe, and compares the installed package surface with
 `compatibility/manifest.json`.
 
-On success it writes the archive and `certification.json` beneath
-`.runs/handoffs/release-<version>-<full-commit>/`. The record includes command outcomes and output digests, exact
-resolved package versions for all three lanes, the archive digest, installed-consumer and package-surface results,
-and the immutable starter-receipt references accepted by T-00075.
+The certifier saves the archive, `certification.json`, `composer.lock`, and `product-gate.log` beneath
+`.runs/handoffs/release-<version>-<full-commit>/`. The record includes the candidate commit, command outcomes
+and output digests, the lockfile digest and exact resolved package versions (including development packages),
+the archive digest, installed-consumer and package-surface results, and the immutable starter-receipt references
+accepted by T-00075. If two runs reach final placement for the same version and commit, only one can
+install the handoff. The other stops without changing the existing handoff or reporting success. The certifier
+prints `Certified` and exits zero only after both placement and cleanup succeed.
+
+### Recover from incomplete cleanup
+
+If the command reports `handoff saved` and `cleanup incomplete`, it exits nonzero. Inspect the reported
+`certification.json` in the saved handoff and confirm its version, commit, and evidence before relying on it.
+Keep the handoff in place. Use the reported workspace path and its `build-project.tsv`, if still present, to
+identify the disposable export and its exact Compose project. Reconcile the remaining files, resources, and
+any consumers before retrying. Retire only resources whose ownership and cleanup safety you can prove; if
+that is unclear, retain them and resolve the hold with the maintainer. Do not rerun certification to clean up:
+it will reject the existing handoff rather than replace it.
+
+### Record compatibility
+
+The `fight-common.release-certification/v3` record stores one resolution under `dependency_versions`, with
+`lock_sha256` and `packages`. Earlier three-lane records remain readable as issued: `dependency_versions`
+contains maps named `default` (or `locked` in older records), `latest`, and `lowest`, each with its own digest
+and versions. No migration is needed.
 
 The command performs no merge, tag, push, GitHub, Packagist, or deployment action.
+
+## Stable release badge checklist
+
+These are read-only checks, not certification or permission to publish. Both the README badge and its link use
+GitHub’s latest published stable release, not the most recently pushed tag. A draft or prerelease is not latest.
+
+- [ ] **Before shipping:** Run `./bin/docs validate` to check the README markup. Open
+  [GitHub’s latest release notes](https://github.com/johnnickell/fight-common/releases/latest) and record the tag
+  and final notes URL. Compare the tag with the README’s Stable release badge. If the publication is an older-line
+  patch, keep this tag as the expected latest and ensure the authorized publication marks the patch **not latest**
+  (GitHub’s `make_latest: false`).
+- [ ] **After authorized publication:** Check the published README badge and follow its link again. For a new
+  latest stable release, both should show the new tag and the link should open its notes. For an older-line patch,
+  both should still show the tag recorded before shipping. Record the observed badge version and notes URL.
+  Badge and GitHub image caches can lag. If the badge or notes are unavailable or disagree, record **unverified**
+  with what you observed and recheck after the cache has refreshed. Do not mark a mismatch as passed.
 
 ## Layout and verification
 

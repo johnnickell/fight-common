@@ -23,24 +23,12 @@ Create `phpcs.xml` in the consumer repository:
 <ruleset name="Application">
     <description>Application coding standard</description>
 
-    <!-- The consumer owns every scan path and exclusion. -->
+    <!-- Replace these with the paths maintained in your project. -->
     <file>src</file>
     <file>tests</file>
-    <exclude-pattern>var/*</exclude-pattern>
-    <exclude-pattern>tests/Fixtures/*</exclude-pattern>
 
     <!-- Load the installed standard explicitly; no Composer plugin is needed. -->
-    <rule ref="./vendor/johnnickell/fight-common/src/Standards/Phpcs/ruleset.xml">
-        <!-- A consumer may exclude an individual public sniff. -->
-        <exclude name="Phpcs.Commenting.RequireMethodDocComment" />
-    </rule>
-
-    <!-- A consumer may override a documented public property. -->
-    <rule ref="Phpcs.Commenting.RequireTypeDocComment">
-        <properties>
-            <property name="strict" value="false" />
-        </properties>
-    </rule>
+    <rule ref="./vendor/johnnickell/fight-common/src/Standards/Phpcs/ruleset.xml" />
 </ruleset>
 ```
 
@@ -50,8 +38,9 @@ Run the consumer-owned configuration normally:
 vendor/bin/phpcs
 ```
 
-Removing the `<file>` and `<exclude-pattern>` elements leaves PHPCS with no consumer scan scope. Fight Common
-does not provide one implicitly.
+Fight Common does not provide a scan scope. Add every maintained PHP location your project owns, including
+provider bindings, bootstrap, routes, configuration and tooling where present. Keep vendor files and regenerated
+output out of the scan; if those are nested in a scanned path, add a specific `<exclude-pattern>`.
 
 ## Stage adoption by rule
 
@@ -96,6 +85,11 @@ PHPCS forms a complete source such as
 `Phpcs.Commenting.RequireTypeDocComment.MissingDocComment` by joining the identifier prefix, category, sniff, and
 diagnostic code. `DocumentationComment` is a supporting implementation helper, not a selectable PHPCS sniff.
 
+`Phpcs.Files.RequireStrictTypes.Missing` still reports missing declarations in templates with output before
+the first regular PHP opening tag, but PHPCBF leaves them unchanged. Inserting the declaration there would make
+the file invalid. PHPCBF still fixes files that start with a regular PHP opening tag, including PHP CLI
+scripts where that tag immediately follows the first-line shebang (`#!/usr/bin/env php`, for example).
+
 ## Supported properties
 
 These custom-sniff properties are also public compatibility contracts:
@@ -106,10 +100,22 @@ These custom-sniff properties are also public compatibility contracts:
 | `Phpcs.Classes.NamedClassMemberSpacing` | `linesCountBetweenMembers` | `1` | Required blank lines between named-class members |
 | `Phpcs.Classes.NamedMethodSpacing` | `minLinesCount` | `1` | Minimum blank lines between named-class methods |
 | `Phpcs.Classes.NamedMethodSpacing` | `maxLinesCount` | `1` | Maximum blank lines between named-class methods |
-| `Phpcs.Commenting.RequireTypeDocComment` | `strict` | `true` | When `false`, ordinary classes may omit type documentation; interfaces, traits, and enums still require it |
+| `Phpcs.Commenting.RequireTypeDocComment` | `strict` | `true` | `false` disables Fight's canonical type-docblock format check where it applies. The custom sniff skips classes and checks only for a docblock on interfaces, traits, and enums. The composed ruleset still requires ordinary class docblocks through `Squiz.Commenting.ClassComment`. |
 
-Override a property with a `<rule>` and `<properties>` block like the `strict` example above. Exclude a public
-sniff by its complete identifier instead of copying or editing the installed ruleset.
+To keep existing class summaries while you adopt the canonical `Class UserId` format, add this separate
+`<rule>` inside the consumer ruleset. This changes only Fight's custom sniff. A missing ordinary class docblock
+still triggers `Squiz.Commenting.ClassComment.Missing`, and other docblock checks still apply.
+
+```xml
+<rule ref="Phpcs.Commenting.RequireTypeDocComment">
+    <properties>
+        <property name="strict" value="false" />
+    </properties>
+</rule>
+```
+
+For a deliberate rule exclusion, nest `<exclude name="Phpcs.Commenting.RequireMethodDocComment" />` inside
+the imported FightCommon `<rule>`. Do not copy or edit the installed ruleset.
 
 ## Compatibility and failures
 
@@ -139,9 +145,31 @@ The published consumer defaults remain governed by the
 [compatibility contract](https://github.com/johnnickell/fight-common/blob/develop/planning/adr/0004-coding-standard-compatibility.md);
 this repository's stricter composition does not silently tighten those defaults.
 
-Run `python3 scripts/qualify_phpcs_enforcement.py` from the checkout with Docker and the `fight-common` PHP
-image available to verify compliant source, rejected inline/misaligned docblocks, ineffective suppression
-annotations and exact, repeatable formatter output against real PHPCS/PHPCBF execution. This explicit maintainer qualification stays outside the default product build.
+Run `./bin/qualify-phpcs-enforcement` after preparing dependencies in the selected checkout. It uses the native
+Docker CLI and a local PHP image (`fight-common` by default). If you prepared an isolated checkout with
+`./bin/build`, set `FIGHT_COMMON_PHP_IMAGE` to that checkout's `<compose-project>-php` image. The qualifier
+neither pulls images nor mounts the Docker socket. It checks accepted source, rejected inline and misaligned
+docblocks, line-length warnings, ineffective suppression annotations, and byte-exact, repeatable formatter
+output. Each PHPCS or PHPCBF call uses stdin, a read-only checkout mount and a 60-second timeout.
+This standalone check stays outside the default product build.
+
+The qualifier runs on host PHP 8.5 or newer with JSON and process support. It prefers compatible `php` on
+`PATH` and runs without a PHP ini file or host Composer dependencies.
+
+The pinned fallback targets macOS 12.0 or newer and Linux, both on ARM64 and x86-64. If your host is supported
+and no installed PHP qualifies, prepare the fallback explicitly from the checkout, then retry:
+
+```sh
+./bin/host-php --setup
+./bin/qualify-phpcs-enforcement
+```
+
+Setup requires a POSIX shell, standard file utilities, `curl` with HTTPS access to `dl.static-php.dev`,
+`tar` with gzip support, and `sha256sum` or `shasum`. It verifies the pinned Static PHP CLI archive and
+executable before installation. Use a private, user-owned cache under `$XDG_CACHE_HOME` (absolute path) or
+`$HOME/.cache`. A valid bootstrap is reused offline; each fallback dispatch rechecks the executable's SHA-256
+and CLI capabilities. The qualifier never downloads or repairs PHP. If the fallback does not support your
+host, including older macOS versions, use a compatible installed PHP CLI on `PATH`.
 
 Fight Common owns behavioral fixtures for the published standard:
 

@@ -4,19 +4,27 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\Process\Symfony;
 
+use Error;
+use Fight\Common\Adapter\Process\Symfony\LinuxShellProcess;
 use Fight\Common\Adapter\Process\Symfony\SymfonyProcessRunner;
 use Fight\Common\Application\Process\Exception\ProcessException;
+use Fight\Common\Application\Process\Exception\ProcessFailedException;
 use Fight\Common\Application\Process\Process;
 use Fight\Common\Application\Process\ProcessErrorBehavior;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use Symfony\Component\Process\Process as SymfonyProcess;
 
+require_once __DIR__.'/ProcessFunctionOverrides.php';
+
 #[CoversClass(SymfonyProcessRunner::class)]
+#[UsesClass(LinuxShellProcess::class)]
 class SymfonyProcessRunnerTest extends UnitTestCase
 {
     // -------------------------------------------------------------------------
@@ -28,6 +36,14 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         self::expectException(DomainException::class);
 
         new SymfonyProcessRunner(delay: 0);
+    }
+
+    public function test_that_constructor_rejects_negative_max_concurrent(): void
+    {
+        self::expectException(DomainException::class);
+        self::expectExceptionMessage('maxConcurrent must be non-negative');
+
+        new SymfonyProcessRunner(maxConcurrent: -1);
     }
 
     public function test_that_valid_constructor_arguments_succeed(): void
@@ -69,49 +85,75 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $mock->shouldHaveReceived('start')->once();
     }
 
-    public function test_that_default_factory_executes_process_and_routes_output(): void
+    public function test_that_runner_starts_its_default_process(): void
     {
-        $stdout = '';
-        $stderr = '';
-        $runner = new SymfonyProcessRunner(delay: 1);
+        $host = ProcessFunctionOverrides::$host = new ProcessFunctionOverrides();
+        try {
+            $runner = new SymfonyProcessRunner(delay: 1);
+            $runner->attach(new Process('echo hello', outputDisabled: true));
+            $runner->run();
 
-        $runner->attach(new Process(
-            command: "printf 'standard output'; printf 'error output' >&2",
-            stdout: static function (string $data) use (&$stdout): void {
-                $stdout .= $data;
-            },
-            stderr: static function (string $data) use (&$stderr): void {
-                $stderr .= $data;
-            }
-        ));
-        $runner->run();
-
-        self::assertSame('standard output', $stdout);
-        self::assertSame('error output', $stderr);
+            self::assertTrue($host->shellStarted);
+        } finally {
+            ProcessFunctionOverrides::$host = null;
+        }
     }
 
-    public function test_that_default_factory_reports_process_failure(): void
+    public function test_that_runner_refuses_when_safe_session_signaling_is_unavailable(): void
     {
-        $runner = new SymfonyProcessRunner(delay: 1);
-        $runner->attach(new Process("php -r 'exit(7);'"));
+        $host = ProcessFunctionOverrides::$host = new ProcessFunctionOverrides();
+        $host->putStat(99, 'S', 98);
+        $host->stats['/proc/self/stat'] = $host->stats['/proc/99/stat'];
+        $host->signalerExitCode = 1;
+        try {
+            $runner = new SymfonyProcessRunner();
+            $runner->attach(new Process('echo must-not-start', requiresContainment: true));
+
+            self::expectException(ProcessException::class);
+            self::expectExceptionMessage('Timed shell jobs require the built-in Linux launcher');
+            $runner->run();
+        } finally {
+            ProcessFunctionOverrides::$host = null;
+            self::assertFalse($host->shellStarted);
+        }
+    }
+
+    public function test_that_timed_containment_refuses_a_factory_before_it_can_launch(): void
+    {
+        $runner = new SymfonyProcessRunner(processFactory: static function (): never {
+            self::fail('An unverified factory must not be called for contained jobs');
+        });
+        $runner->attach(new Process('echo must-not-start', requiresContainment: true));
 
         self::expectException(ProcessException::class);
-        self::expectExceptionMessage('failed with exit code 7');
-
-        $runner->run();
+        self::expectExceptionMessage('Timed shell jobs require the built-in Linux launcher');
+        $runner->run(ProcessErrorBehavior::IGNORE);
     }
 
-    public function test_that_default_factory_runs_with_output_disabled(): void
+    public function test_that_an_untimed_containment_request_keeps_the_custom_factory(): void
     {
-        $runner = new SymfonyProcessRunner(delay: 1);
-        $runner->attach(new Process(
-            command: "php -r 'exit(0);'",
-            outputDisabled: true
-        ));
-
+        $process = $this->makeSuccessfulProcessMock();
+        $runner = new SymfonyProcessRunner(processFactory: static fn(): SymfonyProcess => $process);
+        $runner->attach(new Process('echo hello', timeout: null, requiresContainment: true));
         $runner->run();
 
-        self::assertTrue(true);
+        $process->shouldHaveReceived('start')->once();
+    }
+
+    public function test_that_runner_starts_a_contained_process_on_a_supported_host(): void
+    {
+        $host = ProcessFunctionOverrides::$host = new ProcessFunctionOverrides();
+        $host->putStat(99, 'S', 98);
+        $host->stats['/proc/self/stat'] = $host->stats['/proc/99/stat'];
+        try {
+            $runner = new SymfonyProcessRunner();
+            $runner->attach(new Process('echo hello', requiresContainment: true));
+            $runner->run();
+
+            self::assertTrue($host->shellStarted);
+        } finally {
+            ProcessFunctionOverrides::$host = null;
+        }
     }
 
     public function test_that_run_defaults_to_exception_behavior(): void
@@ -157,36 +199,53 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $runner->run(ProcessErrorBehavior::EXCEPTION);
     }
 
-    // -------------------------------------------------------------------------
-    // maxConcurrent early-return in init()
-    // -------------------------------------------------------------------------
+    /**
+     * @param list<string> $expectedEvents
+     */
+    #[DataProvider('concurrencyCases')]
+    public function test_that_max_concurrent_controls_when_the_next_process_starts(
+        int $maxConcurrent,
+        array $expectedEvents
+    ): void {
+        $events = [];
+        $firstProcess = $this->mock(SymfonyProcess::class);
+        $firstProcess->shouldReceive('start')->once();
+        $firstProcess->shouldReceive('getPid')->andReturn(1001);
+        $firstProcess->shouldReceive('checkTimeout')->twice();
+        $firstProcess->shouldReceive('isRunning')->andReturn(true, false);
+        $firstProcess->shouldReceive('isSuccessful')->once()->andReturnUsing(static function () use (&$events): bool {
+            $events[] = 'first process finished';
 
-    public function test_that_init_skips_when_max_concurrent_reached(): void
-    {
-        // Process 1 stays "running" for one tick so that when init() is called
-        // again (queue still has process 2), the concurrency limit blocks it.
-        $mock1 = $this->mock(SymfonyProcess::class);
-        $mock1->shouldReceive('start')->once()->with(\Mockery::type('callable'));
-        $mock1->shouldReceive('getPid')->andReturn(1000);
-        $mock1->shouldReceive('checkTimeout')->twice();
-        $mock1->shouldReceive('isRunning')->andReturn(true, false);
-        $mock1->shouldReceive('isSuccessful')->once()->andReturn(true);
-        $mock1->shouldReceive('getCommandLine')->andReturn('echo a');
-        $mock1->shouldReceive('getWorkingDirectory')->andReturn('/tmp');
-        $mock1->shouldReceive('stop')->zeroOrMoreTimes()->andReturn(null);
+            return true;
+        });
+        $secondProcess = $this->makeSuccessfulProcessMock();
+        $factory = static function (Process $process) use ($firstProcess, $secondProcess, &$events): SymfonyProcess {
+            if ($process->command() === 'echo a') {
+                return $firstProcess;
+            }
 
-        $callCount = 0;
-        $factory   = function (Process $process) use ($mock1, &$callCount): SymfonyProcess {
-            $callCount++;
-            return $callCount === 1 ? $mock1 : $this->makeSuccessfulProcessMock();
+            $events[] = 'second process admitted';
+
+            return $secondProcess;
         };
 
-        $runner = new SymfonyProcessRunner(delay: 1, maxConcurrent: 1, processFactory: $factory);
+        $runner = new SymfonyProcessRunner(maxConcurrent: $maxConcurrent, delay: 1, processFactory: $factory);
         $runner->attach(new Process('echo a'));
         $runner->attach(new Process('echo b'));
-        $runner->run(ProcessErrorBehavior::EXCEPTION);
+        $runner->run();
 
-        self::assertSame(2, $callCount);
+        self::assertSame($expectedEvents, $events);
+    }
+
+    /**
+     * @return array<string, array{int, list<string>}>
+     */
+    public static function concurrencyCases(): array
+    {
+        return [
+            'positive limit waits' => [1, ['first process finished', 'second process admitted']],
+            'zero allows overlap'  => [0, ['second process admitted', 'first process finished']]
+        ];
     }
 
     // -------------------------------------------------------------------------
@@ -235,7 +294,152 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $runner->run(ProcessErrorBehavior::EXCEPTION);
     }
 
-    public function test_that_destructor_stops_an_attached_running_process_after_startup_failure(): void
+    public function test_that_run_stops_active_children_and_discards_queued_commands_on_failure(): void
+    {
+        $timeout = new RuntimeException('timed out');
+        $timedProcess = $this->mock(SymfonyProcess::class);
+        $timedProcess->shouldReceive('start')->once();
+        $timedProcess->shouldReceive('getPid')->andReturn(101);
+        $timedProcess->shouldReceive('checkTimeout')->once();
+        $timedProcess->shouldReceive('isRunning')->once()->andReturn(true);
+        $timedProcess->shouldReceive('checkTimeout')->once()->andThrow($timeout);
+        $timedProcess->shouldReceive('stop')->once()->with(0)->andReturn(null);
+
+        $outputCallback = null;
+        $otherProcess = $this->mock(SymfonyProcess::class);
+        $otherProcess->shouldReceive('start')->once()->andReturnUsing(
+            static function (callable $callback) use (&$outputCallback): void {
+                $outputCallback = $callback;
+            }
+        );
+        $otherProcess->shouldReceive('getPid')->andReturn(102);
+        $otherProcess->shouldReceive('stop')->once()->with(0)->andReturnUsing(
+            static function () use (&$outputCallback): ?int {
+                $outputCallback(SymfonyProcess::OUT, 'buffered output during cleanup');
+
+                return null;
+            }
+        );
+
+        $nextProcess = $this->makeSuccessfulProcessMock();
+        $runner = new SymfonyProcessRunner(
+            maxConcurrent: 2,
+            delay: 1,
+            processFactory: static fn(Process $process): SymfonyProcess => match ($process->command()) {
+                'times-out' => $timedProcess,
+                'running'   => $otherProcess,
+                'next'      => $nextProcess,
+                default     => self::fail('A discarded command reached the process factory')
+            }
+        );
+        $runner->attach(new Process('times-out'));
+        $runner->attach(new Process('running', stdout: static function (): never {
+            throw new RuntimeException('output callback failed');
+        }));
+        $runner->attach(new Process('queued'));
+
+        try {
+            $runner->run();
+            self::fail('Expected ProcessException');
+        } catch (ProcessException $exception) {
+            self::assertSame($timeout, $exception->getPrevious());
+        }
+
+        $otherProcess->shouldHaveReceived('stop')->once()->with(0);
+        $runner->attach(new Process('next'));
+        $runner->run();
+    }
+
+    #[DataProvider('stopReportingCases')]
+    public function test_that_run_reports_a_failed_stop_and_attempts_the_remaining_stops_without_masking_the_timeout(
+        bool $withLogger,
+        bool $loggerFails,
+        bool $fallbackFails = false
+    ): void {
+        $timeout = new RuntimeException('timed out');
+        $stopFailure = new RuntimeException('stop failed');
+        $timedProcess = $this->mock(SymfonyProcess::class);
+        $timedProcess->shouldReceive('start')->once();
+        $timedProcess->shouldReceive('getPid')->andReturn(101);
+        $timedProcess->shouldReceive('checkTimeout')->once();
+        $timedProcess->shouldReceive('isRunning')->once()->andReturn(true);
+        $timedProcess->shouldReceive('checkTimeout')->once()->andThrow($timeout);
+        $timedProcess->shouldReceive('stop')->once()->with(0)->andThrow($stopFailure);
+        $timedProcess->shouldReceive('getCommandLine')->andReturn('times-out');
+        $timedProcess->shouldReceive('getWorkingDirectory')->andReturn('/tmp');
+
+        $otherProcess = $this->mock(SymfonyProcess::class);
+        $otherProcess->shouldReceive('start')->once();
+        $otherProcess->shouldReceive('getPid')->andReturn(102);
+        $otherProcess->shouldReceive('stop')->once()->with(0)->andReturn(null);
+        $otherProcess->shouldReceive('getCommandLine')->andReturn('running');
+        $otherProcess->shouldReceive('getWorkingDirectory')->andReturn('/tmp');
+
+        $message = '[Process]: Could not stop process 101; it may still be running';
+        $logger = null;
+        if ($withLogger) {
+            $logger = $this->mock(LoggerInterface::class);
+            $logger->shouldReceive('log')->twice();
+            $report = $logger->shouldReceive('error')->once()->with($message, ['exception' => $stopFailure]);
+            if ($loggerFails) {
+                $report->andThrow(new RuntimeException('logging failed'));
+            }
+        }
+
+        $runner = new SymfonyProcessRunner(
+            logger: $logger,
+            maxConcurrent: 2,
+            delay: 1,
+            processFactory: static fn(Process $process): SymfonyProcess => match ($process->command()) {
+                'times-out' => $timedProcess,
+                'running'   => $otherProcess,
+                default     => self::fail('A discarded command reached the process factory')
+            }
+        );
+        $runner->attach(new Process('times-out'));
+        $runner->attach(new Process('running'));
+        $runner->attach(new Process('queued'));
+
+        $fallbackReports = [];
+        ProcessFunctionOverrides::$errorLog = static function (string $report) use (&$fallbackReports, $fallbackFails): bool {
+            $fallbackReports[] = $report;
+            if ($fallbackFails) {
+                throw new Error('error_log is unavailable');
+            }
+
+            return true;
+        };
+        try {
+            try {
+                $runner->run();
+                self::fail('Expected ProcessException');
+            } catch (ProcessException $exception) {
+                self::assertSame($timeout, $exception->getPrevious());
+            }
+
+            self::assertSame(!$withLogger || $loggerFails ? [$message] : [], $fallbackReports);
+        } finally {
+            ProcessFunctionOverrides::$errorLog = null;
+        }
+
+        $otherProcess->shouldHaveReceived('stop')->once()->with(0);
+        $runner->run();
+    }
+
+    /**
+     * @return array<string, array{bool, bool, bool?}>
+     */
+    public static function stopReportingCases(): array
+    {
+        return [
+            'configured logger' => [true, false],
+            'no logger'         => [false, false],
+            'throwing logger'   => [true, true],
+            'both reports fail' => [true, true, true]
+        ];
+    }
+
+    public function test_that_run_stops_an_active_process_before_propagating_a_logging_failure(): void
     {
         $logger = new class extends \Psr\Log\AbstractLogger {
             public function log(
@@ -267,9 +471,6 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         } catch (ProcessException $exception) {
             self::assertSame('logging failed', $exception->getMessage());
         }
-
-        unset($exception);
-        unset($runner);
 
         $process->shouldHaveReceived('stop')->once()->with(0);
     }
@@ -335,41 +536,41 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         $runner->run(ProcessErrorBehavior::RETRY);
     }
 
-    // -------------------------------------------------------------------------
-    // maxConcurrent
-    // -------------------------------------------------------------------------
-
-    public function test_that_max_concurrent_limits_parallel_processes(): void
+    public function test_that_overlapping_quick_exits_do_not_hide_retry_exhaustion(): void
     {
-        $started = 0;
-        $factory = function (Process $process) use (&$started): SymfonyProcess {
-            $started++;
-            return $this->makeSuccessfulProcessMock();
-        };
+        $firstAttempt = $this->mock(SymfonyProcess::class);
+        $firstAttempt->shouldReceive('start')->once();
+        $firstAttempt->shouldReceive('getPid')->andReturn(2000);
+        $firstAttempt->shouldReceive('checkTimeout')->twice();
+        $firstAttempt->shouldReceive('isRunning')->twice()->andReturn(true, false);
+        $firstAttempt->shouldReceive('isSuccessful')->once()->andReturn(false);
 
-        $runner = new SymfonyProcessRunner(delay: 1, maxConcurrent: 1, processFactory: $factory);
-        $runner->attach(new Process('echo a'));
-        $runner->attach(new Process('echo b'));
-        $runner->run(ProcessErrorBehavior::EXCEPTION);
+        $retryAttempt = $this->makeFailingProcessMock(pid: null);
+        $successfulAttempt = $this->makeSuccessfulProcessMock(pid: null);
+        $attempts = 0;
+        $runner = new SymfonyProcessRunner(
+            maxConcurrent: 2,
+            delay: 1,
+            tries: 2,
+            processFactory: static function (Process $process) use (
+                $firstAttempt,
+                $retryAttempt,
+                $successfulAttempt,
+                &$attempts
+            ): SymfonyProcess {
+                return match ($process->command()) {
+                    'false'      => ++$attempts === 1 ? $firstAttempt : $retryAttempt,
+                    'echo hello' => $successfulAttempt,
+                    default      => self::fail('Unexpected command')
+                };
+            }
+        );
+        $runner->attach(new Process('false'));
+        $runner->attach(new Process('echo hello'));
 
-        self::assertSame(2, $started);
-    }
-
-    public function test_that_zero_max_concurrent_allows_unlimited_processes(): void
-    {
-        $started = 0;
-        $factory = function (Process $process) use (&$started): SymfonyProcess {
-            $started++;
-            return $this->makeSuccessfulProcessMock();
-        };
-
-        $runner = new SymfonyProcessRunner(delay: 1, maxConcurrent: 0, processFactory: $factory);
-        $runner->attach(new Process('echo a'));
-        $runner->attach(new Process('echo b'));
-        $runner->attach(new Process('echo c'));
-        $runner->run(ProcessErrorBehavior::EXCEPTION);
-
-        self::assertSame(3, $started);
+        self::expectException(ProcessFailedException::class);
+        self::expectExceptionMessage('Process "false" failed with exit code 1(General error)');
+        $runner->run(ProcessErrorBehavior::RETRY);
     }
 
     // -------------------------------------------------------------------------
@@ -571,11 +772,11 @@ class SymfonyProcessRunnerTest extends UnitTestCase
     // Helpers
     // -------------------------------------------------------------------------
 
-    private function makeSuccessfulProcessMock(): SymfonyProcess
+    private function makeSuccessfulProcessMock(?int $pid = 1000): SymfonyProcess
     {
         $mock = $this->mock(SymfonyProcess::class);
         $mock->shouldReceive('start')->once()->with(\Mockery::type('callable'));
-        $mock->shouldReceive('getPid')->andReturn(1000);
+        $mock->shouldReceive('getPid')->andReturn($pid);
         $mock->shouldReceive('checkTimeout')->once();
         $mock->shouldReceive('isRunning')->once()->andReturn(false);
         $mock->shouldReceive('isSuccessful')->once()->andReturn(true);
@@ -586,11 +787,11 @@ class SymfonyProcessRunnerTest extends UnitTestCase
         return $mock;
     }
 
-    private function makeFailingProcessMock(bool $outputDisabled = false): SymfonyProcess
+    private function makeFailingProcessMock(bool $outputDisabled = false, ?int $pid = 2000): SymfonyProcess
     {
         $mock = $this->mock(SymfonyProcess::class);
         $mock->shouldReceive('start')->once()->with(\Mockery::type('callable'));
-        $mock->shouldReceive('getPid')->andReturn(2000);
+        $mock->shouldReceive('getPid')->andReturn($pid);
         $mock->shouldReceive('checkTimeout')->once();
         $mock->shouldReceive('isRunning')->once()->andReturn(false);
         $mock->shouldReceive('isSuccessful')->once()->andReturn(false);

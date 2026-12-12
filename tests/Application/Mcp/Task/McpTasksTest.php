@@ -7,7 +7,6 @@ namespace Fight\Test\Common\Application\Mcp\Task;
 use Doctrine\DBAL\DriverManager;
 use Fight\Common\Adapter\Mcp\Http\McpHeaderValidator;
 use Fight\Common\Adapter\Mcp\Persistence\Task\Dbal\DbalTaskSchema;
-use Fight\Common\Application\Mcp as ReleasedMcp;
 use Fight\Common\Application\Mcp\Capability\McpCapability;
 use Fight\Common\Application\Mcp\Capability\McpCapabilityRegistry;
 use Fight\Common\Application\Mcp\Composition\McpCompositionValidator;
@@ -37,10 +36,10 @@ use RuntimeException;
 
 #[CoversClass(McpTasks::class)]
 #[CoversClass(McpTaskHandle::class)]
-#[CoversClass(ReleasedMcp\McpResult::class)]
+#[CoversClass(McpResult::class)]
 #[CoversClass(McpToolInvoker::class)]
 #[CoversClass(McpToolInvocation::class)]
-#[CoversClass(ReleasedMcp\McpCapabilityRegistry::class)]
+#[CoversClass(McpCapabilityRegistry::class)]
 #[CoversClass(McpCompositionValidator::class)]
 #[CoversClass(McpHeaderValidator::class)]
 #[CoversClass(McpResponder::class)]
@@ -203,6 +202,54 @@ final class McpTasksTest extends UnitTestCase
         self::assertSame($body, (string) (new TaskEndpoint($fixture, strlen($body)))->handler->handle(TaskEndpoint::request())->getBody());
         self::assertSame(-32603, (new TaskEndpoint($fixture, strlen($body) - 1))->call()['error']['code']);
         self::assertNotNull($fixture->get());
+    }
+
+    #[DataProvider('mutation_acknowledgment_budgets')]
+    public function test_that_mutation_requires_an_acknowledgment_that_fits_the_wire_budget(string $method, bool $fits): void
+    {
+        $id = 'request/雪"';
+        $server = new McpServerInfo('Task server/雪"', '1');
+        $expected = json_encode([
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'result' => [
+                'resultType' => 'complete',
+                '_meta' => ['io.modelcontextprotocol/serverInfo' => $server->toArray()]
+            ]
+        ], JSON_THROW_ON_ERROR);
+        $parameters = ['taskId' => TaskFixture::ID];
+        if ($method === 'tasks/update') {
+            $parameters['inputResponses'] = (object) [TaskFixture::KEY_1 => ['action' => 'decline']];
+        }
+        $request = TaskEndpoint::request($method, $parameters, id: $id);
+
+        $commandBus = $this->mock(CommandBus::class);
+        $dispatches = 0;
+        $commandBus->shouldReceive('execute')->andReturnUsing(static function () use (&$dispatches): void {
+            ++$dispatches;
+        });
+        $budget = $fits ? strlen($expected) : strlen($expected) - 1;
+        $endpoint = new TaskEndpoint($this->fixture, $budget, commandBus: $commandBus, serverInfo: $server);
+
+        $body = (string) $endpoint->handler->handle($request)->getBody();
+
+        if ($fits) {
+            self::assertSame($expected, $body);
+            self::assertSame(1, $dispatches);
+        } else {
+            $reply = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame(-32603, $reply['error']['code']);
+            self::assertSame($id, $reply['id']);
+            self::assertSame(0, $dispatches);
+        }
+    }
+
+    public static function mutation_acknowledgment_budgets(): iterable
+    {
+        foreach (['tasks/update', 'tasks/cancel'] as $method) {
+            yield $method.' at limit' => [$method, true];
+            yield $method.' one byte over' => [$method, false];
+        }
     }
 
     public function test_that_final_encoded_budget_counts_nested_escaping_id_and_central_metadata_exactly(): void

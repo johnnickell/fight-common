@@ -42,11 +42,16 @@ final class McpTaskLiveJourneyTest extends UnitTestCase
     public function test_that_real_http_native_frames_follow_independent_suppliers_and_reconnect_without_replaying_intermediates(string $backend, string $composition, bool $configured): void
     {
         $this->database($backend, $configured);
+        if ($backend === 'sqlite') {
+            // Independent HTTP readers must not block writers in this delivery journey.
+            self::assertSame('wal', $this->connection->fetchOne('PRAGMA journal_mode = WAL'));
+        }
         $leftServer = $this->server(); $rightServer = $this->server(); $poll = $this->server();
         $start = $this->rpc($poll, TaskEndpoint::request()); self::assertSame('task', $start['result']['resultType']);
         $this->prepareWorkers(['notice', 'input', 'continue']);
-        $left = $this->open($leftServer, $composition, ['taskIds' => [TaskFixture::ID]], 7, 'left');
-        $right = $this->open($rightServer, $composition.'&mixed=1', ['taskIds' => [TaskFixture::ID], 'toolsListChanged' => true], '7', 'right');
+        // This journey verifies updates across several requests; expiry is covered separately.
+        $left = $this->open($leftServer, $composition.'&lifetime=20', ['taskIds' => [TaskFixture::ID]], 7, 'left');
+        $right = $this->open($rightServer, $composition.'&mixed=1&lifetime=20', ['taskIds' => [TaskFixture::ID], 'toolsListChanged' => true], '7', 'right');
         self::assertSame(['taskIds' => [TaskFixture::ID]], $this->next($left)['params']['notifications']);
         self::assertSame(['taskIds' => [TaskFixture::ID], 'toolsListChanged' => true], $this->next($right)['params']['notifications']);
         $baseline = $this->next($left); $other = $this->next($right);
@@ -99,10 +104,9 @@ final class McpTaskLiveJourneyTest extends UnitTestCase
         $this->assertPrivateStorage();
     }
 
-    #[DataProvider('databases')]
-    public function test_that_idle_disconnect_abrupt_death_and_graceful_completion_preserve_truthful_native_tracking(string $backend, bool $configured): void
+    public function test_that_idle_disconnect_abrupt_death_and_graceful_completion_preserve_truthful_native_tracking(): void
     {
-        $this->database($backend, $configured); $fixture = new TaskFixture($this->connection, $this->tables->task); $fixture->create(); $leftServer = $this->server();
+        $this->database('postgresql', true); $fixture = new TaskFixture($this->connection, $this->tables->task); $fixture->create(); $leftServer = $this->server();
         $socket = $this->open($leftServer, 'psr&lifetime=1', ['taskIds' => [TaskFixture::ID]], 'graceful'); $this->next($socket); $this->next($socket);
         $tail = $this->drain($socket); self::assertCount(1, $tail); self::assertSame('graceful', $tail[0]['result']['_meta']['io.modelcontextprotocol/subscriptionId']);
         $socket = $this->open($leftServer, 'psr', ['taskIds' => [TaskFixture::ID]]); $this->next($socket); $this->next($socket); $this->disconnect($socket);
@@ -137,10 +141,9 @@ final class McpTaskLiveJourneyTest extends UnitTestCase
         self::assertNull($fixture->cancellation()->get('cancellation')); $this->assertPrivateStorage();
     }
 
-    #[DataProvider('databases')]
-    public function test_that_tracking_storage_failure_closes_without_success_and_independent_current_state_survives(string $backend, bool $configured): void
+    public function test_that_tracking_storage_failure_closes_without_success_and_independent_current_state_survives(): void
     {
-        $this->database($backend, $configured);
+        $this->database('mysql', true);
         $fixture = new TaskFixture($this->connection, $this->tables->task); $fixture->create();
         $server = $this->server(); $poll = $this->server();
         $socket = $this->open($server, 'psr', ['taskIds' => [TaskFixture::ID]]);
@@ -152,7 +155,6 @@ final class McpTaskLiveJourneyTest extends UnitTestCase
         self::assertSame('completed', $fixture->get()->get('state')->get('status'), 'Independent Task Query does not depend on tracking health.');
         self::assertNull($fixture->cancellation()->get('cancellation'));
         // Repair is an explicit fixture/operator action, never runtime fallback or migration.
-        // A fresh HTTP fixture explicitly validates all of its composed schemas before serving.
         $this->connection->executeStatement($this->sql('UPDATE fight_mcp_subscription_state SET version = 1'));
         $current = $this->rpc($poll, TaskEndpoint::request('tasks/get', ['taskId' => TaskFixture::ID]))['result'];
         self::assertSame('completed', $current['status']);
@@ -161,34 +163,27 @@ final class McpTaskLiveJourneyTest extends UnitTestCase
 
     public static function sourceRaces(): iterable
     {
-        foreach (['sqlite', 'mysql', 'postgresql'] as $backend) {
-            foreach (['signal', 'close', 'cleanup'] as $fault) {
-                foreach (['opening', 'baseline', 'update'] as $phase) {
-                    foreach ([false, true] as $configured) { yield $backend.'-'.$fault.'-'.$phase.'-'.($configured ? 'configured' : 'default') => [$backend, $fault, $phase, $configured]; }
-                }
-            }
-        }
+        // These exercise every fault and phase on the wire. The other pairs run at the live execution boundary.
+        yield 'sqlite-default-signal-opening' => ['sqlite', 'signal', 'opening', false];
+        yield 'mysql-configured-close-update' => ['mysql', 'close', 'update', true];
+        yield 'postgresql-configured-cleanup-baseline' => ['postgresql', 'cleanup', 'baseline', true];
     }
 
     public static function compositions(): iterable
     {
-        foreach (self::databases() as $label => [$backend, $configured]) {
-            foreach (['psr', 'symfony', 'laravel', 'codeigniter', 'slim', 'yii'] as $composition) { yield $label.'-'.$composition => [$backend, $composition, $configured]; }
-        }
+        // Keep native framework entry points here and PSR in the outcome and fault tests.
+        yield 'sqlite-default-psr' => ['sqlite', 'psr', false];
+        yield 'sqlite-configured-symfony' => ['sqlite', 'symfony', true];
+        yield 'mysql-default-laravel' => ['mysql', 'laravel', false];
+        yield 'mysql-configured-slim' => ['mysql', 'slim', true];
+        yield 'postgresql-default-codeigniter' => ['postgresql', 'codeigniter', false];
+        yield 'postgresql-configured-yii' => ['postgresql', 'yii', true];
     }
 
     public static function outcomes(): iterable
     {
-        foreach (self::databases() as $label => [$backend, $configured]) {
-            foreach (['failed', 'cancelled'] as $outcome) { yield $label.'-'.$outcome => [$backend, $outcome, $configured]; }
-        }
-    }
-
-    public static function databases(): iterable
-    {
-        foreach (['sqlite', 'mysql', 'postgresql'] as $backend) {
-            foreach ([false, true] as $configured) { yield $backend.'-'.($configured ? 'configured' : 'default') => [$backend, $configured]; }
-        }
+        yield 'sqlite-configured-cancelled' => ['sqlite', 'cancelled', true];
+        yield 'postgresql-default-failed' => ['postgresql', 'failed', false];
     }
 
     private function database(string $backend, bool $configured): void

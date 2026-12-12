@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+set -eu
+cd "$(dirname "$0")/.."
+if [ "$#" -eq 1 ] && { [ "$1" = --help ] || [ "$1" = -h ]; }; then
+    printf '%s\n' 'Usage: ./bin/recover-database --receipt /absolute/path/to/receipt.json [--worktree SELECTOR] [--docker EXECUTABLE]'
+    exit 0
+fi
+exec ./bin/host-php --local-tooling scripts/local-tooling.php recover-database "$@"

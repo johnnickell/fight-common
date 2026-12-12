@@ -35,8 +35,6 @@ atlas_next_steps:
 atlas_local_contents:
   - label: Portable composition
     href: "#portable-processrunner-composition"
-  - label: Compatibility paths
-    href: "#legacy-1x-construction-compatibility"
   - label: Registering jobs
     href: "#registering-jobs"
   - label: Schedule formats
@@ -51,7 +49,7 @@ atlas_local_contents:
     href: "#timezone"
 ---
 
-Scheduler coordinates recurring command and callable work. New consumers should construct it with
+Scheduler coordinates recurring command and callable work. Construct it with
 `Scheduler::withProcessRunner()` so command execution stays behind the Application-owned
 `ProcessRunner` port and framework selection remains in the composition root.
 
@@ -61,8 +59,9 @@ The consuming application owns the entry point, schedule definitions, shared loc
 invocation cadence, output retention, alert recipients, and recovery procedure.
 
 **Dependencies.** Cron schedules use `dragonmantank/cron-expression`. Command jobs need a selected
-`ProcessRunner` adapter; the supplied runner uses Symfony Process. The `maxRuntime` guard requires
-`ext-posix`; PSR-3 logging and `MailService` failure notifications are optional.
+`ProcessRunner` adapter; the supplied Symfony runner needs Linux containment support for timed
+shell jobs. The separate `maxRuntime` guard also requires `ext-posix`. PSR-3 logging and
+`MailService` failure notifications are optional.
 
 **Install.**
 

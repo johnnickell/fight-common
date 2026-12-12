@@ -21,7 +21,9 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00215](00215-TASK.md) | Forward-port the 1.5.1 activity-visibility correction to develop | ready-for-agent | — |
+| None | — | — | — | — |
+
+No TASK is currently executable; unresolved work may remain.
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -40,7 +42,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00215](00215-TASK.md) | Forward-port the 1.5.1 activity-visibility correction to develop | — (standalone chore) | ready-for-agent | — | — |
+| None | — | — | — | — | — | — |
 
 ## Waiting
 
@@ -70,115 +72,108 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00103](00103-TASK.md) | Adopt the EPIC, TICKET, and TASK planning surface | — (standalone chore) | done | — | [PR #155](https://github.com/johnnickell/fight-common/pull/155) |
-| 1 | [TASK-00104](00104-TASK.md) | Establish MCP protocol semantics and truthful capability discovery | [TICKET-00023 — Serve a Safe Stateless MCP Endpoint](../tickets/00023-TICKET.md) | done | — | [PR #157](https://github.com/johnnickell/fight-common/pull/157) |
-| 1 | [TASK-00174](00174-TASK.md) | Refresh Common's PHP runtime and documentation trust stores | — (standalone bug) | done | — | [PR #223](https://github.com/johnnickell/fight-common/pull/223) |
-| 1 | [TASK-00178](00178-TASK.md) | Separate MCP metadata grammar machinery | — (standalone chore) | done | — | [PR #258](https://github.com/johnnickell/fight-common/pull/258) |
-| 1 | [TASK-00207](00207-TASK.md) | Resolve v1.5.0 pre-tag audit findings and complete release notes | — (standalone chore) | done | — | [PR #295](https://github.com/johnnickell/fight-common/pull/295) |
-| 1 | [TASK-00208](00208-TASK.md) | Reconcile certifier image-preparation outcome validation | — (standalone bug) | done | — | [PR #297](https://github.com/johnnickell/fight-common/pull/297) |
-| 1 | [TASK-00209](00209-TASK.md) | Normalize the release certification workspace to its physical path | — (standalone bug) | done | — | [PR #301](https://github.com/johnnickell/fight-common/pull/301) |
-| 1 | [TASK-00210](00210-TASK.md) | Contain terminal Symfony safe-error rendering faults on 1.4 | — (standalone bug) | done | — | [PR #298](https://github.com/johnnickell/fight-common/pull/298) |
-| 1 | [TASK-00214](00214-TASK.md) | Forward-port the 1.5.1 activity-visibility correction to main | — (standalone chore) | done | — | [PR #316](https://github.com/johnnickell/fight-common/pull/316) |
-| 2 | [TASK-00105](00105-TASK.md) | Serve guarded stateless MCP requests through PSR HTTP | [TICKET-00023 — Serve a Safe Stateless MCP Endpoint](../tickets/00023-TICKET.md) | done | — | [PR #163](https://github.com/johnnickell/fight-common/pull/163) |
-| 2 | [TASK-00179](00179-TASK.md) | Clarify MCP capability composition validation | — (standalone chore) | done | — | [PR #261](https://github.com/johnnickell/fight-common/pull/261) |
-| 3 | [TASK-00106](00106-TASK.md) | Register and discover explicitly opted-in MCP Tools | [TICKET-00024 — Discover and Invoke Explicitly Opted-In CQRS Tools](../tickets/00024-TICKET.md) | done | — | [PR #165](https://github.com/johnnickell/fight-common/pull/165) |
-| 3 | [TASK-00180](00180-TASK.md) | Organize MCP tests around observable contracts | — (standalone chore) | done | — | [PR #262](https://github.com/johnnickell/fight-common/pull/262) |
-| 4 | [TASK-00107](00107-TASK.md) | Invoke validated CQRS MCP Tools with safe semantic output | [TICKET-00024 — Discover and Invoke Explicitly Opted-In CQRS Tools](../tickets/00024-TICKET.md) | done | — | [PR #166](https://github.com/johnnickell/fight-common/pull/166) |
-| 4 | [TASK-00181](00181-TASK.md) | Classify MCP foundation namespaces with released-name compatibility | — (standalone chore) | done | — | [PR #264](https://github.com/johnnickell/fight-common/pull/264) |
-| 5 | [TASK-00108](00108-TASK.md) | Orchestrate request-scoped MCP progress and cooperative cancellation | [TICKET-00025 — Stream Progress and Cancel a Tool Request Across Supported Compositions](../tickets/00025-TICKET.md) | done | — | [PR #167](https://github.com/johnnickell/fight-common/pull/167) |
-| 5 | [TASK-00182](00182-TASK.md) | Separate validation construction from execution | — (standalone chore) | done | — | [PR #265](https://github.com/johnnickell/fight-common/pull/265) |
-| 6 | [TASK-00109](00109-TASK.md) | Deliver Fight Common progressive MCP HTTP and SSE adapters | [TICKET-00025 — Stream Progress and Cancel a Tool Request Across Supported Compositions](../tickets/00025-TICKET.md) | done | — | [PR #168](https://github.com/johnnickell/fight-common/pull/168) |
-| 6 | [TASK-00183](00183-TASK.md) | Codify aggregate-first architecture and descriptive naming rules | — (standalone chore) | done | — | [PR #267](https://github.com/johnnickell/fight-common/pull/267) |
-| 7 | [TASK-00110](00110-TASK.md) | Qualify progressive MCP in every supported framework starter | [TICKET-00025 — Stream Progress and Cancel a Tool Request Across Supported Compositions](../tickets/00025-TICKET.md) | wontfix | — | [PR #169](https://github.com/johnnickell/fight-common/pull/169) |
-| 7 | [TASK-00184](00184-TASK.md) | Introduce DBAL unit of work and separate execution transaction mechanics | — (standalone chore) | done | — | [PR #268](https://github.com/johnnickell/fight-common/pull/268) |
-| 8 | [TASK-00111](00111-TASK.md) | Protect and resume ordinary MCP input_required interactions | [TICKET-00026 — Resume Protected input_required Interactions](../tickets/00026-TICKET.md) | done | — | [PR #171](https://github.com/johnnickell/fight-common/pull/171) |
-| 8 | [TASK-00185](00185-TASK.md) | Separate Task repository persistence from transaction ownership | — (standalone chore) | done | — | [PR #269](https://github.com/johnnickell/fight-common/pull/269) |
-| 9 | [TASK-00112](00112-TASK.md) | Atomically resume destructive MCP confirmations | [TICKET-00026 — Resume Protected input_required Interactions](../tickets/00026-TICKET.md) | done | — | [PR #172](https://github.com/johnnickell/fight-common/pull/172) |
-| 9 | [TASK-00186](00186-TASK.md) | Separate Notice repository transactions and recovery reads | — (standalone chore) | done | — | [PR #270](https://github.com/johnnickell/fight-common/pull/270) |
-| 10 | [TASK-00113](00113-TASK.md) | Compose policy-free OAuth resource-server protection for MCP | [TICKET-00027 — Protect MCP Endpoints with Reusable OAuth Resource-Server Support](../tickets/00027-TICKET.md) | done | — | [PR #174](https://github.com/johnnickell/fight-common/pull/174) |
-| 10 | [TASK-00187](00187-TASK.md) | Restore Task use-case ownership to CQRS handlers | — (standalone chore) | done | — | [PR #271](https://github.com/johnnickell/fight-common/pull/271) |
-| 11 | [TASK-00121](00121-TASK.md) | Bound MCP Request Reading and Decoding | [TICKET-00030 — Compose Resources, Skills and Tools Through One Guarded Endpoint](../tickets/00030-TICKET.md) | done | — | [PR #181](https://github.com/johnnickell/fight-common/pull/181) |
-| 11 | [TASK-00188](00188-TASK.md) | Separate Task disclosure projection from aggregate lifecycle rules | — (standalone chore) | done | — | [PR #273](https://github.com/johnnickell/fight-common/pull/273) |
-| 12 | [TASK-00122](00122-TASK.md) | Deliver the Combined Tools, Resources and Skills Journey | [TICKET-00030 — Compose Resources, Skills and Tools Through One Guarded Endpoint](../tickets/00030-TICKET.md) | done | — | [PR #182](https://github.com/johnnickell/fight-common/pull/182) |
-| 12 | [TASK-00189](00189-TASK.md) | Model Task identity and values with the existing ValueObject contract | — (standalone chore) | done | — | [PR #275](https://github.com/johnnickell/fight-common/pull/275) |
-| 13 | [TASK-00123](00123-TASK.md) | Introduce an Optional Metadata-Aware MCP Capability Contract | — (standalone chore) | done | — | [PR #186](https://github.com/johnnickell/fight-common/pull/186) |
-| 13 | [TASK-00190](00190-TASK.md) | Clarify execution and Notice domain building blocks and identities | — (standalone chore) | done | — | [PR #274](https://github.com/johnnickell/fight-common/pull/274) |
-| 14 | [TASK-00124](00124-TASK.md) | Defer Dynamic Resource-Provider Validation Until Guarded Dispatch | — (standalone chore) | done | — | [PR #187](https://github.com/johnnickell/fight-common/pull/187) |
-| 14 | [TASK-00191](00191-TASK.md) | Align MCP aggregate namespaces and move concrete Tools to adapters | — (standalone chore) | done | — | [PR #278](https://github.com/johnnickell/fight-common/pull/278) |
-| 15 | [TASK-00125](00125-TASK.md) | Reconcile v1.3 MCP documentation and prepare release qualification | — (standalone chore) | done | — | [PR #188](https://github.com/johnnickell/fight-common/pull/188) |
-| 15 | [TASK-00192](00192-TASK.md) | Check and correct descriptive variable names across the codebase | — (standalone chore) | done | — | [PR #288](https://github.com/johnnickell/fight-common/pull/288) |
-| — | [TASK-00114](00114-TASK.md) | Reconcile PR #159 strict PHPCS delivery evidence | — (standalone chore) | done | — | [PR #159](https://github.com/johnnickell/fight-common/pull/159) |
-| — | [TASK-00115](00115-TASK.md) | Adopt approved planning, ownership, and independent review conventions | — (standalone chore) | done | — | [PR #173](https://github.com/johnnickell/fight-common/pull/173) |
-| — | [TASK-00116](00116-TASK.md) | Restore DBAL schema-builder compatibility with supported dependencies | — (standalone bug) | done | — | [PR #162](https://github.com/johnnickell/fight-common/pull/162) |
-| — | [TASK-00117](00117-TASK.md) | Discover Authorized Resources Through the Guarded Endpoint | [TICKET-00028 — Discover and Read Authorized Resources](../tickets/00028-TICKET.md) | done | — | [PR #175](https://github.com/johnnickell/fight-common/pull/175) |
-| — | [TASK-00118](00118-TASK.md) | Read Exact Authorized Resource Content | [TICKET-00028 — Discover and Read Authorized Resources](../tickets/00028-TICKET.md) | done | — | [PR #176](https://github.com/johnnickell/fight-common/pull/176) |
-| — | [TASK-00119](00119-TASK.md) | Serve Validated Immutable Skill Revisions as Resources | [TICKET-00029 — Discover Structured Skills and Retrieve Revision Files Lazily](../tickets/00029-TICKET.md) | done | — | [PR #177](https://github.com/johnnickell/fight-common/pull/177) |
-| — | [TASK-00120](00120-TASK.md) | Discover and Get Complete Authorized Skill Entries | [TICKET-00029 — Discover Structured Skills and Retrieve Revision Files Lazily](../tickets/00029-TICKET.md) | done | — | [PR #178](https://github.com/johnnickell/fight-common/pull/178) |
-| — | [TASK-00126](00126-TASK.md) | Create certification archives from pristine release content | — (standalone chore) | done | — | [PR #193](https://github.com/johnnickell/fight-common/pull/193) |
-| — | [TASK-00127](00127-TASK.md) | Make Validation Reuse Exception-Safe | [TICKET-00031 — Safely Reuse Validation Services](../tickets/00031-TICKET.md) | done | — | [PR #195](https://github.com/johnnickell/fight-common/pull/195) |
-| — | [TASK-00128](00128-TASK.md) | Add Strict Pagination Construction | [TICKET-00032 — Construct Safe Pagination Requests](../tickets/00032-TICKET.md) | done | — | [PR #196](https://github.com/johnnickell/fight-common/pull/196) |
-| — | [TASK-00129](00129-TASK.md) | Add Immutable JSON Snapshots | [TICKET-00033 — Snapshot JSON Without Mutable Aliasing](../tickets/00033-TICKET.md) | done | — | [PR #197](https://github.com/johnnickell/fight-common/pull/197) |
-| — | [TASK-00130](00130-TASK.md) | Give StreamId Tuple Value Semantics | [TICKET-00034 — Treat Stream Identifiers as Values](../tickets/00034-TICKET.md) | done | — | [PR #198](https://github.com/johnnickell/fight-common/pull/198) |
-| — | [TASK-00131](00131-TASK.md) | Correct Quoted Email Part Extraction | [TICKET-00035 — Validate Network and Contact Values](../tickets/00035-TICKET.md) | done | — | [PR #199](https://github.com/johnnickell/fight-common/pull/199) |
-| — | [TASK-00132](00132-TASK.md) | Add Canonical IP Address Values | [TICKET-00035 — Validate Network and Contact Values](../tickets/00035-TICKET.md) | done | — | [PR #200](https://github.com/johnnickell/fight-common/pull/200) |
-| — | [TASK-00133](00133-TASK.md) | Add Lexical E.164 Phone Numbers | [TICKET-00035 — Validate Network and Contact Values](../tickets/00035-TICKET.md) | done | — | [PR #201](https://github.com/johnnickell/fight-common/pull/201) |
-| — | [TASK-00134](00134-TASK.md) | Add Calendar and Local Time Values | [TICKET-00036 — Model Calendar Time and Instant Boundaries](../tickets/00036-TICKET.md) | done | — | [PR #202](https://github.com/johnnickell/fight-common/pull/202) |
-| — | [TASK-00135](00135-TASK.md) | Add Exact Elapsed Durations | [TICKET-00036 — Model Calendar Time and Instant Boundaries](../tickets/00036-TICKET.md) | done | — | [PR #203](https://github.com/johnnickell/fight-common/pull/203) |
-| — | [TASK-00136](00136-TASK.md) | Construct Strict Zoned DateTimes | [TICKET-00036 — Model Calendar Time and Instant Boundaries](../tickets/00036-TICKET.md) | done | — | [PR #204](https://github.com/johnnickell/fight-common/pull/204) |
-| — | [TASK-00137](00137-TASK.md) | Add Inclusive Calendar Date Ranges | [TICKET-00036 — Model Calendar Time and Instant Boundaries](../tickets/00036-TICKET.md) | done | — | [PR #205](https://github.com/johnnickell/fight-common/pull/205) |
-| — | [TASK-00138](00138-TASK.md) | Add Half-Open Instant Ranges | [TICKET-00036 — Model Calendar Time and Instant Boundaries](../tickets/00036-TICKET.md) | done | — | [PR #207](https://github.com/johnnickell/fight-common/pull/207) |
-| — | [TASK-00139](00139-TASK.md) | Add Exact Decimal Arithmetic | [TICKET-00037 — Calculate Exact Monetary Values](../tickets/00037-TICKET.md) | done | — | [PR #208](https://github.com/johnnickell/fight-common/pull/208) |
-| — | [TASK-00140](00140-TASK.md) | Define 49 Common Currency Values | [TICKET-00037 — Calculate Exact Monetary Values](../tickets/00037-TICKET.md) | done | — | [PR #206](https://github.com/johnnickell/fight-common/pull/206) |
-| — | [TASK-00141](00141-TASK.md) | Calculate and Allocate Exact Money | [TICKET-00037 — Calculate Exact Monetary Values](../tickets/00037-TICKET.md) | done | — | [PR #210](https://github.com/johnnickell/fight-common/pull/210) |
-| — | [TASK-00142](00142-TASK.md) | Express Transport-Neutral Application Failures | [TICKET-00038 — Express Transport-Neutral Application Failures](../tickets/00038-TICKET.md) | done | — | [PR #211](https://github.com/johnnickell/fight-common/pull/211) |
-| — | [TASK-00143](00143-TASK.md) | Present Safe Errors Through PSR-15 | [TICKET-00039 — Present Safe Errors Across HTTP Adapters](../tickets/00039-TICKET.md) | done | — | [PR #212](https://github.com/johnnickell/fight-common/pull/212) |
-| — | [TASK-00144](00144-TASK.md) | Integrate Safe Symfony Error Handling | [TICKET-00039 — Present Safe Errors Across HTTP Adapters](../tickets/00039-TICKET.md) | done | — | [PR #213](https://github.com/johnnickell/fight-common/pull/213) |
-| — | [TASK-00145](00145-TASK.md) | Integrate Safe Laravel Error Handling | [TICKET-00039 — Present Safe Errors Across HTTP Adapters](../tickets/00039-TICKET.md) | done | — | [PR #214](https://github.com/johnnickell/fight-common/pull/214) |
-| — | [TASK-00146](00146-TASK.md) | Make Hosted CI Advisory for Fight Common PR Delivery | — (standalone chore) | done | — | [PR #209](https://github.com/johnnickell/fight-common/pull/209) |
-| — | [TASK-00147](00147-TASK.md) | Record durable execution sessions and phases | [TICKET-00040 — Record trusted execution observations](../tickets/00040-TICKET.md) | done | — | [PR #221](https://github.com/johnnickell/fight-common/pull/221) |
-| — | [TASK-00148](00148-TASK.md) | Record phase activity and measured usage | [TICKET-00040 — Record trusted execution observations](../tickets/00040-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-common/pull/222) |
-| — | [TASK-00149](00149-TASK.md) | Record separately protected execution detail | [TICKET-00040 — Record trusted execution observations](../tickets/00040-TICKET.md) | done | — | [PR #224](https://github.com/johnnickell/fight-common/pull/224) |
-| — | [TASK-00150](00150-TASK.md) | Summarize and browse authorized executions | [TICKET-00041 — Inspect execution summaries and activity](../tickets/00041-TICKET.md) | done | — | [PR #227](https://github.com/johnnickell/fight-common/pull/227) |
-| — | [TASK-00151](00151-TASK.md) | Inspect an execution summary and its phases | [TICKET-00041 — Inspect execution summaries and activity](../tickets/00041-TICKET.md) | done | — | [PR #228](https://github.com/johnnickell/fight-common/pull/228) |
-| — | [TASK-00152](00152-TASK.md) | Inspect phase activity and safe detail references | [TICKET-00041 — Inspect execution summaries and activity](../tickets/00041-TICKET.md) | done | — | [PR #229](https://github.com/johnnickell/fight-common/pull/229) |
-| — | [TASK-00153](00153-TASK.md) | Inspect separately authorized captured detail | [TICKET-00042 — Inspect and remove protected captured detail](../tickets/00042-TICKET.md) | done | — | [PR #230](https://github.com/johnnickell/fight-common/pull/230) |
-| — | [TASK-00154](00154-TASK.md) | Remove protected detail while preserving execution evidence | [TICKET-00042 — Inspect and remove protected captured detail](../tickets/00042-TICKET.md) | done | — | [PR #231](https://github.com/johnnickell/fight-common/pull/231) |
-| — | [TASK-00155](00155-TASK.md) | Inspect execution summaries and activity through MCP | [TICKET-00043 — Inspect execution evidence through MCP](../tickets/00043-TICKET.md) | done | — | [PR #232](https://github.com/johnnickell/fight-common/pull/232) |
-| — | [TASK-00156](00156-TASK.md) | Inspect separately protected execution detail through MCP | [TICKET-00043 — Inspect execution evidence through MCP](../tickets/00043-TICKET.md) | done | — | [PR #235](https://github.com/johnnickell/fight-common/pull/235) |
-| — | [TASK-00157](00157-TASK.md) | Discover and retrieve authorized MCP Prompts | [TICKET-00044 — Discover and retrieve authorized MCP Prompts](../tickets/00044-TICKET.md) | done | — | [PR #236](https://github.com/johnnickell/fight-common/pull/236) |
-| — | [TASK-00158](00158-TASK.md) | Record durable safe change notices | [TICKET-00045 — Record and retain safe change notices](../tickets/00045-TICKET.md) | done | — | [PR #237](https://github.com/johnnickell/fight-common/pull/237) |
-| — | [TASK-00159](00159-TASK.md) | Remove retained notices without concealing history loss | [TICKET-00045 — Record and retain safe change notices](../tickets/00045-TICKET.md) | done | — | [PR #238](https://github.com/johnnickell/fight-common/pull/238) |
-| — | [TASK-00160](00160-TASK.md) | Summarize and inspect authorized retained notices | [TICKET-00046 — Poll and inspect retained notices](../tickets/00046-TICKET.md) | done | — | [PR #239](https://github.com/johnnickell/fight-common/pull/239) |
-| — | [TASK-00161](00161-TASK.md) | Recover retained notices through shared Queries and MCP | [TICKET-00046 — Poll and inspect retained notices](../tickets/00046-TICKET.md) | done | — | [PR #240](https://github.com/johnnickell/fight-common/pull/240) |
-| — | [TASK-00162](00162-TASK.md) | Follow Tool and Resource changes through live MCP | [TICKET-00047 — Follow MCP changes and inspect current subscribers](../tickets/00047-TICKET.md) | done | — | [PR #242](https://github.com/johnnickell/fight-common/pull/242) |
-| — | [TASK-00163](00163-TASK.md) | Summarize and inspect current MCP subscribers | [TICKET-00047 — Follow MCP changes and inspect current subscribers](../tickets/00047-TICKET.md) | done | — | [PR #243](https://github.com/johnnickell/fight-common/pull/243) |
-| — | [TASK-00164](00164-TASK.md) | Follow authorized Prompt catalog changes through MCP | [TICKET-00047 — Follow MCP changes and inspect current subscribers](../tickets/00047-TICKET.md) | done | — | [PR #245](https://github.com/johnnickell/fight-common/pull/245) |
-| — | [TASK-00165](00165-TASK.md) | Publish retained safe notices through optional Mercure | [TICKET-00048 — Keep browser notice feeds live through optional Mercure](../tickets/00048-TICKET.md) | done | — | [PR #246](https://github.com/johnnickell/fight-common/pull/246) |
-| — | [TASK-00166](00166-TASK.md) | Record and retrieve durable asynchronous Task state | [TICKET-00049 — Start durable asynchronous operations and retrieve their outcomes](../tickets/00049-TICKET.md) | done | — | [PR #248](https://github.com/johnnickell/fight-common/pull/248) |
-| — | [TASK-00167](00167-TASK.md) | Remove retained asynchronous Task data safely | [TICKET-00049 — Start durable asynchronous operations and retrieve their outcomes](../tickets/00049-TICKET.md) | done | — | [PR #250](https://github.com/johnnickell/fight-common/pull/250) |
-| — | [TASK-00168](00168-TASK.md) | Start and recover asynchronous operations through MCP | [TICKET-00049 — Start durable asynchronous operations and retrieve their outcomes](../tickets/00049-TICKET.md) | done | — | [PR #254](https://github.com/johnnickell/fight-common/pull/254) |
-| — | [TASK-00169](00169-TASK.md) | Supply and admit durable Task input | [TICKET-00050 — Supply requested input to asynchronous operations](../tickets/00050-TICKET.md) | done | — | [PR #252](https://github.com/johnnickell/fight-common/pull/252) |
-| — | [TASK-00170](00170-TASK.md) | Request and observe cooperative Task cancellation | [TICKET-00051 — Request cooperative cancellation of asynchronous operations](../tickets/00051-TICKET.md) | done | — | [PR #253](https://github.com/johnnickell/fight-common/pull/253) |
-| — | [TASK-00171](00171-TASK.md) | Follow authorized Task state and recover after reconnecting | [TICKET-00052 — Follow live Task state and recover after reconnecting](../tickets/00052-TICKET.md) | done | — | [PR #255](https://github.com/johnnickell/fight-common/pull/255) |
-| — | [TASK-00172](00172-TASK.md) | Bind Fight Common to shared workflows and independent QA | — (standalone chore) | done | — | [PR #220](https://github.com/johnnickell/fight-common/pull/220) |
-| — | [TASK-00173](00173-TASK.md) | Deprecate released public properties in favor of getters | — (standalone chore) | done | — | [PR #247](https://github.com/johnnickell/fight-common/pull/247) |
-| — | [TASK-00175](00175-TASK.md) | Make PHPStan's memory budget explicit | — (standalone bug) | done | — | [PR #226](https://github.com/johnnickell/fight-common/pull/226) |
-| — | [TASK-00176](00176-TASK.md) | Keep planning routing views and delivery handoffs consistent | — (standalone bug) | done | — | [PR #234](https://github.com/johnnickell/fight-common/pull/234) |
-| — | [TASK-00177](00177-TASK.md) | Consolidate all agent and MCP classes under Mcp | — (standalone chore) | done | — | [PR #251](https://github.com/johnnickell/fight-common/pull/251) |
-| — | [TASK-00193](00193-TASK.md) | Add validated ResultSet construction | — (standalone chore) | done | — | [PR #266](https://github.com/johnnickell/fight-common/pull/266) |
-| — | [TASK-00194](00194-TASK.md) | Configure Event Store and sequence table names | [TICKET-00053 — Customize Event Sourcing persistence tables](../tickets/00053-TICKET.md) | done | — | [PR #281](https://github.com/johnnickell/fight-common/pull/281) |
-| — | [TASK-00195](00195-TASK.md) | Configure projection checkpoint storage | [TICKET-00053 — Customize Event Sourcing persistence tables](../tickets/00053-TICKET.md) | done | — | [PR #282](https://github.com/johnnickell/fight-common/pull/282) |
-| — | [TASK-00196](00196-TASK.md) | Configure publication storage and complete the customized journey | [TICKET-00053 — Customize Event Sourcing persistence tables](../tickets/00053-TICKET.md) | done | — | [PR #284](https://github.com/johnnickell/fight-common/pull/284) |
-| — | [TASK-00197](00197-TASK.md) | Record executions in configurable tables | [TICKET-00054 — Customize execution persistence tables](../tickets/00054-TICKET.md) | done | — | [PR #283](https://github.com/johnnickell/fight-common/pull/283) |
-| — | [TASK-00198](00198-TASK.md) | Inspect and remove captured detail from configurable execution storage | [TICKET-00054 — Customize execution persistence tables](../tickets/00054-TICKET.md) | done | — | [PR #286](https://github.com/johnnickell/fight-common/pull/286) |
-| — | [TASK-00199](00199-TASK.md) | Configure durable Task storage | [TICKET-00055 — Customize durable MCP lifecycle tables](../tickets/00055-TICKET.md) | done | — | [PR #287](https://github.com/johnnickell/fight-common/pull/287) |
-| — | [TASK-00200](00200-TASK.md) | Configure Notice persistence and recovery storage | [TICKET-00055 — Customize durable MCP lifecycle tables](../tickets/00055-TICKET.md) | done | — | [PR #289](https://github.com/johnnickell/fight-common/pull/289) |
-| — | [TASK-00201](00201-TASK.md) | Configure subscription storage and complete live integration | [TICKET-00055 — Customize durable MCP lifecycle tables](../tickets/00055-TICKET.md) | done | — | [PR #291](https://github.com/johnnickell/fight-common/pull/291) |
-| — | [TASK-00202](00202-TASK.md) | Qualify ORM table overrides and complete the inventory | [TICKET-00055 — Customize durable MCP lifecycle tables](../tickets/00055-TICKET.md) | done | — | [PR #293](https://github.com/johnnickell/fight-common/pull/293) |
-| — | [TASK-00203](00203-TASK.md) | Contain terminal Laravel safe-error rendering faults | — (standalone bug) | done | — | [PR #276](https://github.com/johnnickell/fight-common/pull/276) |
-| — | [TASK-00204](00204-TASK.md) | Make subscriber inspection journey respect live clock semantics | — (standalone bug) | done | — | [PR #280](https://github.com/johnnickell/fight-common/pull/280) |
-| — | [TASK-00205](00205-TASK.md) | Record and inspect typed activity execution facts | [TICKET-00056 — Record and inspect typed activity execution facts](../tickets/00056-TICKET.md) | done | — | [PR #294](https://github.com/johnnickell/fight-common/pull/294) |
-| — | [TASK-00206](00206-TASK.md) | Deprecate public table-name constants for 2.0 removal | — (standalone chore) | done | — | [PR #292](https://github.com/johnnickell/fight-common/pull/292) |
+| 1 | [TASK-00233](00233-TASK.md) | Recommend Common security patches by maintained release line | — (standalone chore) | done | — | [PR #340](https://github.com/johnnickell/fight-common/pull/340) |
+| 1 | [TASK-00235](00235-TASK.md) | Prepare Common v1.0.1 | — (standalone bug) | done | — | [PR #341](https://github.com/johnnickell/fight-common/pull/341) |
+| 1 | [TASK-00242](00242-TASK.md) | Let Composer derive the Common 1.0 package version from Git tags | — (standalone bug) | done | — | [PR #342](https://github.com/johnnickell/fight-common/pull/342) |
+| 1 | [TASK-00243](00243-TASK.md) | Restore the Common 1.3 default build | — (standalone bug) | done | — | [PR #353](https://github.com/johnnickell/fight-common/pull/353) |
+| 1 | [TASK-00244](00244-TASK.md) | Build the Common 1.3 release archive from clean source | — (standalone bug) | done | — | [PR #354](https://github.com/johnnickell/fight-common/pull/354) |
+| 1 | [TASK-00253](00253-TASK.md) | Prevent same-location file transfers from destroying data | — (standalone bug) | done | — | [PR #384](https://github.com/johnnickell/fight-common/pull/384) |
+| 1 | [TASK-00279](00279-TASK.md) | Shorten the full build by running independent tests in parallel and reducing repeated journeys | — (standalone chore) | done | — | [PR #415](https://github.com/johnnickell/fight-common/pull/415) |
+| 1 | [TASK-00328](00328-TASK.md) | Make Fight Common PHP conventions reproducible for consumers | — (standalone chore) | done | — | [PR #443](https://github.com/johnnickell/fight-common/pull/443) |
+| 2 | [TASK-00234](00234-TASK.md) | Align signed request body integrity checks in Common | — (standalone bug) | done | — | [PR #343](https://github.com/johnnickell/fight-common/pull/343) |
+| 2 | [TASK-00254](00254-TASK.md) | Verify signed request digests for empty bodies | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-common/pull/383) |
+| 2 | [TASK-00280](00280-TASK.md) | Carry forward the release certification checkout safeguards | — (standalone bug) | done | — | [PR #413](https://github.com/johnnickell/fight-common/pull/413) |
+| 3 | [TASK-00236](00236-TASK.md) | Reconcile the Common 1.1 maintenance base | — (standalone chore) | done | — | [PR #346](https://github.com/johnnickell/fight-common/pull/346) |
+| 3 | [TASK-00255](00255-TASK.md) | Keep uncommitted events out of publication and projection feeds | — (standalone bug) | done | — | [PR #385](https://github.com/johnnickell/fight-common/pull/385) |
+| 3 | [TASK-00281](00281-TASK.md) | Complete the v2 upgrade guide against v1.5.3 | — (standalone chore) | done | — | [PR #414](https://github.com/johnnickell/fight-common/pull/414) |
+| 4 | [TASK-00237](00237-TASK.md) | Prepare Common v1.1.1 | — (standalone bug) | done | — | [PR #348](https://github.com/johnnickell/fight-common/pull/348) |
+| 4 | [TASK-00256](00256-TASK.md) | Release SQLite writer locks after failed commits in the shared unit of work | — (standalone bug) | done | — | [PR #386](https://github.com/johnnickell/fight-common/pull/386) |
+| 4 | [TASK-00282](00282-TASK.md) | Require a real commit from Doctrine ORM unit of work | — (standalone bug) | done | — | [PR #412](https://github.com/johnnickell/fight-common/pull/412) |
+| 5 | [TASK-00238](00238-TASK.md) | Prepare Common v1.2.1 | — (standalone bug) | done | — | [PR #350](https://github.com/johnnickell/fight-common/pull/350) |
+| 5 | [TASK-00257](00257-TASK.md) | Use UTC for Doctrine replay-record expiry | — (standalone bug) | done | — | [PR #388](https://github.com/johnnickell/fight-common/pull/388) |
+| 5 | [TASK-00283](00283-TASK.md) | Preserve validation rules after match | — (standalone bug) | done | — | [PR #423](https://github.com/johnnickell/fight-common/pull/423) |
+| 6 | [TASK-00239](00239-TASK.md) | Prepare Common v1.3.1 | — (standalone bug) | done | — | [PR #352](https://github.com/johnnickell/fight-common/pull/352) |
+| 6 | [TASK-00258](00258-TASK.md) | Reject auto-commit-off connections for subscription writes | — (standalone bug) | done | — | [PR #387](https://github.com/johnnickell/fight-common/pull/387) |
+| 6 | [TASK-00284](00284-TASK.md) | Isolate PHP template blocks between renders | — (standalone bug) | done | — | [PR #416](https://github.com/johnnickell/fight-common/pull/416) |
+| 7 | [TASK-00240](00240-TASK.md) | Prepare Common v1.4.3 | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-common/pull/359) |
+| 7 | [TASK-00259](00259-TASK.md) | Retain in-memory nonces through the final accepted second | — (standalone bug) | done | — | [PR #391](https://github.com/johnnickell/fight-common/pull/391) |
+| 7 | [TASK-00285](00285-TASK.md) | Render the verified Laravel Blade file | — (standalone bug) | done | — | [PR #418](https://github.com/johnnickell/fight-common/pull/418) |
+| 8 | [TASK-00241](00241-TASK.md) | Prepare Common v1.5.2 | — (standalone bug) | done | — | [PR #363](https://github.com/johnnickell/fight-common/pull/363) |
+| 8 | [TASK-00260](00260-TASK.md) | Preserve whole-valued floats in stored events and Symfony queue messages | — (standalone bug) | done | — | [PR #390](https://github.com/johnnickell/fight-common/pull/390) |
+| 8 | [TASK-00286](00286-TASK.md) | Keep metrics failures from changing bus outcomes | — (standalone bug) | done | — | [PR #419](https://github.com/johnnickell/fight-common/pull/419) |
+| 9 | [TASK-00261](00261-TASK.md) | Run named scheduler callables as PHP, not shell commands | — (standalone bug) | done | — | [PR #389](https://github.com/johnnickell/fight-common/pull/389) |
+| 9 | [TASK-00287](00287-TASK.md) | Classify Event Store retries and conflicts before mapping | — (standalone bug) | done | — | [PR #421](https://github.com/johnnickell/fight-common/pull/421) |
+| 10 | [TASK-00262](00262-TASK.md) | Isolate release exports from local Git attributes | — (standalone bug) | done | — | [PR #392](https://github.com/johnnickell/fight-common/pull/392) |
+| 10 | [TASK-00288](00288-TASK.md) | Require recorded diagnostics before advancing publication | — (standalone bug) | done | — | [PR #422](https://github.com/johnnickell/fight-common/pull/422) |
+| 11 | [TASK-00263](00263-TASK.md) | Bind build receipts to the runtime that ran the gate | — (standalone bug) | done | — | [PR #394](https://github.com/johnnickell/fight-common/pull/394) |
+| 11 | [TASK-00289](00289-TASK.md) | Reject negative scheduler process concurrency | — (standalone bug) | done | — | [PR #426](https://github.com/johnnickell/fight-common/pull/426) |
+| 12 | [TASK-00264](00264-TASK.md) | Separate docs PR validation from the production deployment queue | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-common/pull/393) |
+| 12 | [TASK-00290](00290-TASK.md) | Recheck mixed subscription grants before acknowledgment | — (standalone bug) | done | — | [PR #425](https://github.com/johnnickell/fight-common/pull/425) |
+| 13 | [TASK-00265](00265-TASK.md) | Return the documented OAuth challenge for unsupported schemes | — (standalone bug) | done | — | [PR #398](https://github.com/johnnickell/fight-common/pull/398) |
+| 13 | [TASK-00291](00291-TASK.md) | Preserve Task numeric results on the wire | — (standalone bug) | done | — | [PR #424](https://github.com/johnnickell/fight-common/pull/424) |
+| 14 | [TASK-00266](00266-TASK.md) | Preserve explicit null service-container parameters | — (standalone bug) | done | — | [PR #396](https://github.com/johnnickell/fight-common/pull/396) |
+| 14 | [TASK-00292](00292-TASK.md) | Check the selected schema version on committed Task reads | — (standalone bug) | done | — | [PR #428](https://github.com/johnnickell/fight-common/pull/428) |
+| 15 | [TASK-00293](00293-TASK.md) | Return valid HTTP error responses from PSR-18 | — (standalone bug) | done | — | [PR #427](https://github.com/johnnickell/fight-common/pull/427) |
+| 16 | [TASK-00294](00294-TASK.md) | Preserve text-only mail through Laravel | — (standalone bug) | done | — | [PR #429](https://github.com/johnnickell/fight-common/pull/429) |
+| 17 | [TASK-00295](00295-TASK.md) | Report cache mutation failures | — (standalone bug) | done | — | [PR #430](https://github.com/johnnickell/fight-common/pull/430) |
+| 18 | [TASK-00296](00296-TASK.md) | Close FTP connections after buffered listings | — (standalone bug) | done | — | [PR #431](https://github.com/johnnickell/fight-common/pull/431) |
+| 19 | [TASK-00297](00297-TASK.md) | Keep mixed PHP templates valid when fixing strict-types diagnostics | — (standalone bug) | done | — | [PR #433](https://github.com/johnnickell/fight-common/pull/433) |
+| 20 | [TASK-00298](00298-TASK.md) | Keep hash traversal independent of lookups | — (standalone bug) | done | — | [PR #436](https://github.com/johnnickell/fight-common/pull/436) |
+| 21 | [TASK-00299](00299-TASK.md) | Register Symfony validation once under autoconfiguration | — (standalone bug) | done | — | [PR #434](https://github.com/johnnickell/fight-common/pull/434) |
+| 22 | [TASK-00300](00300-TASK.md) | Place generated URL query parameters before fragments | — (standalone bug) | done | — | [PR #435](https://github.com/johnnickell/fight-common/pull/435) |
+| 23 | [TASK-00301](00301-TASK.md) | Cache shared container results even when null | — (standalone bug) | done | — | [PR #437](https://github.com/johnnickell/fight-common/pull/437) |
+| 24 | [TASK-00302](00302-TASK.md) | Preserve same-named Symfony Messenger stamps | — (standalone bug) | done | — | [PR #438](https://github.com/johnnickell/fight-common/pull/438) |
+| 25 | [TASK-00303](00303-TASK.md) | Match the exact JSON media type in both middleware adapters | — (standalone bug) | done | — | [PR #440](https://github.com/johnnickell/fight-common/pull/440) |
+| 26 | [TASK-00304](00304-TASK.md) | Track every concurrent process attempt through exit | — (standalone bug) | done | — | [PR #439](https://github.com/johnnickell/fight-common/pull/439) |
+| 27 | [TASK-00305](00305-TASK.md) | Isolate nested command and query dispatch | — (standalone bug) | done | — | [PR #442](https://github.com/johnnickell/fight-common/pull/442) |
+| 28 | [TASK-00306](00306-TASK.md) | Keep distinct MySQL publication failure records separate | — (standalone bug) | done | — | [PR #445](https://github.com/johnnickell/fight-common/pull/445) |
+| 29 | [TASK-00307](00307-TASK.md) | Check MCP Task acknowledgments before committing mutations | — (standalone bug) | done | — | [PR #444](https://github.com/johnnickell/fight-common/pull/444) |
+| 30 | [TASK-00308](00308-TASK.md) | Keep Doctrine audit page rows and totals consistent | — (standalone bug) | done | — | [PR #446](https://github.com/johnnickell/fight-common/pull/446) |
+| 31 | [TASK-00309](00309-TASK.md) | Publish each certification handoff only once | — (standalone bug) | done | — | [PR #447](https://github.com/johnnickell/fight-common/pull/447) |
+| 32 | [TASK-00310](00310-TASK.md) | Replay event streams without holding two full copies | — (standalone chore) | done | — | [PR #449](https://github.com/johnnickell/fight-common/pull/449) |
+| 33 | [TASK-00311](00311-TASK.md) | Mark build evidence incomplete when input fingerprinting fails | — (standalone bug) | done | — | [PR #448](https://github.com/johnnickell/fight-common/pull/448) |
+| 34 | [TASK-00312](00312-TASK.md) | Require docs validation to block Pages artifact upload | — (standalone bug) | done | — | [PR #450](https://github.com/johnnickell/fight-common/pull/450) |
+| 35 | [TASK-00313](00313-TASK.md) | Document and verify replayable bodies for signed MCP requests | — (standalone bug) | done | — | [PR #451](https://github.com/johnnickell/fight-common/pull/451) |
+| 36 | [TASK-00314](00314-TASK.md) | Reject dependency cycles in Wayfinder decisions | — (standalone bug) | done | — | [PR #452](https://github.com/johnnickell/fight-common/pull/452) |
+| 37 | [TASK-00315](00315-TASK.md) | Remove only the final slash from default OAuth metadata paths | — (standalone bug) | done | — | [PR #453](https://github.com/johnnickell/fight-common/pull/453) |
+| — | [TASK-00245](00245-TASK.md) | Run docs validation in one container | — (standalone chore) | done | — | [PR #376](https://github.com/johnnickell/fight-common/pull/376) |
+| — | [TASK-00246](00246-TASK.md) | Skip build preparation when the existing receipt still qualifies | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-common/pull/377) |
+| — | [TASK-00247](00247-TASK.md) | Install resolved dependencies once per release lane | — (standalone chore) | wontfix | — | — |
+| — | [TASK-00248](00248-TASK.md) | Recover from interrupted build and Docker configuration writes | — (standalone chore) | done | — | [PR #378](https://github.com/johnnickell/fight-common/pull/378) |
+| — | [TASK-00249](00249-TASK.md) | Certify the dependency versions selected by composer update | — (standalone chore) | done | — | [PR #381](https://github.com/johnnickell/fight-common/pull/381) |
+| — | [TASK-00250](00250-TASK.md) | Make Common 1.5 release certification fail closed | — (standalone bug) | done | — | [PR #375](https://github.com/johnnickell/fight-common/pull/375) |
+| — | [TASK-00251](00251-TASK.md) | Forward-port v1.5.3's flaky HTTP test fixes to develop | — (standalone bug) | done | — | [PR #374](https://github.com/johnnickell/fight-common/pull/374) |
+| — | [TASK-00252](00252-TASK.md) | Release SQLite locks after a failed subscription commit | — (standalone bug) | done | — | [PR #379](https://github.com/johnnickell/fight-common/pull/379) |
+| — | [TASK-00267](00267-TASK.md) | Prevent data loss when two storage paths resolve to the same file | — (standalone bug) | wontfix | — | — |
+| — | [TASK-00268](00268-TASK.md) | Keep distinct MySQL event streams and worker progress separate | — (standalone bug) | done | — | [PR #401](https://github.com/johnnickell/fight-common/pull/401) |
+| — | [TASK-00269](00269-TASK.md) | Keep scheduled commands inside their own locks after a timeout | — (standalone bug) | done | — | [PR #407](https://github.com/johnnickell/fight-common/pull/407) |
+| — | [TASK-00270](00270-TASK.md) | Preserve exact numbers in Durable Task storage and retries | — (standalone bug) | done | — | [PR #400](https://github.com/johnnickell/fight-common/pull/400) |
+| — | [TASK-00271](00271-TASK.md) | Preserve numeric types in CodeIgniter Queue messages | — (standalone bug) | done | — | [PR #405](https://github.com/johnnickell/fight-common/pull/405) |
+| — | [TASK-00272](00272-TASK.md) | Reject negative event-feed batch sizes | — (standalone bug) | done | — | [PR #402](https://github.com/johnnickell/fight-common/pull/402) |
+| — | [TASK-00273](00273-TASK.md) | Don’t let an unlocked stale file block a scheduled job | — (standalone bug) | done | — | [PR #403](https://github.com/johnnickell/fight-common/pull/403) |
+| — | [TASK-00274](00274-TASK.md) | Reject invalid one-off scheduler dates and times | — (standalone bug) | done | — | [PR #404](https://github.com/johnnickell/fight-common/pull/404) |
+| — | [TASK-00275](00275-TASK.md) | Read the latest stream version without counting its history | — (standalone chore) | done | — | [PR #406](https://github.com/johnnickell/fight-common/pull/406) |
+| — | [TASK-00276](00276-TASK.md) | Index subscriber inspection in scan order | — (standalone chore) | done | — | [PR #409](https://github.com/johnnickell/fight-common/pull/409) |
+| — | [TASK-00277](00277-TASK.md) | Open live subscriptions without reading discarded notice history | — (standalone chore) | done | — | [PR #408](https://github.com/johnnickell/fight-common/pull/408) |
+| — | [TASK-00278](00278-TASK.md) | Harden v2.0 security contracts | — (standalone chore) | done | — | [PR #410](https://github.com/johnnickell/fight-common/pull/410) |
+| — | [TASK-00316](00316-TASK.md) | Run planning-check in PHP with offline runtime fallback | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | done | — | [PR #455](https://github.com/johnnickell/fight-common/pull/455) |
+| — | [TASK-00317](00317-TASK.md) | Run archive-planning in PHP and retire the planning Python scripts | [TICKET-00061 — Run planning and archive offline in PHP](../tickets/00061-TICKET.md) | done | — | [PR #463](https://github.com/johnnickell/fight-common/pull/463) |
+| — | [TASK-00318](00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | [PR #454](https://github.com/johnnickell/fight-common/pull/454) |
+| — | [TASK-00319](00319-TASK.md) | Run builds and native checkout runtimes on PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | [PR #457](https://github.com/johnnickell/fight-common/pull/457) |
+| — | [TASK-00320](00320-TASK.md) | Guard delivered worktree removal in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | [PR #460](https://github.com/johnnickell/fight-common/pull/460) |
+| — | [TASK-00321](00321-TASK.md) | Recover historical database receipts in PHP | [TICKET-00062 — Run builds and manage local runtimes without host Python](../tickets/00062-TICKET.md) | done | — | [PR #462](https://github.com/johnnickell/fight-common/pull/462) |
+| — | [TASK-00322](00322-TASK.md) | Generate and validate identity assets in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #456](https://github.com/johnnickell/fight-common/pull/456) |
+| — | [TASK-00323](00323-TASK.md) | Validate the rendered README in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #461](https://github.com/johnnickell/fight-common/pull/461) |
+| — | [TASK-00324](00324-TASK.md) | Validate the generated MkDocs site in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #458](https://github.com/johnnickell/fight-common/pull/458) |
+| — | [TASK-00325](00325-TASK.md) | Validate the Pages workflow in PHP | [TICKET-00063 — Validate docs and identity assets with PHP](../tickets/00063-TICKET.md) | done | — | [PR #459](https://github.com/johnnickell/fight-common/pull/459) |
+| — | [TASK-00326](00326-TASK.md) | Move release workspace setup and cleanup to host PHP | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #465](https://github.com/johnnickell/fight-common/pull/465) |
+| — | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #468](https://github.com/johnnickell/fight-common/pull/468) |
+| — | [TASK-00329](00329-TASK.md) | Integrate the published v1.5.3 baseline into develop | — (standalone chore) | done | — | [PR #467](https://github.com/johnnickell/fight-common/pull/467) |
+| — | [TASK-00330](00330-TASK.md) | Commit publication diagnostics before advancing the cursor | — (standalone bug) | done | — | [PR #473](https://github.com/johnnickell/fight-common/pull/473) |
+| — | [TASK-00331](00331-TASK.md) | Check Durable Task input expiry at one decision time | — (standalone bug) | done | — | [PR #471](https://github.com/johnnickell/fight-common/pull/471) |
+| — | [TASK-00332](00332-TASK.md) | Validate retained Task input independent of worker precision | — (standalone bug) | done | — | [PR #472](https://github.com/johnnickell/fight-common/pull/472) |
+| — | [TASK-00333](00333-TASK.md) | Finalize release handoff without host Python or premature success | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #466](https://github.com/johnnickell/fight-common/pull/466) |
+| — | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | — (standalone bug) | done | — | [PR #470](https://github.com/johnnickell/fight-common/pull/470) |
 <!-- /planning:board -->
 
 ## Wayfinder

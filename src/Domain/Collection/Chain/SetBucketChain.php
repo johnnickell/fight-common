@@ -6,6 +6,8 @@ namespace Fight\Common\Domain\Collection\Chain;
 
 use Countable;
 use Fight\Common\Domain\Utility\Validate;
+use Generator;
+use WeakReference;
 
 /**
  * Class SetBucketChain
@@ -17,6 +19,8 @@ final class SetBucketChain implements Countable
     private Bucket $current;
     private int $count = 0;
     private int $offset = -1;
+    private int $writeRevision = 0;
+    private ?Bucket $writeSuccessor = null;
 
     /**
      * Constructs SetBucketChain
@@ -54,16 +58,20 @@ final class SetBucketChain implements Countable
     public function add(mixed $item): bool
     {
         $added = true;
-        $bucket = $this->locate($item);
+        try {
+            $bucket = $this->locate($item);
 
-        if ($bucket instanceof ItemBucket) {
-            $this->removeBucket($bucket);
-            $this->rewind();
-            $added = false;
+            if ($bucket instanceof ItemBucket) {
+                $this->removeBucket($bucket);
+                $this->rewind();
+                $added = false;
+            }
+
+            $this->insertBetween($item, $this->head, $this->head->next());
+            $this->offset = 0;
+        } finally {
+            $this->recordWritePosition();
         }
-
-        $this->insertBetween($item, $this->head, $this->head->next());
-        $this->offset = 0;
 
         return $added;
     }
@@ -84,15 +92,39 @@ final class SetBucketChain implements Countable
     public function remove(mixed $item): bool
     {
         $removed = false;
-        $bucket = $this->locate($item);
+        try {
+            $bucket = $this->locate($item);
 
-        if ($bucket instanceof ItemBucket) {
-            $this->removeBucket($bucket);
-            $this->rewind();
-            $removed = true;
+            if ($bucket instanceof ItemBucket) {
+                $this->removeBucket($bucket);
+                $this->rewind();
+                $removed = true;
+            }
+        } finally {
+            $this->recordWritePosition();
         }
 
         return $removed;
+    }
+
+    /**
+     * Returns an item traversal independent of the chain cursor
+     *
+     * @return Generator<int, mixed>
+     * @internal
+     */
+    public function items(): Generator
+    {
+        $bucket = $this->head->next();
+        while ($bucket instanceof ItemBucket) {
+            $writeRevision = $this->writeRevision;
+            // A paused walk owns the yielded item, not the links to other items.
+            $position = WeakReference::create($bucket);
+            $item = $bucket->item();
+            unset($bucket);
+            yield $item;
+            $bucket = $writeRevision === $this->writeRevision ? $position->get()?->next() : $this->writeSuccessor;
+        }
     }
 
     /**
@@ -201,6 +233,16 @@ final class SetBucketChain implements Countable
     }
 
     /**
+     * Records where a suspended traversal resumes after a write
+     */
+    private function recordWritePosition(): void
+    {
+        // A write moved the shared cursor even on a miss or a throwing comparison. Reads must not move the walk.
+        $this->writeSuccessor = $this->current->next();
+        $this->writeRevision++;
+    }
+
+    /**
      * Removes a bucket
      */
     private function removeBucket(Bucket $bucket): void
@@ -248,6 +290,7 @@ final class SetBucketChain implements Countable
         $this->current = $this->head;
         $this->count = 0;
         $this->offset = -1;
+        $this->writeSuccessor = null;
         $prev = $this->head;
         $next = $this->tail;
         foreach ($items as $item) {

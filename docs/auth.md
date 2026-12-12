@@ -75,9 +75,8 @@ There is no OAuth authorization server, key fetcher, JWT validator, route, ident
 
 Read OAuth value/configuration state through typed property-name getters such as
 `$requirements->metadata()->resource()`, `$claims->claims()` and `$claims->grantedScopes()->values()`.
-The old public readonly properties remain supported; documentation-only deprecation first shipped
-in released v1.5.0. The complete map and
-release window are documented in `docs/maintenance/public-property-getters.md`.
+The old public readonly properties are no longer supported. The v2.0 removal inventory lists the exact
+replacements and saved-data checks.
 Getter access does not validate a token or make claims safe to publish.
 
 ### Resource metadata and composition
@@ -198,6 +197,11 @@ collapsed duplicates cannot be recovered by Common.
 | Unexpected validation or handoff failure | 500 | No challenge | Never |
 | Complete validation, scope comparison and handoff | Downstream | Downstream | Guarded endpoint |
 
+After token validation, scope comparison, and identity handoff succeed, `OAuthMiddleware` removes the
+consumed `Authorization` header from the forwarded request. Other request data and the downstream response
+are unchanged. Read the caller identity from the consumer's handoff, not from that header. This does not
+redact copies already captured by upstream proxies, middleware, logging, or tracing; configure redaction there.
+
 Every OAuth rejection body is empty with `Cache-Control: no-store`, never JSON-RPC or a selected-Tool result.
 Every 400/401/403 has one Bearer challenge with `resource_metadata`, all nonempty current-operation scopes and an
 optional safely escaped ASCII `realm`. Invalid URLs, unsafe realms or scope configuration fail at composition.
@@ -221,7 +225,8 @@ Other topology is consumer-owned and must keep scheme selection unambiguous. No 
 no Bearer path calls `HmacAuthenticator`, consumes an HMAC nonce or uses its key store. On an HMAC route the consumer
 retains its existing authenticator and nonce guarantees. Explicitly enforce the selected route's scheme: the
 legacy HMAC validator validates its established required headers and signature rather than choosing a scheme.
-`Authenticator`, `TokenDecoder`, `JwtDecoder`, HMAC signing and nonce behavior are unchanged.
+`Authenticator`, `TokenDecoder`, and `JwtDecoder` keep their existing validation behavior. HMAC signing and nonce
+behavior are unchanged.
 
 Direct unit tests cover configuration, extraction, independent claim checks, ordering, immutable values,
 challenges, adapter equivalence and diagnostics. `tests/Functional/OAuthMcpJourneyTest.php` exercises a real guarded
@@ -281,6 +286,7 @@ final class HmacAuthenticator implements Authenticator
         private int $timeTolerance,
         ?NonceRepository $nonceRepository = null,
         ?NonceRepository $nonces = null,
+        ?Closure $clock = null,
     ) {}
 }
 ```
@@ -289,9 +295,10 @@ final class HmacAuthenticator implements Authenticator
 |---|---|
 | `$public` | Public credential value (sent in the `Credential` header) |
 | `$private` | Hex-encoded shared secret (converted to binary internally) |
-| `$timeTolerance` | Allowed clock skew in seconds for `X-Timestamp` |
+| `$timeTolerance` | Maximum accepted age in whole seconds for `X-Timestamp` |
 | `$nonceRepository` | Optional replay storage; retains fourth positional and later released named construction |
 | `$nonces` | Historical canonical `1.1.0` named spelling for the same optional repository |
+| `$clock` | Optional trusted server clock returning Unix seconds; defaults to PHP's `time()` |
 
 Both spellings remain supported. Null means no supplied repository; one non-null repository selects that exact
 instance. Supplying the identical object through both spellings agrees and consumes once. Distinct non-null
@@ -303,18 +310,24 @@ explicit null remains valid and provides no replay protection. The historical au
 
 1. **Required headers** — checks `Authorization`, `Credential`, `Signature`, `X-Timestamp`,
    `X-Nonce` are all present. Throws `AuthException` (422) if any are missing.
-2. **Timestamp** — validates `X-Timestamp` is within `$timeTolerance` of `REQUEST_TIME`.
-   Throws `AuthException` (400) if out of bounds.
+2. **Timestamp** — at authentication, the timestamp must not be in the future or older than `$timeTolerance`,
+   measured in whole seconds. When present, server `REQUEST_TIME` must also be within that window: it can reject a
+   timestamp that was not valid at ingress, but it cannot extend eligibility. Out-of-bounds timestamps raise
+   `AuthException` (400).
 3. **Credential** — checks `Credential` header matches `$this->public`. Throws
    `AuthException` (401) on mismatch.
-4. **Body content** — if body is non-empty, validates `X-Content-SHA256` header exists
-   (422) and matches `sha256(body)` (400).
+4. **Body content** — a body with at least one byte must include `X-Content-SHA256`.
+   A missing header throws `AuthException` (422) for a nonempty body. A zero-byte body does not require a digest,
+   but any supplied digest must match the exact body bytes, even when empty. A mismatch throws `AuthException`
+   (400) before signature verification or nonce consumption.
 5. **Signature** — builds the canonical request string via `HmacMethods` and compares it with
    `hash_equals()`. Throws `AuthException` (401) on mismatch.
 6. **Replay consumption** — when a `NonceRepository` is supplied, consumes the signed nonce with
-   an expiry derived from the request timestamp and tolerance. Duplicate or storage failures are
-   wrapped as `AuthException`. Without a repository, timestamp validation alone does not prevent a
-   request from being replayed within the tolerance window.
+   an expiry at the end of the last acceptable second. The in-memory repository keeps the record
+   through that second, including its fractional part. Duplicate or storage failures are wrapped as
+   `AuthException`. Without a repository, timestamp validation alone does not prevent replay during the window.
+7. **Completion** — checks the current second again before returning success, so verification or nonce storage
+   that runs past the cutoff cannot yield a successful authentication.
 
 ```php-inline
 $authenticator = new HmacAuthenticator($publicCredential, $sharedSecretHex, 300, $nonceRepository);
@@ -349,11 +362,14 @@ final class HmacRequestService implements RequestService
 
 1. Normalizes the URI (sorts query parameters alphabetically)
 2. Adds headers: `X-Timestamp` (current time), `X-Nonce` (8 random bytes hex), and
-   `X-Content-SHA256` (if body is non-empty)
+   `X-Content-SHA256` (the SHA-256 digest of the exact body bytes if the body has at least one byte).
+   For a zero-byte body, removes any existing `X-Content-SHA256` header instead.
 3. Builds canonical request string via `HmacMethods`
 4. Creates signature via `HmacMethods` derived-key scheme
 5. Adds `Authorization: HMAC-SHA256`, `Credential: {public}`, `Signature: {signature}`
 6. Sorts all headers by key and returns the modified request
+
+Sign after setting the final body, and send the returned request without changing the body bytes.
 
 ```php-inline
 $requestSigner = new HmacRequestService($publicCredential, $sharedSecretHex);
@@ -590,9 +606,9 @@ On construction, registers a `SignedWith` constraint. On `decode()`:
 3. Returns all claims via `$token->claims()->all()`
 4. Throws `TokenException` on parsing or signature failure
 
-`JwtDecoder` does **not** validate expiration, not-before, issuer, audience, subject, or token ID.
-The consuming authentication policy must validate every required claim and time constraint before
-trusting the returned array. Decoding is signature verification, not a complete login decision.
+`JwtDecoder` does **not** validate expiration, not-before, issuer, audience, token purpose, subject, or token ID.
+The consuming authentication policy must validate the required claims and time constraints before using claims
+as identity. In particular, a missing or expired `exp` fails authentication, even if signature verification succeeds.
 
 ```php-inline
 $tokenDecoder = new JwtDecoder($hexSecret, 'HS256');
@@ -775,24 +791,48 @@ if ($passwordValidator->needsRehash($storedHash)) {
 
 ### JWT — Issue and Validate a Token
 
+This example uses a consumer-defined `purpose` claim. The consumer owns the expected issuer, audience, and
+purpose, any additional required checks (such as `nbf`), and the mapping from authentication failure to a
+public response.
+
 ```php-inline
-use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
+use Fight\Common\Adapter\Auth\Security\JwtEncoder;
+use Fight\Common\Application\Auth\Exception\TokenException;
 
 $tokenEncoder = new JwtEncoder($hexSecret, 'HS256');
 $tokenDecoder = new JwtDecoder($hexSecret, 'HS256');
 
-// Issue
-$token = $tokenEncoder->encode(
-    ['sub' => 'user_456', 'role' => 'editor'],
-    new DateTimeImmutable('+2 hours')
-);
+// These values come from trusted application configuration, not the received token.
+$expectedIssuer = 'https://issuer.example';
+$expectedAudience = 'orders-api';
+$expectedPurpose = 'access';
 
-// Validate
+$issuedToken = $tokenEncoder->encode([
+    'sub' => 'user_456',
+    'iss' => $expectedIssuer,
+    'aud' => $expectedAudience,
+    'purpose' => $expectedPurpose,
+], new DateTimeImmutable('+2 hours'));
+
+// At the authentication boundary, verify the signature of the received token first.
 try {
-    $claims = $tokenDecoder->decode($token);
-    echo $claims['sub'];  // 'user_456'
-} catch (TokenException $e) {
-    // Expired, invalid signature, or malformed
+    $claims = $tokenDecoder->decode($receivedToken);
+} catch (TokenException) {
+    throw new RuntimeException('Authentication failed');
 }
+
+$expiresAt = $claims['exp'] ?? null;
+$audiences = $claims['aud'] ?? [];
+$subject = $claims['sub'] ?? null;
+if (!$expiresAt instanceof DateTimeImmutable || $expiresAt <= new DateTimeImmutable()
+    || ($claims['iss'] ?? null) !== $expectedIssuer
+    || !is_array($audiences) || !in_array($expectedAudience, $audiences, true)
+    || ($claims['purpose'] ?? null) !== $expectedPurpose
+    || !is_string($subject) || $subject === ''
+) {
+    throw new RuntimeException('Authentication failed');
+}
+
+// Only now may the application use $subject to resolve the caller's identity.
 ```

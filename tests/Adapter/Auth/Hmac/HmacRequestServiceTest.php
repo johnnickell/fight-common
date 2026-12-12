@@ -12,6 +12,7 @@ use GuzzleHttp\Psr7\ServerRequest;
 use Mockery;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\StreamInterface;
@@ -50,6 +51,7 @@ class HmacRequestServiceTest extends UnitTestCase
         $request->shouldReceive('getUri')->andReturn($uri);
         $request->shouldReceive('getBody')->andReturn($body);
         $request->shouldReceive('withUri')->with($uri)->andReturnSelf();
+        $request->shouldReceive('withoutHeader')->with('X-Content-SHA256')->andReturnSelf();
         $request->shouldReceive('withHeader')->with('Authorization', 'HMAC-SHA256')->once()->andReturnSelf();
         $request->shouldReceive('withHeader')->with('Credential', self::PUBLIC_KEY)->once()->andReturnSelf();
         $request->shouldReceive('withHeader')->with('Signature', Mockery::type('string'))->once()->andReturnSelf();
@@ -96,9 +98,13 @@ class HmacRequestServiceTest extends UnitTestCase
         self::assertSame($request, $result);
     }
 
-    public function test_that_sign_request_emits_valid_headers_through_a_real_psr_7_request(): void
-    {
-        $request = new ServerRequest('POST', 'https://example.com/api/resource?b=2&a=1', [], 'request-body');
+    #[DataProvider('bodyCases')]
+    public function test_that_sign_request_emits_valid_headers_through_a_real_psr_7_request(
+        string $body,
+        array $expectedDigestHeader,
+        array $initialHeaders = []
+    ): void {
+        $request = new ServerRequest('POST', 'https://example.test/api/resource?b=2&a=1', $initialHeaders, $body);
         $hmacRequestService = new HmacRequestService(self::PUBLIC_KEY, $this->privateKeyHex);
 
         $result = $hmacRequestService->signRequest($request);
@@ -109,11 +115,20 @@ class HmacRequestServiceTest extends UnitTestCase
         self::assertSame(self::PUBLIC_KEY, $result->getHeaderLine('Credential'));
         self::assertNotSame('', $result->getHeaderLine('Signature'));
         self::assertNotSame('', $result->getHeaderLine('X-Nonce'));
-        self::assertSame(hash('sha256', 'request-body'), $result->getHeaderLine('X-Content-SHA256'));
+        self::assertSame($expectedDigestHeader, $result->getHeader('X-Content-SHA256'));
         self::assertSame('a=1&b=2', $result->getUri()->getQuery());
 
         $authenticator = new HmacAuthenticator(self::PUBLIC_KEY, $this->privateKeyHex, 60);
         self::assertTrue($authenticator->validate($result));
+    }
+
+    public static function bodyCases(): iterable
+    {
+        yield 'zero bytes' => ['', []];
+        yield 'zero bytes with a stale digest' => ['', [], ['x-content-sha256' => hash('sha256', 'previous body')]];
+        yield 'single zero digit' => ['0', [hash('sha256', '0')]];
+        yield 'text' => ['request-body', [hash('sha256', 'request-body')]];
+        yield 'binary bytes' => ["\x00\xff", [hash('sha256', "\x00\xff")]];
     }
 
     public function test_that_sign_request_wraps_nonce_generation_failure(): void

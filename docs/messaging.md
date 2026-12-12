@@ -22,7 +22,7 @@ Application\Messaging
 Adapter\Messaging
 ├── Command\Sync\RoutingCommandBus + CommandPipeline
 │            Sync\Routing\{CommandRouter, InMemory*, ServiceAware*}
-│   Symfony\MessengerCommandBus (legacy: Command\Async\MessengerCommandBus)
+│   Symfony\MessengerCommandBus
 ├── Query\RoutingQueryBus + QueryPipeline
 │       Query\Routing\{QueryRouter, InMemory*, ServiceAware*}
 └── Event\Sync\{SimpleEventDispatcher, ServiceAwareEventDispatcher}
@@ -163,6 +163,17 @@ $meta->count();             // 2
 ```
 
 Implements `Countable`, `IteratorAggregate`, `JsonSerializable`, `Stringable`.
+
+### Message metadata isolation
+
+Standalone `Meta` is mutable. A message takes its own metadata snapshot when constructed and returns a copy from
+`meta()`. Mutating either the supplied `Meta` or a returned copy cannot change the message. Metadata is application,
+transport, audit or observability context, not part of the domain payload.
+
+For an event message, `MessageId` identifies one occurrence and its payload for idempotency. `withMeta()` and
+`mergeMeta()` derive envelopes with isolated metadata without changing that identity, the payload, the envelope
+timestamp or message equality. The timestamp records envelope creation; domain-significant occurrence time belongs
+in the event payload.
 
 ---
 
@@ -599,9 +610,17 @@ interface EventSubscriber
 
 ### Sync Adapters
 
-**`SimpleEventDispatcher`** — the base implementation. Handlers are stored in-memory by event
-type, sorted by priority (highest first). `dispatch()` calls handlers for the specific event
-type, then handlers registered for `AllEvents`.
+#### Complete event fan-out
+
+The synchronous `SimpleEventDispatcher` attempts every matching handler, even if an earlier handler throws.
+It first calls handlers for the specific event type, then handlers registered for `AllEvents`. Priority is
+highest first within each phase, not across both phases. After both phases finish, the dispatcher throws
+`EventDispatchFailed` if any handler failed, with the failures in invocation order and their original
+throwables. A handler throwing any `Throwable` does not stop either phase. A failure resolving or preparing
+handlers is an infrastructure failure, not proof of completed fan-out.
+
+`trigger()` wraps an event payload before dispatch; `dispatch()` accepts the existing event message. Subscribers
+receiving published stored events should be idempotent, but the general subscriber contract does not require it.
 
 ```php-inline
 $eventDispatcher = new SimpleEventDispatcher();
@@ -748,9 +767,8 @@ the sync bus/dispatcher.
 
 ### 1.x Compatibility Names
 
-The following superseded public FQCNs remain independently functional through `1.x`. Each is
-deprecated in source only: it emits no runtime deprecation notice. New integrations should use
-the canonical replacement.
+The superseded public names below were supported in 1.x and are removed in 2.0. Update imports,
+service registrations and any stored class names to the canonical replacements.
 
 | Superseded FQCN | Canonical replacement |
 |---|---|
@@ -811,9 +829,18 @@ dead-letter, and outbox policy remain application concerns rather than Fight Com
 
 **`Symfony\Serializer\SymfonyMessageSerializer`** — implements Messenger's `SerializerInterface`. Uses the
 Domain `Serializer` contract to serialize/deserialize messages, and encodes Messenger stamps in
-`X-Message-Stamp-*` headers. New configuration should inject the canonical
-`Fight\Common\Application\Serialization\JsonSerializer` (or `PhpSerializer`); the concrete
-`Domain\Serialization` serializers are deprecated 1.x compatibility classes.
+`X-Message-Stamp-*` headers. Inject the canonical `Fight\Common\Application\Serialization\JsonSerializer`
+(or `PhpSerializer`); the concrete `Domain\Serialization` names were removed in 2.0.
+Sendable stamps with the same class basename share one header, and each keeps its original class when decoded.
+Non-sendable stamps are omitted.
+
+Only trusted application producers may create or write the **whole envelope**, including the body and
+`X-Message-Stamp-*` headers. The same trust requirement applies to retry and failed-message queues.
+A JSON body does not make the stamp headers or the envelope safe to accept from a client.
+
+Queue envelopes are not an HTTP input format. An HTTP action authenticates and authorizes the caller,
+validates the input, and constructs the command and envelope server-side. It never queues a client-supplied
+serialized envelope, class name, or stamps.
 
 ```php-inline
 final readonly class SymfonyMessageSerializer implements SerializerInterface
@@ -1131,6 +1158,33 @@ deployment topology. The project owns the synchronous command bus and event disp
 resolved by queued jobs. Handler failures escape the job so CodeIgniter Queue's native retry and failed-job policy
 remain authoritative. Delivery is therefore at least once: handlers must be idempotent and repeated delivery keeps
 the same complete Fight message envelope.
+
+Fight Common 2.0 sends the envelope as a JSON string inside the queue payload. This keeps a float such as `1.0`
+from becoming the integer `1` when CodeIgniter Queue saves or retries the job. Payload and metadata values
+must be nested PHP arrays or JSON scalars: strings, integers, finite floats, booleans, or `null`. Convert
+objects to supported values in the consuming application before submission. The queue adapters reject objects
+without calling their JSON serialization methods.
+
+The old and new job formats are incompatible. To upgrade a queue to Fight Common 2.0:
+
+1. **Resolve jobs with the old version.** Pause submissions, drain pending jobs, and resolve failed jobs and
+   any scheduled retries with the old workers. Then stop the old workers. Fight Common does not convert
+   stored jobs, and 2.0 workers reject old-format jobs.
+2. **For MySQL database queues, widen both payload columns.** The new format can take more bytes than the
+   old format, so `TEXT` can reject a job on submission or when it moves to the failed-job table. Both
+   `queue_jobs.payload` and `queue_jobs_failed.payload` must be at least `MEDIUMTEXT`. Keep columns that are
+   already `MEDIUMTEXT` or `LONGTEXT` as they are. The consuming application owns this migration; Fight Common
+   does not run it. For the default MySQL table and column definitions, use the statements below for columns
+   that still need widening. Honor any configured table prefix and preserve existing column attributes, such
+   as a custom character set or collation.
+
+    ```sql
+    ALTER TABLE queue_jobs MODIFY COLUMN payload MEDIUMTEXT NOT NULL;
+    ALTER TABLE queue_jobs_failed MODIFY COLUMN payload MEDIUMTEXT NOT NULL;
+    ```
+
+3. **Switch all producers and workers on the queue to 2.0.** Start the updated workers before resuming
+   submissions on the updated producers. Do not mix old and new producers or workers on the same queue.
 
 Queue submission has no portable post-commit guarantee and is not an atomic outbox. Submit only after the selected
 transaction succeeds; applications requiring atomic persistence and publication need an outbox or event-store

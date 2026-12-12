@@ -20,6 +20,8 @@ use Fight\Common\Application\Mcp\Task\Exception\TaskConflict;
 use Fight\Common\Application\Mcp\Task\Exception\TaskRejected;
 use Fight\Common\Application\Mcp\Task\Exception\TaskStorageFailed;
 use Fight\Common\Application\Mcp\Task\QueryHandler\GetTaskHandler;
+use Fight\Common\Application\Mcp\Task\Service\TaskInputForms;
+use Fight\Common\Application\Mcp\Tool\Interaction\McpInputRequired;
 use Fight\Common\Domain\Mcp\Task\Command\CreateTask;
 use Fight\Common\Domain\Mcp\Task\Command\RecordTaskState;
 use Fight\Common\Domain\Mcp\Task\Event\TaskChanged;
@@ -80,6 +82,40 @@ final class DbalTaskRepositoryTest extends UnitTestCase
             self::assertIsObject($stored->definition->operation);
             self::assertIsObject($stored->state);
         }
+    }
+
+    public function test_that_storage_round_trips_exact_numbers_across_worker_precision_settings(): void
+    {
+        $fixture = new TaskFixture($this->database());
+        $numbers = StrictJson::fromObject(['fraction' => 1.2341, 'wholeFloat' => 2.0, 'integer' => 2]);
+        $definition = TaskFixture::definition(operation: StrictJson::fromObject(['arguments' => $numbers]));
+        $task = Task::create($definition, TaskState::create('working'), null, null, $fixture->now);
+        $forms = McpInputRequired::fromRequests(['form' => TaskFixture::form()]);
+        $task = $task->requestInput(TaskInputForms::batch($forms, 'caller', $fixture->now + 100), 1, $fixture->now);
+        $task = $task->answerInput(StrictJson::fromObject([
+            TaskFixture::KEY_1 => (object) ['action' => 'accept', 'content' => $numbers]
+        ]), 'caller', $fixture->now);
+        $state = TaskState::create('completed', result: $numbers);
+        $task = $task->transition('producer', 3, $state, null, $fixture->now);
+
+        $precision = ini_get('serialize_precision');
+        try {
+            ini_set('serialize_precision', '3');
+            $fixture->transactionalUnitOfWork->commitTransactional(fn () => $fixture->taskRepository->save($task));
+            self::assertSame('3', ini_get('serialize_precision'));
+            ini_set('serialize_precision', '17');
+            $stored = $fixture->committedTaskReader->read('scope', TaskFixture::id());
+            self::assertSame('17', ini_get('serialize_precision'));
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
+
+        $storedAnswer = $stored->toArray()['inputs']->get('groups')->get(TaskFixture::KEY_1)
+            ->get('answers')->get(TaskFixture::KEY_1)->get('content');
+        $expected = ['fraction' => 1.2341, 'wholeFloat' => 2.0, 'integer' => 2];
+        self::assertSame($expected, $stored->definition()->operation()->get('arguments')->properties());
+        self::assertSame($expected, $stored->state()->data()->get('result')->properties());
+        self::assertSame($expected, $storedAnswer->properties());
     }
 
     public function test_that_routed_lifecycle_commits_coherent_state_and_rechecks_current_independent_permissions(): void
@@ -213,6 +249,24 @@ final class DbalTaskRepositoryTest extends UnitTestCase
         $task['definition']['id'] = str_repeat('f', 32);
         $task['inputs'] = \Fight\Common\Domain\Mcp\Task\TaskInputs::empty('scope', TaskFixture::id(str_repeat('f', 32)))->data();
         yield [json_encode($task, JSON_THROW_ON_ERROR)];
+    }
+
+    public function test_that_an_unsupported_committed_read_schema_version_is_a_certain_storage_failure(): void
+    {
+        $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new PostgreSQLPlatform());
+        $connection->shouldReceive('isTransactionActive')->andReturn(false);
+        $connection->shouldReceive('getTransactionIsolation')->andReturn(TransactionIsolationLevel::READ_COMMITTED);
+        $connection->shouldReceive('fetchOne')->with('SELECT version FROM "fight_task_state" WHERE singleton = 1')
+            ->once()->andReturn(2);
+        $taskRepository = new DbalTaskRepository(new DbalTaskTransaction($connection));
+
+        try {
+            $taskRepository->read('scope', TaskFixture::id());
+            self::fail('Expected a storage failure, without reading the payload.');
+        } catch (TaskStorageFailed $taskStorageFailed) {
+            self::assertFalse($taskStorageFailed->outcomeUncertain());
+        }
     }
 
     public function test_that_schema_is_exclusive_idempotent_and_supports_only_the_documented_backends(): void

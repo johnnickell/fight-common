@@ -1,5 +1,59 @@
 #!/usr/bin/env sh
-set -eu
+set -efu
 
-cd "$(dirname "$0")/.."
-exec python3 scripts/planning_portfolio.py "$@"
+usage='usage: planning-check [-h] [--write]'
+cli_help() {
+    printf '%s\n' "$usage" '' 'Validate planning and refresh record-derived views offline.' '' \
+        'options:' '  -h, --help  show this help message and exit' \
+        '  --write     close eligible parents and refresh generated views after' \
+        '              validating records'
+    exit 0
+}
+
+cli_error() {
+    printf '%s\nplanning-check: error: %s\n' "$usage" "$1" >&2
+    exit 2
+}
+
+case "$0" in */*) script_dir=${0%/*} ;; *) script_dir=. ;; esac
+explicit_argument() {
+    # Keep rejected values readable without qualifying a planner runtime.
+    . "$script_dir/../scripts/planning-argument-unicode.sh"
+    cli_error "argument $1: ignored explicit argument $(quote_argument "$2")"
+}
+
+build_host=no
+if [ "$#" -eq 1 ] && [ "$1" = --build-host ]; then
+    build_host=yes
+    shift
+fi
+writing=no
+unknown=
+for option do
+    case "$option" in
+        --h|--he|--hel|--help) cli_help ;;
+        -h*)
+            # The cluster can consume more -h flags before an explicit value.
+            rest=${option#-}
+            while [ "${rest#h}" != "$rest" ]; do rest=${rest#h}; done
+            case "$rest" in
+                =*) explicit_argument -h/--help "${rest#=}" ;;
+                -*) explicit_argument -h/--help "$rest" ;;
+                *) cli_help ;;
+            esac ;;
+        --w|--wr|--wri|--writ|--write) writing=yes ;;
+        --w=*|--wr=*|--wri=*|--writ=*|--write=*) explicit_argument --write "${option#*=}" ;;
+        --h=*|--he=*|--hel=*|--help=*) explicit_argument -h/--help "${option#*=}" ;;
+        --=*) cli_error "ambiguous option: $option could match --help, --write" ;;
+        --) unknown="$unknown $*"; break ;;
+        *) unknown="$unknown $option" ;;
+    esac
+    shift
+done
+if [ -n "$unknown" ]; then
+    cli_error "unrecognized arguments:$unknown"
+fi
+
+set -- planning-check.php
+if [ "$writing" = yes ]; then set -- "$@" --write; fi
+. "$script_dir/../scripts/planning-runtime.sh"

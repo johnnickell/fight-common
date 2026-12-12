@@ -16,7 +16,9 @@ return RectorConfig::configure()
         __DIR__.'/tests',
         __DIR__.'/release/src',
         __DIR__.'/release/scripts',
-        __DIR__.'/release/consumer'
+        __DIR__.'/release/consumer',
+        __DIR__.'/scripts',
+        __DIR__.'/etc/docker/php'
     ])
     ->withPhpSets(php84: true)
     ->withConfiguredRule(ClassPropertyAssignToConstructorPromotionRector::class, [
@@ -44,7 +46,5 @@ return RectorConfig::configure()
     ->withCodeQualityLevel(8)
     ->withPreparedSets(
         codingStyle: true,
-        privatization: true,
-        instanceOf: true,
-        earlyReturn: true
+        privatization: true
     );

@@ -11,25 +11,44 @@
         <testsuite name="Unit">
             <directory>tests</directory>
             <exclude>tests/Functional</exclude>
+            <exclude>tests/Adapter/Http/Symfony/SymfonyValidationAutoconfigurationTest.php</exclude>
+            <exclude>tests/Adapter/Mail/Laravel/LaravelMimeIntegrationTest.php</exclude>
+            <exclude>tests/Application/FileStorage/StorageServiceIntegrationTest.php</exclude>
+            <exclude>tests/Application/Scheduler/SchedulerTimeoutIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Process/Symfony/SymfonyProcessRunnerIntegrationTest.php</exclude>
+            <exclude>tests/Documentation/QuickStart/OrderProcessingComponentsTest.php</exclude>
             <exclude>tests/Adapter/Doctrine/DoctrineDataTypeConsumerContractTest.php</exclude>
             <exclude>tests/Adapter/Repository/Doctrine/DoctrineMappedStorageIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Doctrine/DoctrineStructuredAndMessageCanonicalTypePairTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Execution/Dbal/DbalRecordingTransactionIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Execution/Dbal/DbalConfiguredRecordingIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Execution/Dbal/DbalConfiguredInspectionIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Execution/Dbal/DbalExecutionQueryBoundaryIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Session/Dbal/DbalExecutionReaderIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Session/Dbal/DbalExecutionInspectionIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Observation/Dbal/DbalActivityReaderIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Detail/Dbal/DbalDetailReaderIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Detail/Dbal/DbalDetailRemovalIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeConstraintIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeRecordingLockIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeRemovalFaultIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeRemovalLockIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeTableSelectionIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskCancellationFaultIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskCancellationLockIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskInputPrecisionIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskLifecycleBoundaryIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskRemovalIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalConfiguredTaskIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Mcp/Persistence/Subscription/Dbal/DbalConfiguredSubscriptionIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Persistence/Subscription/Dbal/DbalTaskSubscriptionBoundaryIntegrationTest.php</exclude>
+            <exclude>tests/Adapter/Mcp/Http/McpSubscriptionTransportIntegrationTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/DbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/ConfiguredSqliteDbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/ConfiguredMysqlDbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/ConfiguredPostgresqlDbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/MysqlDbalEventStoreTest.php</exclude>
+            <exclude>tests/Adapter/EventSourcing/Dbal/MysqlDbalEventIdentitySchemaTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/PostgresqlDbalEventStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/DbalProjectionCheckpointStoreTest.php</exclude>
             <exclude>tests/Adapter/EventSourcing/Dbal/MysqlDbalProjectionCheckpointStoreTest.php</exclude>
@@ -46,6 +65,7 @@
             <exclude>tests/Adapter/Messaging/Laravel/QueuedEventMessageIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Messaging/Symfony/CanonicalMessengerIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Persistence/CodeIgniter/CodeIgniterTransactionalUnitOfWorkTest.php</exclude>
+            <exclude>tests/Adapter/Persistence/Doctrine/DoctrineTransactionalUnitOfWorkIntegrationTest.php</exclude>
             <exclude>tests/Adapter/Persistence/Yii/YiiTransactionalUnitOfWorkTest.php</exclude>
             <exclude>tests/Adapter/ServiceContainer/CodeIgniter/CapabilityServicesIntegrationTest.php</exclude>
             <exclude>tests/Adapter/ServiceContainer/Laravel/BroadcastingServiceProviderIntegrationTest.php</exclude>
@@ -68,25 +88,44 @@
             <exclude>tests/Standards/Phpcs/MemberLayoutTest.php</exclude>
         </testsuite>
         <testsuite name="Integration">
+            <file>tests/Adapter/Http/Symfony/SymfonyValidationAutoconfigurationTest.php</file>
+            <file>tests/Adapter/Mail/Laravel/LaravelMimeIntegrationTest.php</file>
+            <file>tests/Application/FileStorage/StorageServiceIntegrationTest.php</file>
+            <file>tests/Application/Scheduler/SchedulerTimeoutIntegrationTest.php</file>
+            <file>tests/Adapter/Process/Symfony/SymfonyProcessRunnerIntegrationTest.php</file>
+            <file>tests/Documentation/QuickStart/OrderProcessingComponentsTest.php</file>
             <file>tests/Adapter/Doctrine/DoctrineDataTypeConsumerContractTest.php</file>
             <file>tests/Adapter/Repository/Doctrine/DoctrineMappedStorageIntegrationTest.php</file>
             <file>tests/Adapter/Doctrine/DoctrineStructuredAndMessageCanonicalTypePairTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Execution/Dbal/DbalRecordingTransactionIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Execution/Dbal/DbalConfiguredRecordingIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Execution/Dbal/DbalConfiguredInspectionIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Execution/Dbal/DbalExecutionQueryBoundaryIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Session/Dbal/DbalExecutionReaderIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Session/Dbal/DbalExecutionInspectionIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Observation/Dbal/DbalActivityReaderIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Detail/Dbal/DbalDetailReaderIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Detail/Dbal/DbalDetailRemovalIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeConstraintIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeRecordingLockIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeRemovalFaultIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeRemovalLockIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Notice/Dbal/DbalNoticeTableSelectionIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskCancellationFaultIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskCancellationLockIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskInputPrecisionIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskLifecycleBoundaryIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalTaskRemovalIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Task/Dbal/DbalConfiguredTaskIntegrationTest.php</file>
             <file>tests/Adapter/Mcp/Persistence/Subscription/Dbal/DbalConfiguredSubscriptionIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Persistence/Subscription/Dbal/DbalTaskSubscriptionBoundaryIntegrationTest.php</file>
+            <file>tests/Adapter/Mcp/Http/McpSubscriptionTransportIntegrationTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/DbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/ConfiguredSqliteDbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/ConfiguredMysqlDbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/ConfiguredPostgresqlDbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/MysqlDbalEventStoreTest.php</file>
+            <file>tests/Adapter/EventSourcing/Dbal/MysqlDbalEventIdentitySchemaTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/PostgresqlDbalEventStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/DbalProjectionCheckpointStoreTest.php</file>
             <file>tests/Adapter/EventSourcing/Dbal/MysqlDbalProjectionCheckpointStoreTest.php</file>
@@ -103,6 +142,7 @@
             <file>tests/Adapter/Messaging/Laravel/QueuedEventMessageIntegrationTest.php</file>
             <file>tests/Adapter/Messaging/Symfony/CanonicalMessengerIntegrationTest.php</file>
             <file>tests/Adapter/Persistence/CodeIgniter/CodeIgniterTransactionalUnitOfWorkTest.php</file>
+            <file>tests/Adapter/Persistence/Doctrine/DoctrineTransactionalUnitOfWorkIntegrationTest.php</file>
             <file>tests/Adapter/Persistence/Yii/YiiTransactionalUnitOfWorkTest.php</file>
             <file>tests/Adapter/ServiceContainer/CodeIgniter/CapabilityServicesIntegrationTest.php</file>
             <file>tests/Adapter/ServiceContainer/Laravel/BroadcastingServiceProviderIntegrationTest.php</file>

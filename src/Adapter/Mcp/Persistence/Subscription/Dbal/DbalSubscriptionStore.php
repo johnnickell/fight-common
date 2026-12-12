@@ -193,7 +193,11 @@ final class DbalSubscriptionStore implements McpSubscriptionStore
         if ($this->failed || $this->connection->isTransactionActive()) {
             throw new LogicException('Subscription tracking requires its own idle connection.');
         }
+        if (!$this->connection->isAutoCommit()) {
+            throw new LogicException('Subscription tracking requires auto-commit to be enabled.');
+        }
 
+        $committing = false;
         try {
             $this->connection->beginTransaction();
             $this->connection->executeStatement(
@@ -208,17 +212,21 @@ final class DbalSubscriptionStore implements McpSubscriptionStore
             }
 
             $result = $operation();
+            $committing = true;
             $this->connection->commit();
 
             return $result;
         } catch (Throwable $throwable) {
             $this->failed = true;
-            if ($this->connection->isTransactionActive()) {
-                try {
+            try {
+                if ($this->connection->isTransactionActive()) {
                     $this->connection->rollBack();
-                } catch (Throwable) {
-                    // Storage remains failed; uncertain writes are not claimed absent or healthy.
+                } elseif ($committing && $this->connection->getDatabasePlatform() instanceof SQLitePlatform) {
+                    // SQLite can retain the transaction after DBAL has cleared its nesting level.
+                    $this->connection->executeStatement('ROLLBACK');
                 }
+            } catch (Throwable) {
+                // Storage remains failed; uncertain writes are not claimed absent or healthy.
             }
 
             throw $throwable;

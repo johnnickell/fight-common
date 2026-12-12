@@ -8,6 +8,8 @@ use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Identity\Identifier;
 use Fight\Common\Domain\Messaging\Event\Event;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
+use Generator;
+use Throwable;
 
 /**
  * Class EventSourcedRepository
@@ -31,23 +33,37 @@ final readonly class EventSourcedRepository
     public function find(Identifier $id): ?EventSourcedAggregate
     {
         $streamId = new StreamId($this->definition->name(), $id->toString());
-        $events = [];
+        $readFailure = null;
+        $events = $this->streamEvents($streamId, $readFailure);
 
-        foreach ($this->eventStore->readStream($streamId) as $storedEvent) {
-            /**
-             * @var Event $event
-             */
-            $event = $storedEvent->message()->payload();
-            $events[] = $event;
-        }
-
-        if ([] === $events) {
+        if (!$events->valid()) {
             return null;
         }
 
         $aggregateClass = $this->definition->aggregateClass();
+        $replayFailure = null;
+        try {
+            $aggregate = $aggregateClass::reconstitute($events);
+        } catch (Throwable $throwable) {
+            $aggregate = null;
+            $replayFailure = $throwable;
+        }
 
-        return $aggregateClass::reconstitute($events);
+        // The caller must see a stream failure even if the aggregate catches it.
+        if (null !== $readFailure) {
+            throw $readFailure;
+        }
+
+        // Finish validating the stream so read and hydration failures still take precedence over replay failures.
+        while ($events->valid()) {
+            $events->next();
+        }
+
+        if (null !== $replayFailure) {
+            throw $replayFailure;
+        }
+
+        return $aggregate;
     }
 
     /**
@@ -77,5 +93,28 @@ final readonly class EventSourcedRepository
         $expectedVersion = $aggregate->version() - count($events);
 
         $this->eventStore->append($streamId, $expectedVersion, $messages);
+    }
+
+    /**
+     * Returns plain event payloads in stream order
+     *
+     * @param-out Throwable|null $readFailure
+     *
+     * @return Generator<int, Event>
+     */
+    private function streamEvents(StreamId $streamId, ?Throwable &$readFailure): Generator
+    {
+        try {
+            foreach ($this->eventStore->readStream($streamId) as $storedEvent) {
+                /**
+                 * @var Event $event
+                 */
+                $event = $storedEvent->message()->payload();
+                yield $event;
+            }
+        } catch (Throwable $throwable) {
+            $readFailure = $throwable;
+            throw $throwable;
+        }
     }
 }

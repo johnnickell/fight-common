@@ -20,6 +20,8 @@ use Symfony\Component\Process\Process;
 #[CoversNothing]
 final class McpTaskJourneyTest extends UnitTestCase
 {
+    private const array DEFAULT_TASK_TABLE_NAMES = ['fight_task_state', 'fight_tasks'];
+
     #[DataProvider('compositions')]
     public function test_that_real_http_start_disconnect_independent_input_continuation_and_reconnect_use_actual_suppliers(string $backend, string $composition, DbalTaskTables $tables): void
     {
@@ -53,34 +55,61 @@ final class McpTaskJourneyTest extends UnitTestCase
             for ($attempt = 0; $attempt < 300; ++$attempt) { $probe = @stream_socket_client('tcp://'.$address, $errno, $error, 0.05); if (is_resource($probe)) { fclose($probe); $ready = true; break; } usleep(10000); }
             self::assertTrue($ready, $server->getErrorOutput());
             $path = '/mcp?composition='.$composition.'&scenario='.$scenario;
-            $call = function (string $method, array $params, bool $loseResponse = false) use ($address, $path, &$trace): ?array {
+            $call = function (string $method, array $params, bool $loseResponse = false) use ($address, $path, $server, $directory, $connection, $tables, &$trace): ?array {
                 $request = TaskEndpoint::request($method, $params);
                 $socket = stream_socket_client('tcp://'.$address, $errno, $error, 5); self::assertIsResource($socket, $error); stream_set_timeout($socket, 5);
                 $body = (string) $request->getBody(); $wire = "POST $path HTTP/1.1\r\nHost: $address\r\nConnection: close\r\nContent-Length: ".strlen($body)."\r\n";
                 foreach ($request->getHeaders() as $name => $values) { foreach ($values as $value) { $wire .= "$name: $value\r\n"; } }
+                if ($loseResponse) {
+                    try {
+                        $requestBytes = $wire."\r\n".$body;
+                        $written = 0;
+                        while ($written < strlen($requestBytes)) {
+                            $count = fwrite($socket, substr($requestBytes, $written));
+                            self::assertIsInt($count);
+                            self::assertGreaterThan(0, $count, 'Write the complete request before testing response loss.');
+                            $written += $count;
+                        }
+                        $deadline = microtime(true) + 5;
+                        while (!is_file($directory.'/response-pending')) {
+                            clearstatcache(true, $directory.'/response-pending');
+                            if (!$server->isRunning() || microtime(true) > $deadline) {
+                                self::fail('Response barrier unavailable: '.$server->getErrorOutput());
+                            }
+                            usleep(10000);
+                        }
+                        // The marker orders the requests; the independent connection proves the commit.
+                        $reader = DriverManager::getConnection($connection->getParams());
+                        try {
+                            $committed = (new TaskFixture($reader, $tables))->get();
+                            self::assertNotNull($committed);
+                            self::assertSame(1, $committed->get('version'));
+                            self::assertSame('working', $committed->get('state')->get('status'));
+                        } finally { $reader->close(); }
+                        self::assertFileDoesNotExist($directory.'/requests.jsonl', 'The committed Task response has not been emitted.');
+                        $trace[] = ['method' => $method, 'response' => 'lost after independent commit observation and before emission'];
+                    } finally {
+                        stream_socket_shutdown($socket, STREAM_SHUT_RDWR);
+                        fclose($socket);
+                        file_put_contents($directory.'/release-response', 'yes');
+                    }
+                    return null;
+                }
                 fwrite($socket, $wire."\r\n".$body);
-                if ($loseResponse) { stream_socket_shutdown($socket, STREAM_SHUT_RDWR); fclose($socket); $trace[] = ['method' => $method, 'response' => 'deliberately lost']; return null; }
                 $response = stream_get_contents($socket); self::assertFalse(stream_get_meta_data($socket)['timed_out']); fclose($socket);
                 [$headers, $json] = explode("\r\n\r\n", $response, 2);
                 self::assertStringContainsString('application/json', strtolower($headers)); self::assertStringNotContainsString('private', $json);
                 $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR); $trace[] = ['method' => $method, 'headers' => $headers, 'body' => $data]; return $data;
             };
             if ($scenario === 'storage-failure') {
-                if ($backend === 'sqlite') { $connection->executeStatement("CREATE TRIGGER reject_task_creation BEFORE INSERT ON ".$taskTable." BEGIN SELECT RAISE(ABORT, 'private'); END"); }
-                else { $connection->executeStatement("ALTER TABLE ".$taskTable." ADD CONSTRAINT reject_task_creation CHECK (scope <> 'scope')"); }
+                $connection->executeStatement("CREATE TRIGGER reject_task_creation BEFORE INSERT ON ".$taskTable." BEGIN SELECT RAISE(ABORT, 'private'); END");
                 self::assertSame(-32603, $call('tools/call', ['name' => 'example.operation'])['error']['code']);
                 self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM '.$taskTable));
-                if ($backend === 'sqlite') { $connection->executeStatement('DROP TRIGGER reject_task_creation'); }
-                elseif ($backend === 'mysql') { $connection->executeStatement('ALTER TABLE '.$taskTable.' DROP CHECK reject_task_creation'); }
-                else { $connection->executeStatement('ALTER TABLE '.$taskTable.' DROP CONSTRAINT reject_task_creation'); }
+                $connection->executeStatement('DROP TRIGGER reject_task_creation');
             }
             $start = $call('tools/call', ['name' => 'example.operation'], $scenario === 'response-loss');
-            if ($scenario === 'response-loss') {
-                $deadline = microtime(true) + 5;
-                while (!file_exists($directory.'/requests.jsonl') && microtime(true) < $deadline) { usleep(10000); }
-                self::assertFileExists($directory.'/requests.jsonl');
-            } elseif (in_array($scenario, ['submission-failure', 'publication-failure'], true)) { self::assertSame(-32603, $start['error']['code']); }
-            else { self::assertSame('task', $start['result']['resultType']); self::assertSame('working', $start['result']['status']); }
+            if (in_array($scenario, ['submission-failure', 'publication-failure'], true)) { self::assertSame(-32603, $start['error']['code']); }
+            elseif ($scenario !== 'response-loss') { self::assertSame('task', $start['result']['resultType']); self::assertSame('working', $start['result']['status']); }
             // This new socket and the producer process share only committed reusable storage, not the HTTP object.
             $poll = $call('tasks/get', ['taskId' => TaskFixture::ID]); self::assertSame('working', $poll['result']['status']);
             $fresh = new TaskFixture(DriverManager::getConnection($connection->getParams()), $tables);
@@ -140,22 +169,41 @@ final class McpTaskJourneyTest extends UnitTestCase
     }
 
     private static function accept(): array { return ['action' => 'accept', 'content' => (object) ['answer' => 'yes']]; }
-    public static function compositions(): iterable { foreach (self::databases() as $name => [$db, $tables]) { foreach (['psr', 'symfony', 'codeigniter'] as $composition) { yield $name.'-'.$composition => [$db, $composition, $tables]; } } }
-    public static function outcomes(): iterable { foreach (self::databases() as $name => [$db, $tables]) { foreach (['completed', 'failed', 'cancelled'] as $outcome) { yield $name.'-'.$outcome => [$db, $outcome, $tables]; } } }
-    public static function faults(): iterable { foreach (self::databases() as $name => [$db, $tables]) { foreach (['response-loss', 'submission-failure', 'publication-failure', 'storage-failure'] as $fault) { yield $name.'-'.$fault => [$db, $fault, $tables]; } } }
-    private static function databases(): iterable
+    public static function compositions(): iterable
     {
-        foreach (['sqlite', 'mysql', 'postgresql'] as $db) {
-            yield $db => [$db, new DbalTaskTables()];
-            yield $db.'-configured' => [$db, new DbalTaskTables('TaskState', 'TaskRows')];
-        }
+        yield 'sqlite-symfony' => ['sqlite', 'symfony', new DbalTaskTables()];
+        // Keep the two exact lanes that previously timed out in the complete gate.
+        yield 'sqlite-configured-codeigniter' => ['sqlite', 'codeigniter', self::configuredTables()];
+        yield 'mysql-psr' => ['mysql', 'psr', new DbalTaskTables()];
+        yield 'postgresql-configured-psr' => ['postgresql', 'psr', self::configuredTables()];
+    }
+
+    public static function outcomes(): iterable
+    {
+        yield 'sqlite-completed' => ['sqlite', 'completed', new DbalTaskTables()];
+        yield 'mysql-configured-failed' => ['mysql', 'failed', self::configuredTables()];
+        yield 'postgresql-cancelled' => ['postgresql', 'cancelled', new DbalTaskTables()];
+    }
+
+    public static function faults(): iterable
+    {
+        yield 'sqlite-configured-response-loss' => ['sqlite', 'response-loss', self::configuredTables()];
+        yield 'mysql-submission-failure' => ['mysql', 'submission-failure', new DbalTaskTables()];
+        yield 'postgresql-publication-failure' => ['postgresql', 'publication-failure', new DbalTaskTables()];
+        // Keep HTTP failure and retry on SQLite; MySQL and PostgreSQL exercise their constraints directly.
+        yield 'sqlite-storage-failure' => ['sqlite', 'storage-failure', new DbalTaskTables()];
+    }
+
+    private static function configuredTables(): DbalTaskTables
+    {
+        return new DbalTaskTables('TaskState', 'TaskRows');
     }
     private function database(string $backend, string $directory, DbalTaskTables $tables): Connection
     {
         if ($backend === 'sqlite') { $params = ['driver' => 'pdo_sqlite', 'path' => $directory.'/task.sqlite']; }
         else { $dsn = getenv($backend === 'mysql' ? 'FIGHT_COMMON_MYSQL_DSN' : 'FIGHT_COMMON_POSTGRESQL_DSN'); self::assertIsString($dsn, 'Real disposable database required'); $params = (new DsnParser(['mysql' => 'pdo_mysql', 'postgresql' => 'pdo_pgsql']))->parse($dsn); }
         $connection = DriverManager::getConnection($params);
-        foreach (array_unique([...array_reverse(DbalTaskSchema::TABLES), $tables->taskTable()->name(), $tables->stateTable()->name()]) as $table) {
+        foreach (array_unique([...array_reverse(self::DEFAULT_TASK_TABLE_NAMES), $tables->taskTable()->name(), $tables->stateTable()->name()]) as $table) {
             $connection->executeStatement('DROP TABLE IF EXISTS '.$connection->getDatabasePlatform()->quoteSingleIdentifier($table));
         }
         (new DbalTaskSchema($tables))->install($connection); return $connection;

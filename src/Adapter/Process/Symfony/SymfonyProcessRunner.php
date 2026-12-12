@@ -28,15 +28,18 @@ final class SymfonyProcessRunner implements ProcessRunner
      */
     private Queue $queue;
     /**
-     * @var array<int, array{iteration: int, original: Process, process: SymfonyProcess}>
+     * Each attempt has its own array key; a child may already have exited when its PID is read.
+     *
+     * @var array<int, array{iteration: int, original: Process, process: SymfonyProcess, pid: int}>
      */
     private array $processes = [];
+    private bool $stopping = false;
     private readonly int $delay;
 
     /**
      * Constructs SymfonyProcessRunner
      *
-     * @throws DomainException When delay is less than 1
+     * @throws DomainException When delay is less than 1 or maxConcurrent is negative
      */
     public function __construct(
         private readonly ?LoggerInterface $logger = null,
@@ -50,6 +53,10 @@ final class SymfonyProcessRunner implements ProcessRunner
             throw new DomainException(
                 sprintf('%s expects delay to be a natural number', __METHOD__)
             );
+        }
+
+        if ($maxConcurrent < 0) {
+            throw new DomainException(sprintf('%s: maxConcurrent must be non-negative', __METHOD__));
         }
 
         $this->delay = $delay;
@@ -80,13 +87,19 @@ final class SymfonyProcessRunner implements ProcessRunner
     {
         $errorBehavior ??= ProcessErrorBehavior::EXCEPTION;
 
-        while (!$this->queue->isEmpty()) {
-            $this->init($errorBehavior);
-            $this->tick($errorBehavior);
-        }
+        try {
+            while (!$this->queue->isEmpty()) {
+                $this->init($errorBehavior);
+                $this->tick($errorBehavior);
+            }
 
-        while ($this->processes !== []) {
-            $this->tick($errorBehavior);
+            while ($this->processes !== []) {
+                $this->tick($errorBehavior);
+            }
+        } catch (Throwable $throwable) {
+            $this->stop();
+
+            throw $throwable;
         }
 
         $this->clear();
@@ -117,11 +130,11 @@ final class SymfonyProcessRunner implements ProcessRunner
                 $process->isOutputDisabled()
             );
 
-            $pid = (int) $symfonyProcess->getPid();
-            $this->processes[$pid] = [
+            $this->processes[] = [
                 'iteration' => 1,
                 'original'  => $process,
-                'process'   => $symfonyProcess
+                'process'   => $symfonyProcess,
+                'pid'       => (int) $symfonyProcess->getPid()
             ];
 
             $this->logProcessStarted($symfonyProcess);
@@ -145,7 +158,7 @@ final class SymfonyProcessRunner implements ProcessRunner
         usleep($this->delay);
 
         try {
-            foreach ($this->processes as $pid => $processData) {
+            foreach ($this->processes as $attemptId => $processData) {
                 /**
                  * @var SymfonyProcess $symfonyProcess
                  */
@@ -156,7 +169,7 @@ final class SymfonyProcessRunner implements ProcessRunner
                     continue;
                 }
 
-                unset($this->processes[$pid]);
+                unset($this->processes[$attemptId]);
 
                 if ($symfonyProcess->isSuccessful()) {
                     continue;
@@ -185,11 +198,11 @@ final class SymfonyProcessRunner implements ProcessRunner
                         $processDescriptor->isOutputDisabled()
                     );
 
-                    $retryPid = (int) $retryProcess->getPid();
-                    $this->processes[$retryPid] = [
+                    $this->processes[] = [
                         'iteration' => $iteration + 1,
                         'original'  => $processDescriptor,
-                        'process'   => $retryProcess
+                        'process'   => $retryProcess,
+                        'pid'       => (int) $retryProcess->getPid()
                     ];
 
                     $this->logProcessRestarted($retryProcess);
@@ -228,6 +241,10 @@ final class SymfonyProcessRunner implements ProcessRunner
         $stdoutType = SymfonyProcess::OUT;
 
         $process->start(function ($outputType, $outputChunk) use ($stdout, $stderr, $stdoutType): void {
+            if ($this->stopping) {
+                return;
+            }
+
             if ($outputType === $stdoutType) {
                 if ($stdout !== null) {
                     call_user_func($stdout, $outputChunk);
@@ -245,17 +262,26 @@ final class SymfonyProcessRunner implements ProcessRunner
      */
     private function exchangeProcess(Process $process): SymfonyProcess
     {
-        if ($this->processFactory instanceof Closure) {
-            return ($this->processFactory)($process);
-        }
+        if ($process->requiresContainment() && $process->timeout() > 0.0) {
+            $symfonyProcess = LinuxShellProcess::forDescriptor($process);
+            if ($this->processFactory !== null || !$symfonyProcess->supportsContainment()) {
+                throw new ProcessException(
+                    'Timed shell jobs require the built-in Linux launcher with setsid, ext-posix, procfs and pidfds'
+                );
+            }
+        } else {
+            if ($this->processFactory instanceof Closure) {
+                return ($this->processFactory)($process);
+            }
 
-        $symfonyProcess = SymfonyProcess::fromShellCommandline(
-            $process->command(),
-            $process->directory(),
-            $process->environment(),
-            $process->input(),
-            $process->timeout()
-        );
+            $symfonyProcess = SymfonyProcess::fromShellCommandline(
+                $process->command(),
+                $process->directory(),
+                $process->environment(),
+                $process->input(),
+                $process->timeout()
+            );
+        }
 
         if ($process->isOutputDisabled()) {
             $symfonyProcess->disableOutput();
@@ -278,19 +304,55 @@ final class SymfonyProcessRunner implements ProcessRunner
     }
 
     /**
-     * Ends all running processes
+     * Attempts to stop every tracked process and discards queued commands
      */
     private function stop(): void
     {
-        foreach ($this->processes as $processData) {
-            /**
-             * @var SymfonyProcess $process
-             */
-            $process = $processData['process'];
-            $process->stop(0);
+        // Symfony drains output while stopping; user callbacks must not interrupt cleanup.
+        $this->stopping = true;
+
+        try {
+            foreach (array_keys($this->processes) as $attemptId) {
+                $pid = $this->processes[$attemptId]['pid'];
+                try {
+                    try {
+                        $this->processes[$attemptId]['process']->stop(0);
+                    } finally {
+                        // Releasing a factory-supplied process can call its stop method again.
+                        unset($this->processes[$attemptId]);
+                    }
+                } catch (Throwable $stopFailure) {
+                    $this->reportStopFailure($pid, $stopFailure);
+                }
+            }
+        } finally {
+            $this->clear();
+            $this->stopping = false;
+        }
+    }
+
+    /**
+     * Reports a failed stop without interrupting cleanup or replacing the run failure
+     */
+    private function reportStopFailure(int $pid, Throwable $stopFailure): void
+    {
+        $message = sprintf('[Process]: Could not stop process %d; it may still be running', $pid);
+
+        try {
+            if ($this->logger instanceof LoggerInterface) {
+                $this->logger->error($message, ['exception' => $stopFailure]);
+
+                return;
+            }
+        } catch (Throwable) {
+            // Fall back to PHP's error log if the configured logger fails.
         }
 
-        $this->clear();
+        try {
+            error_log($message);
+        } catch (Throwable) {
+            // Reporting is best effort; the remaining stops still need to run.
+        }
     }
 
     /**

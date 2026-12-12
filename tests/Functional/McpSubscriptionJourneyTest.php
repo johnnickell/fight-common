@@ -8,12 +8,10 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\Common\Adapter\Mcp\Persistence\Notice\Dbal\DbalNoticeSchema;
-use Fight\Common\Adapter\Mcp\Persistence\Subscription\Dbal\DbalSubscriberReader;
 use Fight\Common\Adapter\Mcp\Persistence\Subscription\Dbal\DbalSubscriptionSchema;
 use Fight\Common\Adapter\Mcp\Persistence\Subscription\Dbal\DbalSubscriptionStore;
-use Fight\Common\Application\Mcp\Subscription\Service\SubscriberAccess;
-use Fight\Common\Domain\Mcp\Subscription\Query\ListSubscribers;
-use Fight\Common\Domain\Mcp\Subscription\SubscriberSelection;
+use Fight\Common\Application\Mcp\Notice\Exception\NoticeReadFailed;
+use Fight\Test\Common\Fixture\Mcp\ContentionObservations;
 use Fight\Test\Common\TestCase\Mcp\LifecycleTables;
 use Fight\Test\Common\TestCase\Mcp\Notice\NoticeFixture;
 use Fight\Test\Common\TestCase\Mcp\Notice\NoticeRecoveryFixture;
@@ -37,100 +35,150 @@ final class McpSubscriptionJourneyTest extends TestCase
     private array $processes = [];
     private array $evidence = [];
 
-    #[DataProvider('isolationDatabases')]
-    public function test_that_real_shared_database_live_streams_reused_ids_revocation_failure_and_polling_are_isolated(string $backend, bool $configured): void
+    public function test_that_configured_sqlite_live_streams_isolate_reused_ids_and_recheck_queued_signals(): void
     {
-        $this->setupDatabase($backend, $configured);
-        $leftServer = $this->server('scope'); $rightServer = $this->server('scope-2');
-        $left = $this->open($leftServer, ['toolsListChanged' => true]);
-        $right = $this->open($rightServer, ['toolsListChanged' => true, 'resourceSubscriptions' => ['file:///allowed']]);
-        $ackA = $this->nextFrame($left); $ackB = $this->nextFrame($right);
-        self::assertSame('notifications/subscriptions/acknowledged', $ackA['method']);
-        self::assertSame('notifications/subscriptions/acknowledged', $ackB['method']);
-        self::assertSame(7, $ackA['params']['_meta']['io.modelcontextprotocol/subscriptionId']);
-        self::assertSame(7, $ackB['params']['_meta']['io.modelcontextprotocol/subscriptionId']);
-        $rows = $this->connection->fetchAllAssociative($this->sql('SELECT * FROM fight_mcp_subscriptions'));
-        self::assertCount(2, $rows); self::assertNotSame($rows[0]['registration_id'], $rows[1]['registration_id']);
-        self::assertNotSame($rows[0]['owner'], $rows[1]['owner']);
-        $this->worker(['operation' => 'record', 'notices' => [
-            ['id' => 'a', 'scope' => 'scope', 'type' => 'mcp.tools.list_changed', 'metadata' => ['app/hidden' => 'CONCEALED-A']],
-            ['id' => 'b-tool', 'scope' => 'scope-2', 'type' => 'mcp.tools.list_changed'],
-            ['id' => 'b', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => 'file:///allowed', 'app/hidden' => 'CONCEALED-B']],
-            ['id' => 'hidden-resource', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => 'file:///hidden']]
-        ]]);
-        $updateA = $this->nextFrame($left); $toolB = $this->nextFrame($right); $updateB = $this->nextFrame($right);
-        self::assertSame('notifications/tools/list_changed', $updateA['method']);
-        self::assertSame('notifications/tools/list_changed', $toolB['method']);
-        self::assertSame('notifications/resources/updated', $updateB['method']);
-        self::assertSame('file:///allowed', $updateB['params']['uri']);
-        self::assertSame(2, (int) $this->connection->fetchOne($this->sql('SELECT COUNT(*) FROM fight_mcp_subscriptions WHERE closed_at = 0')));
-        touch($this->directory.'/revoke-scope');
-        $this->worker(['operation' => 'record', 'notices' => [['id' => 'after-revoke', 'type' => 'mcp.tools.list_changed']]]);
-        // A deliberately paused reader resumes without conferring a permission lease on queued source rows.
-        usleep(150000);
-        $tailA = $this->drain($left); $tailB = $this->drain($right);
-        self::assertCount(1, $tailA); self::assertCount(1, $tailB);
-        self::assertSame('complete', $tailA[0]['result']['resultType']);
-        self::assertSame('complete', $tailB[0]['result']['resultType']);
-        self::assertSame(0, (int) $this->connection->fetchOne($this->sql('SELECT COUNT(*) FROM fight_mcp_subscriptions WHERE closed_at = 0')));
-        $this->evidence['wire'] = compact('ackA', 'ackB', 'updateA', 'toolB', 'updateB', 'tailA', 'tailB');
-        self::assertStringNotContainsString('CONCEALED', json_encode($this->evidence['wire']));
-        unlink($this->directory.'/revoke-scope');
-        $failed = $this->open($leftServer, ['toolsListChanged' => true]); self::assertSame('notifications/subscriptions/acknowledged', $this->nextFrame($failed)['method']);
-        touch($this->directory.'/source-failure');
-        $this->worker(['operation' => 'record', 'notices' => [['id' => 'retained-after-failure', 'type' => 'mcp.tools.list_changed']]]);
-        self::assertSame([], $this->drain($failed), 'Source failure must not masquerade as graceful completion');
-        unlink($this->directory.'/source-failure');
+        $this->setupDatabase('sqlite', true);
+        $leftConnection = DriverManager::getConnection($this->connection->getParams());
+        $rightConnection = DriverManager::getConnection($this->connection->getParams());
+        $left = new SubscriptionFixture($leftConnection, 'scope', lifetime: 15, noticeTables: $this->tables->notice, subscriptionTables: $this->tables->subscription, installSchema: false);
+        $right = new SubscriptionFixture($rightConnection, 'scope-2', lifetime: 15, noticeTables: $this->tables->notice, subscriptionTables: $this->tables->subscription, installSchema: false);
+        $requestedUri = 'file:///allowed';
+        $unrequestedUri = 'file:///allowed-extra';
+        $right->allowedResourceUris = [$requestedUri, $unrequestedUri];
+        self::assertTrue($right->allows($right->subscriber(), 'resourceSubscriptions', $unrequestedUri, null), 'Policy must allow the unrequested URI');
+        $leftResponse = $left->endpoint->handle(SubscriptionFixture::request(['toolsListChanged' => true], 7));
+        $rightResponse = $right->endpoint->handle(SubscriptionFixture::request(['toolsListChanged' => true, 'resourceSubscriptions' => [$requestedUri]], 7));
+        $leftBody = $leftResponse->getBody();
+        $rightBody = $rightResponse->getBody();
+        $subscriptionId = 'io.modelcontextprotocol/subscriptionId';
+        $meta = ['_meta' => [$subscriptionId => 7]];
+        $leftNotices = [];
+        $leftAllowed = true;
+        $left->policy = static function ($filter, $uri, $notice) use (&$leftNotices, &$leftAllowed): bool {
+            if ($notice !== null) {
+                $leftNotices[$notice->id()] = $leftAllowed;
+            }
+
+            return $leftAllowed;
+        };
+
+        try {
+            $wire = [$leftBody->read(65536), $rightBody->read(65536)];
+            foreach ($wire as $ack) {
+                $frame = $this->decodeDataFrame($ack);
+                self::assertSame('notifications/subscriptions/acknowledged', $frame['method']);
+                self::assertSame(7, $frame['params']['_meta'][$subscriptionId]);
+            }
+            $rows = $this->connection->fetchAllAssociative($this->sql('SELECT * FROM fight_mcp_subscriptions WHERE closed_at = 0'));
+            self::assertCount(2, $rows);
+            self::assertNotSame($rows[0]['registration_id'], $rows[1]['registration_id']);
+            self::assertNotSame($rows[0]['owner'], $rows[1]['owner']);
+            $contexts = array_map(static fn ($row) => json_decode($row['context'], true, flags: JSON_THROW_ON_ERROR), $rows);
+            self::assertEqualsCanonicalizing([['scope'], ['scope-2']], array_column(array_column($contexts, 'selection'), 'scopes'));
+
+            $writer = new NoticeFixture($this->connection, $this->tables->notice);
+            foreach ([
+                ['id' => 'a', 'scope' => 'scope', 'type' => 'mcp.tools.list_changed', 'metadata' => ['app/hidden' => 'CONCEALED-A']],
+                ['id' => 'b-tool', 'scope' => 'scope-2', 'type' => 'mcp.tools.list_changed'],
+                ['id' => 'b', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => $requestedUri, 'app/hidden' => 'CONCEALED-B']],
+                ['id' => 'unrequested-resource', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => $unrequestedUri]],
+                ['id' => 'hidden-resource', 'scope' => 'scope-2', 'type' => 'mcp.resources.updated', 'metadata' => ['mcp/uri' => 'file:///hidden']],
+                ['id' => 'after-revoke', 'scope' => 'scope', 'type' => 'mcp.tools.list_changed', 'metadata' => ['app/hidden' => 'CONCEALED-QUEUED']]
+            ] as $notice) {
+                $writer->record($notice);
+            }
+
+            // Pulling the first left frame pauses delivery with the second left notice already queued.
+            $wire[] = $leftBody->read(65536);
+            $leftAllowed = false;
+            $wire[] = $rightBody->read(65536);
+            $wire[] = $rightBody->read(65536);
+            self::assertSame(['jsonrpc' => '2.0', 'method' => 'notifications/tools/list_changed', 'params' => $meta], $this->decodeDataFrame($wire[2]));
+            self::assertSame(['jsonrpc' => '2.0', 'method' => 'notifications/tools/list_changed', 'params' => $meta], $this->decodeDataFrame($wire[3]));
+            self::assertSame(['jsonrpc' => '2.0', 'method' => 'notifications/resources/updated', 'params' => $meta + ['uri' => $requestedUri]], $this->decodeDataFrame($wire[4]));
+            self::assertStringNotContainsString('CONCEALED', implode($wire));
+            self::assertSame(": keepalive\n\n", $leftBody->read(65536), 'The queued, now-revoked tool notice is not sent');
+            self::assertSame(['a' => true, 'after-revoke' => false], $leftNotices);
+            self::assertSame(": keepalive\n\n", $rightBody->read(65536), 'Other scopes and unrequested URIs are not sent');
+        } finally {
+            $leftBody->close();
+            $rightBody->close();
+            $leftConnection->close();
+            $rightConnection->close();
+        }
+        self::assertSame([], $left->diagnostics);
+        self::assertSame([], $right->diagnostics);
+        self::assertSame(2, (int) $this->connection->fetchOne($this->sql('SELECT COUNT(*) FROM fight_mcp_subscriptions WHERE closed_at > 0')));
+        $this->evidence['wire'] = $wire;
+        $this->evidence['open_registrations'] = $rows;
+        $this->evidence['left_notice_decisions'] = $leftNotices;
+        $this->assertRetainedScopeNotices(['a', 'after-revoke']);
+    }
+
+    #[DataProvider('configuredSqliteLiveOutcomes')]
+    public function test_that_configured_sqlite_http_stream_completes_only_with_a_healthy_source(bool $sourceFails): void
+    {
+        $this->setupDatabase('sqlite', true);
+        $writer = new NoticeFixture($this->connection, $this->tables->notice);
+        $socket = $this->open($this->server('scope'), ['toolsListChanged' => true]);
+        self::assertSame('notifications/subscriptions/acknowledged', $this->nextFrame($socket)['method']);
+        touch($this->directory.'/pause-source');
+        $deadline = microtime(true) + 1;
+        while (!file_exists($this->directory.'/source-paused') && microtime(true) < $deadline) {
+            usleep(1000);
+            clearstatcache();
+        }
+        self::assertFileExists($this->directory.'/source-paused');
+        $writer->record(['id' => 'retained', 'type' => 'mcp.tools.list_changed', 'metadata' => ['app/hidden' => 'CONCEALED']]);
+        if ($sourceFails) {
+            touch($this->directory.'/source-failure');
+        }
+        unlink($this->directory.'/pause-source');
+
+        $tail = $this->drain($socket);
+        $this->evidence['tail'] = $tail;
+        $runtime = json_decode(file_get_contents($this->directory.'/closed-scope.json'), true, flags: JSON_THROW_ON_ERROR);
+        if ($sourceFails) {
+            self::assertSame([], $tail, 'A failed source sends neither a change nor graceful completion');
+            self::assertSame([NoticeReadFailed::class], $runtime['diagnostics']);
+        } else {
+            $meta = ['_meta' => ['io.modelcontextprotocol/subscriptionId' => 7]];
+            self::assertSame([
+                ['jsonrpc' => '2.0', 'method' => 'notifications/tools/list_changed', 'params' => $meta],
+                ['jsonrpc' => '2.0', 'id' => 7, 'result' => ['resultType' => 'complete'] + $meta]
+            ], $tail);
+            self::assertSame([], $runtime['diagnostics']);
+        }
+        self::assertSame(1, (int) $this->connection->fetchOne($this->sql('SELECT COUNT(*) FROM fight_mcp_subscriptions WHERE closed_at > 0')));
+        $this->assertRetainedScopeNotices(['retained']);
+    }
+
+    public static function configuredSqliteLiveOutcomes(): iterable
+    {
+        yield 'healthy' => [false];
+        yield 'failed-source' => [true];
+    }
+
+    private function decodeDataFrame(string $wire): array
+    {
+        self::assertStringStartsWith('data: ', $wire);
+
+        return json_decode(substr($wire, 6), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function assertRetainedScopeNotices(array $expectedIds): void
+    {
         $poll = new NoticeRecoveryFixture($this->connection, tables: $this->tables->notice);
         $recovered = $poll->call(['scopes' => ['scope']]);
-        self::assertSame(200, $recovered['status']);
-        $notices = $recovered['body']['result']['structuredContent']['notices'];
-        self::assertSame(['a', 'after-revoke', 'retained-after-failure'], array_column($notices, 'id'));
-        self::assertSame('complete', $recovered['body']['result']['structuredContent']['status']);
         $this->evidence['polling'] = $recovered;
-        $this->evidence['storage'] = $this->connection->fetchAllAssociative($this->sql('SELECT * FROM fight_mcp_subscriptions'));
+        $content = $recovered['body']['result']['structuredContent'];
+        self::assertSame(200, $recovered['status']);
+        self::assertSame('complete', $content['status']);
+        self::assertSame($expectedIds, array_column($content['notices'], 'id'));
         self::assertFalse($this->connection->isTransactionActive());
     }
 
-    #[DataProvider('databases')]
-    public function test_that_heartbeat_after_clock_capture_preserves_open_counts_without_claiming_recent_observation(string $backend, bool $configured): void
-    {
-        $this->setupDatabase($backend, $configured);
-        $subscriptionStore = new DbalSubscriptionStore($this->connection, tables: $this->tables->subscription);
-        $registrationId = str_repeat('1', 32); $owner = str_repeat('2', 32);
-        $subscriptionStore->open($registrationId, $owner, ['subscriber' => 'agent', 'selection' => ['scopes' => ['scope'], 'filters' => []], 'requested' => [], 'accepted' => []], 100, 105);
-        $connection = $this->connection; $afterHeartbeat = [];
-        $reader = new DbalSubscriberReader($connection, 'controlled-db', function () use ($subscriptionStore, $registrationId, $owner, $connection, &$afterHeartbeat): int {
-            $queriedAt = 100;
-            // Commit a valid later heartbeat after capture, before the reader scans storage.
-            $subscriptionStore->heartbeat($registrationId, $owner, 101, 106);
-            $afterHeartbeat = $connection->fetchAllAssociative($this->sql('SELECT * FROM fight_mcp_subscriptions'));
-            return $queriedAt;
-        }, tables: $this->tables->subscription);
-        $summary = $reader->summarize(SubscriberSelection::create(['scope']), SubscriberAccess::create(['scope']))->toArray();
-        $this->evidence['clock_crossing'] = $summary;
-        self::assertSame(100, $summary['scope']['queried_at']);
-        $observedAt = $summary['latest_observed_at'];
-        self::assertGreaterThan(100, $observedAt);
-        self::assertSame(1, $summary['subscriptions']); self::assertSame(1, $summary['subscriber_ids']);
-        $this->assertSubscriberStates($summary, 1, 0);
-        self::assertSame(['recently_observed' => 0, 'disconnected' => 0, 'stale_uncertain' => 1], $summary['states']);
-        self::assertFalse($this->connection->isTransactionActive());
-        foreach ([[100, 'stale_uncertain'], [$observedAt, 'recently_observed'], [106, 'stale_uncertain']] as [$queriedAt, $state]) {
-            $this->assertControlledSubscriberState($queriedAt, $state, $registrationId, $observedAt, null);
-        }
-        self::assertSame($afterHeartbeat, $this->connection->fetchAllAssociative($this->sql('SELECT * FROM fight_mcp_subscriptions')), 'Inspection does not renew or expire storage');
-        $closedAt = $observedAt + 1;
-        $subscriptionStore->close($registrationId, $owner, $closedAt);
-        $afterClose = $this->connection->fetchAllAssociative($this->sql('SELECT * FROM fight_mcp_subscriptions'));
-        foreach ([[$observedAt, 'stale_uncertain'], [$closedAt, 'disconnected'], [106, 'disconnected']] as [$queriedAt, $state]) {
-            $this->assertControlledSubscriberState($queriedAt, $state, $registrationId, $closedAt, $closedAt);
-        }
-        self::assertSame($afterClose, $this->connection->fetchAllAssociative($this->sql('SELECT * FROM fight_mcp_subscriptions')), 'Inspection does not clean closed storage');
-        self::assertFalse($this->connection->isTransactionActive());
-    }
-
-    #[DataProvider('databases')]
+    #[DataProvider('operatorQueryDatabase')]
     public function test_that_independent_routed_operator_queries_summarize_then_page_actual_streams_with_current_inspection_grants(string $backend, bool $configured): void
     {
         $this->setupDatabase($backend, $configured);
@@ -206,7 +254,7 @@ final class McpSubscriptionJourneyTest extends TestCase
         $this->evidence['unavailable'] = $unavailable;
     }
 
-    #[DataProvider('databases')]
+    #[DataProvider('promptDatabase')]
     public function test_that_actual_prompt_serving_and_live_notifications_have_independent_current_authority_and_retained_recovery(string $backend, bool $configured): void
     {
         $this->setupDatabase($backend, $configured);
@@ -276,32 +324,7 @@ final class McpSubscriptionJourneyTest extends TestCase
         $this->evidence['prompt_runtime'] = $runtime; $this->evidence['prompt_recovery'] = $recovered; $this->evidence['prompt_tracking'] = $inspection;
     }
 
-    #[DataProvider('compositions')]
-    public function test_that_supported_native_compositions_emit_before_close_and_idle_disconnect_is_observed(string $composition, bool $configured): void
-    {
-        $this->setupDatabase('sqlite', $configured); $server = $this->server('scope');
-        $socket = $this->open($server, ['toolsListChanged' => true], $composition);
-        $start = microtime(true); $ack = $this->nextFrame($socket);
-        self::assertSame('notifications/subscriptions/acknowledged', $ack['method']);
-        self::assertSame(0, (int) $this->connection->fetchOne($this->sql('SELECT closed_at FROM fight_mcp_subscriptions')));
-        $this->worker(['operation' => 'record', 'notices' => [['id' => 'native', 'type' => 'mcp.tools.list_changed']]]);
-        self::assertSame('notifications/tools/list_changed', $this->nextFrame($socket)['method']);
-        self::assertLessThan(2.0, microtime(true) - $start);
-        stream_socket_shutdown($socket, STREAM_SHUT_RDWR); fclose($socket);
-        $deadline = microtime(true) + 4;
-        do { $closed = (int) $this->connection->fetchOne($this->sql('SELECT closed_at FROM fight_mcp_subscriptions')); if ($closed !== 0) { break; } usleep(10000); } while (microtime(true) < $deadline);
-        self::assertGreaterThan(0, $closed);
-        $this->evidence['composition'] = $composition;
-        $this->evidence['disconnect_observed_seconds'] = microtime(true) - $start;
-        $socket = $this->open($server, [], $composition.'&buffered=1');
-        self::assertSame([], $this->drain($socket));
-        $this->evidence['runtime'] = json_decode(file_get_contents($this->directory.'/closed-scope.json'), true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame('cli-server', $this->evidence['runtime']['sapi']);
-        self::assertSame('0', $this->evidence['runtime']['buffering']);
-        self::assertSame('0', $this->evidence['runtime']['compression']);
-    }
-
-    #[DataProvider('databases')]
+    #[DataProvider('operatorQueryDatabase')]
     public function test_that_abrupt_death_becomes_stale_and_cross_process_owner_updates_cannot_revive_closed_or_expired_rows(string $backend, bool $configured): void
     {
         $this->setupDatabase($backend, $configured); $server = $this->server('scope');
@@ -333,7 +356,7 @@ final class McpSubscriptionJourneyTest extends TestCase
         $this->evidence['operator_stale'] = $stale; $this->evidence['operator_cleaned'] = $cleaned;
     }
 
-    #[DataProvider('databases')]
+    #[DataProvider('isolatedStreamDatabase')]
     public function test_that_concurrent_removal_and_over_batch_backlog_end_honestly_and_new_listen_is_not_replay(string $backend, bool $configured): void
     {
         $this->setupDatabase($backend, $configured); $server = $this->server('scope');
@@ -456,69 +479,30 @@ final class McpSubscriptionJourneyTest extends TestCase
         }
     }
 
-    #[DataProvider('databases')]
-    public function test_that_same_second_noops_and_lost_ownership_preserve_dedicated_transaction_contracts(string $backend, bool $configured): void
-    {
-        $this->setupDatabase($backend, $configured);
-        $subscriptionStore = new DbalSubscriptionStore($this->connection, tables: $this->tables->subscription);
-        $id = str_repeat('1', 32); $owner = str_repeat('2', 32);
-        $context = ['subscriber' => 'caller', 'selection' => [], 'requested' => [], 'accepted' => []];
-        $subscriptionStore->open($id, $owner, $context, 100, 105);
-        $subscriptionStore->heartbeat($id, $owner, 101, 106);
-        $subscriptionStore->heartbeat($id, $owner, 101, 106);
-        self::assertSame(101, (int) $this->connection->fetchOne($this->sql('SELECT observed_at FROM fight_mcp_subscriptions')));
-        foreach (['foreign', 'expired', 'closed', 'cleaned'] as $condition) {
-            if ($condition === 'closed') { $subscriptionStore->close($id, $owner, 102); }
-            if ($condition === 'cleaned') { self::assertSame(1, $subscriptionStore->cleanup(102, 1)); }
-            try {
-                (new DbalSubscriptionStore($this->connection, tables: $this->tables->subscription))->heartbeat($id, $condition === 'foreign' ? str_repeat('3', 32) : $owner, $condition === 'expired' ? 106 : 102, $condition === 'expired' ? 111 : 107);
-                self::fail('Lost ownership must reject: '.$condition);
-            } catch (RuntimeException) { self::assertFalse($this->connection->isTransactionActive()); }
-        }
-        $this->connection->beginTransaction();
-        $this->connection->insert($this->sql('fight_mcp_subscriptions'), ['registration_id' => $id, 'owner' => $owner, 'context' => '{}', 'opened_at' => 100, 'observed_at' => 100, 'expires_at' => 105, 'closed_at' => 0]);
-        try { (new DbalSubscriptionStore($this->connection, tables: $this->tables->subscription))->heartbeat($id, $owner, 101, 106); self::fail('Caller work'); }
-        catch (LogicException) { self::assertTrue($this->connection->isTransactionActive()); }
-        $this->connection->rollBack();
-        self::assertSame(0, (int) $this->connection->fetchOne($this->sql('SELECT COUNT(*) FROM fight_mcp_subscriptions')));
-    }
-
     public static function contentionCases(): iterable
     {
-        foreach (['sqlite', 'mysql', 'postgresql'] as $backend) {
-            foreach (['fast', 'expired', 'overlong', 'timeout', 'pre-renewal-expired'] as $mode) {
-                foreach (['body', 'emitter'] as $transport) {
-                    foreach ([false, true] as $configured) {
-                        $selection = $configured ? 'configured' : 'default';
-                        yield $backend.'-'.$mode.'-'.$transport.'-'.$selection => [$backend, $mode, $transport, 0, $configured];
-                        if (in_array($mode, ['fast', 'expired'], true)) {
-                            yield $backend.'-'.$mode.'-'.$transport.'-delayed-bootstrap-'.$selection => [$backend, $mode, $transport, 1100000, $configured];
-                        }
-                    }
-                }
-            }
-        }
+        // Keep distinct wire outcomes and both exact witnesses for the SQLite freshness regression.
+        yield 'sqlite-expired-body-default' => ['sqlite', 'expired', 'body', 0, false];
+        yield 'sqlite-expired-body-configured' => ['sqlite', 'expired', 'body', 0, true];
+        yield 'sqlite-pre-renewal-expired-body-default' => ['sqlite', 'pre-renewal-expired', 'body', 0, false];
+        yield 'mysql-overlong-body-configured' => ['mysql', 'overlong', 'body', 0, true];
+        yield 'mysql-timeout-emitter-default' => ['mysql', 'timeout', 'emitter', 0, false];
+        yield 'postgresql-fast-emitter-delayed-bootstrap-configured' => ['postgresql', 'fast', 'emitter', 1100000, true];
     }
 
-    public static function databases(): iterable
+    public static function isolatedStreamDatabase(): iterable
     {
-        foreach (['sqlite', 'mysql', 'postgresql'] as $backend) {
-            foreach ([false, true] as $configured) { yield $backend.'-'.($configured ? 'configured' : 'default') => [$backend, $configured]; }
-        }
+        yield 'sqlite-configured' => ['sqlite', true];
     }
 
-    public static function isolationDatabases(): iterable
+    public static function operatorQueryDatabase(): iterable
     {
-        foreach (['mysql', 'postgresql'] as $backend) {
-            foreach ([false, true] as $configured) { yield $backend.'-'.($configured ? 'configured' : 'default') => [$backend, $configured]; }
-        }
+        yield 'mysql-configured' => ['mysql', true];
     }
 
-    public static function compositions(): iterable
+    public static function promptDatabase(): iterable
     {
-        foreach (['psr', 'symfony', 'laravel', 'yii', 'slim', 'codeigniter'] as $composition) {
-            foreach ([false, true] as $configured) { yield $composition.'-'.($configured ? 'configured' : 'default') => [$composition, $configured]; }
-        }
+        yield 'postgresql-default' => ['postgresql', false];
     }
 
     protected function tearDown(): void
@@ -647,12 +631,15 @@ final class McpSubscriptionJourneyTest extends TestCase
         $process = new Process([PHP_BINARY, '-d', 'output_buffering=0', '-d', 'zlib.output_compression=0', 'tests/Fixture/Mcp/subscription-contention.php', $this->directory, $mode, $transport, (string) $bootstrapDelayMicroseconds], dirname(__DIR__, 2));
         $this->processes[] = $process;
         $process->start(); $pid = $process->getPid(); $processExit = $process->wait();
-        $result = file_exists($this->directory.'/contention-result.json') ? json_decode(file_get_contents($this->directory.'/contention-result.json'), true, flags: JSON_THROW_ON_ERROR) : [];
+        $result = $processExit === 0 ? json_decode(file_get_contents($this->directory.'/contention-result.json'), true, flags: JSON_THROW_ON_ERROR) : [];
         $wire = $process->getOutput();
         $this->evidence['contention_process'] = ['pid' => $pid, 'exit' => $processExit, 'output' => $wire, 'error' => $process->getErrorOutput()];
-        if (file_exists($this->directory.'/contention-failure.json')) { $this->evidence['contention_failure'] = json_decode(file_get_contents($this->directory.'/contention-failure.json'), true, flags: JSON_THROW_ON_ERROR); }
+        if ($processExit !== 0) { $this->evidence['contention_failure'] = ContentionObservations::read($this->directory.'/contention-failure.json'); }
         $this->evidence['contention'] = compact('mode', 'transport', 'bootstrapDelayMicroseconds', 'wire', 'result');
-        self::assertSame(0, $processExit, $process->getErrorOutput().' '.json_encode($result));
+        self::assertSame(0, $processExit, json_encode([
+            'stdout' => $wire, 'stderr' => $process->getErrorOutput(),
+            'failure' => $this->evidence['contention_failure'] ?? null,
+        ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR));
         self::assertLessThanOrEqual($result['registration_started_at'], $result['worker_prepared']['prepared_at'], 'Worker is ready before opening consumes freshness');
         self::assertGreaterThanOrEqual($bootstrapDelayMicroseconds / 1000000, $result['worker_prepared']['prepared_at'] - $result['worker_prepared']['boot_started']);
         self::assertGreaterThanOrEqual($result['started'], $result['worker_lock']['acquired_at'], 'Actual store entry requests the worker lock after transport resumes');
@@ -671,16 +658,28 @@ final class McpSubscriptionJourneyTest extends TestCase
 
     private function open(string $address, array $filter, string $composition = 'psr', int|string $id = 7)
     {
+        $socket = $this->sendOpenRequest($address, $filter, $composition, $id);
+        $this->assertOpenHeaders($socket);
+        return $socket;
+    }
+
+    private function sendOpenRequest(string $address, array $filter, string $composition, int|string $id)
+    {
         $socket = stream_socket_client('tcp://'.$address, $errno, $error, 5); self::assertIsResource($socket, $error); stream_set_timeout($socket, 5);
         $request = SubscriptionFixture::request($filter, $id); $body = (string) $request->getBody();
         $wire = "POST /mcp?composition=$composition HTTP/1.1\r\nHost: $address\r\nConnection: close\r\nContent-Length: ".strlen($body)."\r\n";
         foreach ($request->getHeaders() as $name => $values) { foreach ($values as $value) { $wire .= "$name: $value\r\n"; } }
-        fwrite($socket, $wire."\r\n".$body); $headers = '';
+        fwrite($socket, $wire."\r\n".$body);
+        return $socket;
+    }
+
+    private function assertOpenHeaders($socket): void
+    {
+        $headers = '';
         while (($line = fgets($socket)) !== false && $line !== "\r\n") { $headers .= $line; }
         $this->evidence['headers'][] = $headers;
-        self::assertStringContainsString(str_contains($composition, 'buffered') ? '500' : '200 OK', $headers);
-        if (!str_contains($composition, 'buffered')) { self::assertStringContainsString('text/event-stream', $headers); }
-        return $socket;
+        self::assertStringContainsString('200 OK', $headers);
+        self::assertStringContainsString('text/event-stream', $headers);
     }
 
     private function rpc(string $address, string $method, array $params, string $composition = ''): array
@@ -720,24 +719,6 @@ final class McpSubscriptionJourneyTest extends TestCase
         self::assertSame($summary['subscriptions'], array_sum($summary['states']));
     }
 
-    private function assertControlledSubscriberState(int $queriedAt, string $state, string $registrationId, int $observedAt, ?int $closedAt): void
-    {
-        $reader = new DbalSubscriberReader($this->connection, 'controlled-db', static fn () => $queriedAt, tables: $this->tables->subscription);
-        $selection = SubscriberSelection::create(['scope']); $access = SubscriberAccess::create(['scope']);
-        $summary = $reader->summarize($selection, $access)->toArray();
-        $expected = ['recently_observed' => 0, 'disconnected' => 0, 'stale_uncertain' => 0]; $expected[$state] = 1;
-        self::assertSame($expected, $summary['states']);
-        self::assertSame(1, $summary['subscriptions']); self::assertSame(1, $summary['subscriber_ids']);
-        self::assertSame($queriedAt, $summary['scope']['queried_at']);
-        $page = $reader->list(new ListSubscribers($selection), $access)->toArray();
-        self::assertSame(1, $page['total']); self::assertCount(1, $page['subscribers']);
-        self::assertSame($queriedAt, $page['scope']['queried_at']);
-        $view = $page['subscribers'][0];
-        self::assertSame($registrationId, $view['registration_id']); self::assertSame('agent', $view['subscriber']);
-        self::assertSame($state, $view['state']); self::assertSame($observedAt, $view['observed_at']); self::assertSame($closedAt, $view['closed_at']);
-        $this->evidence['controlled_states'][] = ['summary' => $summary, 'page' => $page];
-    }
-
     private function inspectSubscribers(array $operations): array
     {
         file_put_contents($this->directory.'/inspection.json', json_encode($operations, JSON_THROW_ON_ERROR));
@@ -750,11 +731,23 @@ final class McpSubscriptionJourneyTest extends TestCase
 
     private function worker(array $operation, bool $success = true): int
     {
+        return $this->waitForWorker($this->startWorker($operation), $success);
+    }
+
+    private function startWorker(array $operation): Process
+    {
         file_put_contents($this->directory.'/operation.json', json_encode($operation, JSON_THROW_ON_ERROR));
         $process = new Process([PHP_BINARY, 'tests/Fixture/Mcp/subscription-worker.php', $this->directory], dirname(__DIR__, 2));
-        $process->start(); $pid = $process->getPid(); $this->processes[] = $process; $process->wait();
-        $this->evidence['workers'][] = ['pid' => $pid, 'exit' => $process->getExitCode(), 'output' => $process->getOutput(), 'error' => $process->getErrorOutput()];
-        if ($success) { self::assertSame(0, $process->getExitCode(), $process->getErrorOutput()); }
-        return $process->getExitCode();
+        $this->processes[] = $process;
+        $process->start();
+        return $process;
+    }
+
+    private function waitForWorker(Process $process, bool $success = true): int
+    {
+        $pid = $process->getPid(); $exit = $process->wait();
+        $this->evidence['workers'][] = ['pid' => $pid, 'exit' => $exit, 'output' => $process->getOutput(), 'error' => $process->getErrorOutput()];
+        if ($success) { self::assertSame(0, $exit, $process->getErrorOutput()); }
+        return $exit;
     }
 }

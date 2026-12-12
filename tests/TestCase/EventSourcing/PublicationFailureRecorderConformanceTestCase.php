@@ -69,6 +69,7 @@ abstract class PublicationFailureRecorderConformanceTestCase extends UnitTestCas
         string $publicationName = 'orders.subscribers',
         int $globalPosition = 23,
         string $aggregateIdentifier = 'order-42',
+        int $firstHandlerPosition = 0,
     ): EventPublicationFailure {
         $storedEvent = new StoredEvent(
             new StreamId('order', $aggregateIdentifier),
@@ -89,7 +90,7 @@ abstract class PublicationFailureRecorderConformanceTestCase extends UnitTestCas
             $storedEvent,
             new DateTimeImmutable('2026-08-09T04:15:30.123456-05:00'),
             new EventDispatchFailed([
-                new EventHandlerFailure(
+                $firstHandlerPosition => new EventHandlerFailure(
                     'OrdersSubscriber::onOrderPlaced',
                     new RuntimeException('Inventory unavailable.', 73),
                 ),

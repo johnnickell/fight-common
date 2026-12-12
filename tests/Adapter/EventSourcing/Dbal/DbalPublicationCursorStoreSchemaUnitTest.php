@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Test\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Table;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationCursorStoreSchema;
@@ -32,6 +33,7 @@ final class DbalPublicationCursorStoreSchemaUnitTest extends UnitTestCase
         ));
         $connection = $this->mock(Connection::class);
         $connection->shouldReceive('createSchemaManager')->once()->andReturn($schemaManager);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         (new DbalPublicationCursorStoreSchema(table: new DbalTableName('Order')))->install($connection);
     }
 
@@ -41,6 +43,7 @@ final class DbalPublicationCursorStoreSchemaUnitTest extends UnitTestCase
         $schemaManager->shouldReceive('listTableNames')->once()->andReturn(['"Order"']);
         $schemaManager->shouldNotReceive('createTable');
         $connection = $this->mock(Connection::class);
+        $connection->shouldReceive('getDatabasePlatform')->once()->andReturn(new SQLitePlatform());
         $connection->shouldReceive('createSchemaManager')->once()->andReturn($schemaManager);
         (new DbalPublicationCursorStoreSchema(new DbalTableName('Order')))->install($connection);
     }

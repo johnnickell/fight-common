@@ -145,7 +145,7 @@ A child template declares its parent with `$this->extends()`:
 </html>
 ```
 
-`extends()` must be called at the top of the template. The engine resolves the parent chain recursively — a parent can itself extend another template.
+`extends()` must be called at the top of the template. A parent can itself extend another template.
 
 ### Block System
 
@@ -158,7 +158,11 @@ A child template declares its parent with `$this->extends()`:
 | `getContent(string $name, ?string $default): ?string` | Retrieves block content |
 | `outputContent(string $name, ?string $default): bool` | Echoes block content |
 
-**First-definition-wins semantics:** When a child overrides a block, the child's content is used. If the child does not override, the parent's content (set via `startBlock`/`endBlock` in the parent) persists. This is enforced by `endBlock()` only storing content when `$this->blocks[$name]` is empty.
+A child and its parents share blocks for one render. When a child supplies content, the parent uses it instead of its own default, unless PHP's `empty()` treats it as empty. Blocks created or changed by a template do not carry over to another render.
+
+Blocks set programmatically outside a render are available as starting content and remain unchanged by rendering. An open programmatic block can capture the string returned by `render()` when the caller writes it to that buffer.
+
+Templates must close each block they open. If rendering fails with open blocks, the engine discards its buffered output and leaves the caller's existing buffers in place.
 
 ### Escaping
 
@@ -262,9 +266,13 @@ Throws `TemplatingException` if no engine `supports()` the template.
 
 ## Framework composition
 
-- Laravel's `ViewServiceProvider` binds `TemplateEngine` to `LaravelBladeTemplateEngine` using the
-  configured view factory and consumer-owned template root. It supports only `.blade.php` names,
-  verifies the resolved file remains beneath that root, and exposes helpers through Laravel shared data.
+- Fight's Laravel `TemplatingServiceProvider` binds `TemplateEngine` to `LaravelBladeTemplateEngine`
+  using the configured view factory and consumer-owned template root. Pass a `.blade.php` filename or path
+  relative to that root, such as `pages/greeting.blade.php`. The adapter checks that the resolved file is
+  inside the root, then renders it through the injected factory's `file()` method. An accepted in-root
+  `.blade.php` alias still uses Blade. Caller data and helpers remain available; helpers use Laravel shared
+  data. The adapter does not look up a Laravel view by name or change Laravel's view search order. Creators
+  and composers registered for logical view names are not part of the adapter's contract.
 - Yii's `ViewServiceProvider` binds `YiiTemplateEngine` to the native view and application-defined template root.
   It supports PHP templates, clears Yii view state for each render, and sets helpers as view parameters.
 - CodeIgniter ships a proven Twig fallback through `TemplateServices::templateEngine()`; it does not

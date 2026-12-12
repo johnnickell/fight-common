@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\Persistence\Doctrine;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Fight\Common\Adapter\Persistence\Doctrine\Exception\DbalTransactionOutcomeUncertain;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use LogicException;
@@ -75,6 +76,9 @@ final class DbalTransactionalUnitOfWork implements TransactionalUnitOfWork
                 try {
                     if ($this->connection->isTransactionActive()) {
                         $this->connection->rollBack();
+                    } elseif ($this->connection->getDatabasePlatform() instanceof SQLitePlatform) {
+                        // SQLite can retain the transaction after DBAL has cleared its nesting level.
+                        $this->connection->executeStatement('ROLLBACK');
                     }
                 } catch (Throwable) {
                     // The commit failure remains the diagnostic cause of the uncertain outcome.

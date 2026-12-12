@@ -29,20 +29,34 @@ final readonly class MetricsQueryFilter implements QueryFilter
      */
     public function process(QueryMessage $queryMessage, callable $next): void
     {
-        $queryClass = $queryMessage->payloadType()->toClassName();
-        $tags = ['type' => $queryClass];
+        $tags = ['type' => $queryMessage->payloadType()->toClassName()];
         $startedAtNanoseconds = hrtime(true);
+        $throwable = null;
 
         try {
             $next($queryMessage);
-            $elapsedMilliseconds = (hrtime(true) - $startedAtNanoseconds) / 1e6;
-            $this->metricsCollector->increment('query.executed', $tags);
-            $this->metricsCollector->histogram('query.latency_ms', $elapsedMilliseconds, $tags);
         } catch (Throwable $throwable) {
-            $elapsedMilliseconds = (hrtime(true) - $startedAtNanoseconds) / 1e6;
-            $this->metricsCollector->increment('query.failed', $tags + ['exception' => $throwable::class]);
-            $this->metricsCollector->histogram('query.latency_ms', $elapsedMilliseconds, $tags);
             throw $throwable;
+        } finally {
+            $elapsedMilliseconds = (hrtime(true) - $startedAtNanoseconds) / 1e6;
+            $counterName = 'query.executed';
+            $counterTags = $tags;
+            if ($throwable !== null) {
+                $counterName = 'query.failed';
+                $counterTags['exception'] = $throwable::class;
+            }
+
+            try {
+                $this->metricsCollector->increment($counterName, $counterTags);
+            } catch (Throwable) {
+                // A failed counter must not prevent recording latency.
+            }
+
+            try {
+                $this->metricsCollector->histogram('query.latency_ms', $elapsedMilliseconds, $tags);
+            } catch (Throwable) {
+                // A failed metric must not replace the query outcome.
+            }
         }
     }
 }

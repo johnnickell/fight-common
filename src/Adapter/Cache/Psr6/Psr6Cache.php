@@ -30,21 +30,25 @@ final readonly class Psr6Cache implements MutableCache
         try {
             $cacheItem = $this->cachePool->getItem($key);
 
-            if (!$cacheItem->isHit()) {
-                $this->logger->debug(sprintf('Cache MISS: "%s"', $key));
-
-                $cacheItem->set($loader());
-                $cacheItem->expiresAfter($ttl);
-
-                $this->cachePool->save($cacheItem);
-            } else {
+            if ($cacheItem->isHit()) {
                 $this->logger->debug(sprintf('Cache HIT: "%s"', $key));
+
+                return $cacheItem->get();
             }
 
-            return $cacheItem->get();
+            $this->logger->debug(sprintf('Cache MISS: "%s"', $key));
+
+            $cacheItem->set($loader());
+            $cacheItem->expiresAfter($ttl);
+
+            if ($this->cachePool->save($cacheItem)) {
+                return $cacheItem->get();
+            }
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
         }
+
+        throw new CacheException('PSR-6 cache save failed.');
     }
 
     /**
@@ -53,9 +57,13 @@ final readonly class Psr6Cache implements MutableCache
     public function delete(string $key): void
     {
         try {
-            $this->cachePool->deleteItem($key);
+            $deleted = $this->cachePool->deleteItem($key);
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
+        }
+
+        if (!$deleted) {
+            throw new CacheException('PSR-6 cache delete failed.');
         }
     }
 
@@ -65,9 +73,13 @@ final readonly class Psr6Cache implements MutableCache
     public function clear(): void
     {
         try {
-            $this->cachePool->clear();
+            $cleared = $this->cachePool->clear();
         } catch (Throwable $throwable) {
             throw new CacheException($throwable->getMessage(), $throwable->getCode(), $throwable);
+        }
+
+        if (!$cleared) {
+            throw new CacheException('PSR-6 cache clear failed.');
         }
     }
 }

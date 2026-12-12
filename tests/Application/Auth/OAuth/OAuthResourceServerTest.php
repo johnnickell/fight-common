@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Application\Auth\OAuth;
 
-use Error;
 use Fight\Common\Application\Auth\OAuth\OAuthClaimsHandoff;
 use Fight\Common\Application\Auth\OAuth\OAuthDiagnostics;
 use Fight\Common\Application\Auth\OAuth\OAuthFailure;
@@ -24,7 +23,7 @@ use RuntimeException;
 #[CoversClass(OAuthTokenRejected::class)]
 final class OAuthResourceServerTest extends UnitTestCase
 {
-    public function test_that_requirements_getter_preserves_the_legacy_identity_without_running_collaborators(): void
+    public function test_that_requirements_getter_returns_the_configured_value_without_running_collaborators(): void
     {
         $requirements = OAuthFixture::requirements();
         $validator = $this->createMock(OAuthTokenValidator::class);
@@ -34,12 +33,7 @@ final class OAuthResourceServerTest extends UnitTestCase
         $diagnostics = $this->createMock(OAuthDiagnostics::class);
         $diagnostics->expects(self::never())->method('record');
         $server = new OAuthResourceServer(requirements: $requirements, validator: $validator, handoff: $handoff, diagnostics: $diagnostics);
-        // Intentional legacy read; ordinary callers use requirements().
-        self::assertSame($requirements, $server->requirements);
         self::assertSame($requirements, $server->requirements());
-        self::assertSame($requirements, $server->requirements());
-        $this->expectException(Error::class);
-        $server->requirements = $requirements;
     }
 
     #[DataProvider('rejectedHeaders')]
@@ -59,6 +53,10 @@ final class OAuthResourceServerTest extends UnitTestCase
     {
         foreach ([[], [''], ['Basic abc'], ['HMAC-SHA256'], ['Unknown abc']] as $headers) { yield [$headers, false, OAuthFailure::MISSING_CREDENTIALS]; }
         foreach ([['Bearer'], ['Bearer '], ['Bearer\ttoken'], ['Bearer token, Bearer other'], ['Bearer token other'], ['Bearer token', 'Bearer other'], ['Bearer a=b'], ['Bearer ='], ['Bearer to%ken'], ["Bearer token\n"], ['bearer' => 'Bearer token']] as $headers) { yield [$headers, false, OAuthFailure::INVALID_REQUEST]; }
+        yield 'coalesced schemes' => [['Digest realm="local", Bearer fixture'], false, OAuthFailure::INVALID_REQUEST];
+        yield 'unterminated quoted parameter' => [['Digest realm="local, fixture'], false, OAuthFailure::INVALID_REQUEST];
+        yield 'malformed single quoted parameter' => [['Digest realm="local'], false, OAuthFailure::INVALID_REQUEST];
+        yield 'Bearer with auth parameters' => [['Bearer realm="local", name=fixture'], false, OAuthFailure::INVALID_REQUEST];
         yield [['Bearer token'], true, OAuthFailure::INVALID_REQUEST];
         yield [[], true, OAuthFailure::INVALID_REQUEST];
     }

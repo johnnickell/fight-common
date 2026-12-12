@@ -27,10 +27,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(DbalSubscriptionTables::class)]
 final class DbalSubscriptionTablesTest extends UnitTestCase
 {
+    private const array DEFAULT_SUBSCRIPTION_TABLE_NAMES = ['fight_mcp_subscription_state', 'fight_mcp_subscriptions'];
+
     public function test_that_defaults_and_independent_named_overrides_share_the_identifier_contract(): void
     {
         $defaults = new DbalSubscriptionTables();
-        self::assertSame(DbalSubscriptionSchema::TABLES, [
+        self::assertSame(self::DEFAULT_SUBSCRIPTION_TABLE_NAMES, [
             $defaults->stateTable()->name(), $defaults->subscriptionTable()->name()
         ]);
         $stateOnly = new DbalSubscriptionTables(stateTable: 'Order');
@@ -93,7 +95,14 @@ final class DbalSubscriptionTablesTest extends UnitTestCase
                 ], array_values(array_map(static fn ($column) => $column->getName(), $registration->getColumns())));
                 $indexName = 'mcp_subscription_expiry_'.substr(hash('sha256', 'Group'), 0, 16);
                 self::assertSame(['expires_at'], $registration->getIndex($indexName)->getColumns());
-                self::assertTrue($schema->getTable('fight_mcp_subscriptions')->hasIndex('fight_mcp_subscription_expiry'));
+                $defaultRegistration = $schema->getTable('fight_mcp_subscriptions');
+                self::assertTrue($defaultRegistration->hasIndex('fight_mcp_subscription_expiry'));
+                $openedIndexName = 'mcp_subscription_opened_'.substr(hash('sha256', 'Group'), 0, 16);
+                self::assertSame(['opened_at', 'registration_id'], $registration->getIndex($openedIndexName)->getColumns());
+                self::assertSame(
+                    ['opened_at', 'registration_id'],
+                    $defaultRegistration->getIndex('fight_mcp_subscription_opened')->getColumns()
+                );
                 $sql = implode("\n", $schema->toSql($platform));
                 self::assertStringContainsString($tables->stateTable()->quoted($platform), $sql);
                 self::assertStringContainsString($tables->subscriptionTable()->quoted($platform), $sql);
@@ -124,7 +133,7 @@ final class DbalSubscriptionTablesTest extends UnitTestCase
             (new DbalSubscriptionStore($connection))->open($registrationId, $ownerId, $context, 100, 105);
             $defaultPayload = $connection->fetchAllAssociative('SELECT * FROM fight_mcp_subscriptions');
             $connection->update('fight_mcp_subscription_state', ['version' => 77], ['singleton' => 1]);
-            foreach (DbalSubscriptionSchema::TABLES as $table) {
+            foreach (self::DEFAULT_SUBSCRIPTION_TABLE_NAMES as $table) {
                 foreach (['INSERT', 'UPDATE', 'DELETE'] as $operation) {
                     $connection->executeStatement(
                         'CREATE TRIGGER forbid_'.$table.'_'.$operation.' BEFORE '.$operation.' ON '.$table

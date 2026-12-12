@@ -34,7 +34,7 @@ final readonly class OAuthMiddleware implements MiddlewareInterface
     }
 
     /**
-     * Handles protection without adding raw credentials or claims to semantic requests
+     * Handles Bearer authentication and forwards successful requests without Authorization
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
@@ -52,7 +52,7 @@ final readonly class OAuthMiddleware implements MiddlewareInterface
         }
 
         // Downstream owns its error diagnostics; do not catch and log those failures a second time.
-        return $handler->handle($request);
+        return $handler->handle($request->withoutHeader('Authorization'));
     }
 
     /**

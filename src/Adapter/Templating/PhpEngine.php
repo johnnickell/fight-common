@@ -24,14 +24,15 @@ final class PhpEngine implements TemplateEngine
      * @var array<string, string>
      */
     private array $cache = [];
-    /**
-     * @var array<string, ?string>
-     */
-    private array $parents = [];
+    private ?string $parentTemplate = null;
     /**
      * @var array<string, string>
      */
     private array $blocks = [];
+    /**
+     * @var array<string, string>|null
+     */
+    private ?array $programmaticBlocks = null;
     /**
      * @var string[]
      */
@@ -40,7 +41,6 @@ final class PhpEngine implements TemplateEngine
      * @var int[]
      */
     private array $blockBufferLevels = [];
-    private string $current;
 
     /**
      * Constructs PhpEngine
@@ -98,7 +98,7 @@ final class PhpEngine implements TemplateEngine
      */
     public function extends(string $template): void
     {
-        $this->parents[$this->current] = $template;
+        $this->parentTemplate = $template;
     }
 
     /**
@@ -106,18 +106,32 @@ final class PhpEngine implements TemplateEngine
      */
     public function render(string $template, array $data = []): string
     {
-        $file = $this->loadTemplate($template);
-        $key = $file;
-        $this->current = $key;
-        $this->parents[$key] = null;
+        $previousBlocks = $this->blocks;
+        $previousProgrammaticBlocks = $this->programmaticBlocks;
+        $previousOpenBlocks = $this->openBlocks;
+        $previousBlockBufferLevels = $this->blockBufferLevels;
+        $previousParentTemplate = $this->parentTemplate;
 
-        $output = $this->evaluate($file, $data);
+        $this->programmaticBlocks ??= $previousBlocks;
+        $this->blocks = $this->programmaticBlocks;
+        $this->openBlocks = [];
+        $this->blockBufferLevels = [];
 
-        if (is_string($this->parents[$key])) {
-            return $this->render($this->parents[$key], $data);
+        try {
+            do {
+                $this->parentTemplate = null;
+                $output = $this->evaluate($this->loadTemplate($template), $data);
+                $template = $this->parentTemplate;
+            } while ($template !== null);
+
+            return $output;
+        } finally {
+            $this->blocks = $previousBlocks;
+            $this->programmaticBlocks = $previousProgrammaticBlocks;
+            $this->openBlocks = $previousOpenBlocks;
+            $this->blockBufferLevels = $previousBlockBufferLevels;
+            $this->parentTemplate = $previousParentTemplate;
         }
-
-        return $output;
     }
 
     /**
@@ -299,8 +313,11 @@ final class PhpEngine implements TemplateEngine
         $bufferLevel = ob_get_level();
         try {
             require $evalFile;
+            $content = $this->openBlocks || ob_get_level() !== $bufferLevel ? false : ob_get_clean();
         } finally {
-            $content = ob_get_level() < $bufferLevel ? false : ob_get_clean();
+            // Discard unclosed buffers without touching anything that predates this evaluation.
+            while (ob_get_level() >= $bufferLevel && ob_end_clean()) {
+            }
         }
 
         if ($content === false) {

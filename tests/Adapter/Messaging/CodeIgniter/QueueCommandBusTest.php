@@ -34,10 +34,18 @@ final class QueueCommandBusTest extends UnitTestCase
             Meta::create(['trace_id' => 'trace-73'])
         );
         $queue = $this->mock(QueueInterface::class);
-        $queue->shouldReceive('push')->once()->with('commands', 'fight-command', [
-            'kind'    => 'command',
-            'message' => $message->arraySerialize()
-        ])->andReturn(QueuePushResult::success(73));
+        $queue->shouldReceive('push')->once()->andReturnUsing(
+            static function (string $queueName, string $jobAlias, array $data) use ($message): QueuePushResult {
+                self::assertSame('commands', $queueName);
+                self::assertSame('fight-command', $jobAlias);
+                self::assertSame([
+                    'kind'         => 'command',
+                    'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
+                ], json_decode(json_encode($data, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+
+                return QueuePushResult::success(73);
+            }
+        );
 
         (new QueueCommandBus($queue, 'commands', 'fight-command'))->dispatch($message);
 
@@ -63,8 +71,8 @@ final class QueueCommandBusTest extends UnitTestCase
 
         try {
             (new CommandMessageJob([
-                'kind'    => 'command',
-                'message' => $message->arraySerialize()
+                'kind'         => 'command',
+                'message_json' => json_encode($message->arraySerialize(), JSON_THROW_ON_ERROR)
             ]))->process();
         } finally {
             Services::reset(false);
@@ -72,13 +80,13 @@ final class QueueCommandBusTest extends UnitTestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Queued payload kind must be command.');
-        (new CommandMessageJob(['kind' => 'event', 'message' => []]))->process();
+        (new CommandMessageJob(['kind' => 'event']))->process();
     }
 
     public function test_that_job_rejects_invalid_messages_and_handler_services(): void
     {
         try {
-            (new CommandMessageJob(['kind' => 'command', 'message' => 'invalid']))->process();
+            (new CommandMessageJob(['kind' => 'command', 'message_json' => 'null']))->process();
             self::fail('Expected an invalid payload message to be rejected.');
         } catch (InvalidArgumentException $error) {
             self::assertSame('Queued payload message must be an array.', $error->getMessage());
@@ -86,7 +94,7 @@ final class QueueCommandBusTest extends UnitTestCase
 
         Services::override(CommandMessageJob::HANDLER_SERVICE, new \stdClass());
         try {
-            (new CommandMessageJob(['kind' => 'command', 'message' => []]))->process();
+            (new CommandMessageJob(['kind' => 'command', 'message_json' => '[]']))->process();
             self::fail('Expected an invalid handler service to be rejected.');
         } catch (RuntimeException $error) {
             self::assertSame(

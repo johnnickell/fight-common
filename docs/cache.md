@@ -13,8 +13,7 @@ Adapter\Cache
 ├── Psr6\Psr6Cache          — canonical Cache → PSR-6 CacheItemPoolInterface adapter
 ├── Psr16\Psr16Cache        — MutableCache → PSR-16 CacheInterface adapter
 ├── Laravel\LaravelCache    — MutableCache → Laravel cache repository adapter
-├── CodeIgniter\CodeIgniterCache — MutableCache → CodeIgniter cache adapter
-└── PsrCache                — deprecated 1.x compatibility path
+└── CodeIgniter\CodeIgniterCache — MutableCache → CodeIgniter cache adapter
 ```
 
 ---
@@ -88,15 +87,14 @@ final readonly class Psr6Cache implements MutableCache
    - `$cachePool->save($cacheItem)` — persist
    - Return `$cacheItem->get()`
 
-All exceptions are caught and wrapped in `CacheException`.
+Exceptions from the provider, loader, or logger are wrapped in `CacheException`.
 
 ---
 
 ## Deprecated PsrCache Compatibility
 
-`Fight\Common\Adapter\Cache\PsrCache` remains a silent compatibility path throughout 1.x and delegates to
-`Psr6Cache`. New integrations should use `Fight\Common\Adapter\Cache\Psr6\Psr6Cache`. The legacy class will be
-removed in 2.0.
+Replace `Fight\Common\Adapter\Cache\PsrCache` with `Fight\Common\Adapter\Cache\Psr6\Psr6Cache`. Update
+both imports and service registration IDs; the same PSR-6 pool and logger are used.
 
 ### Mutable and framework adapters
 
@@ -122,8 +120,17 @@ use a dedicated namespace or store, or avoid broad clearing in application use c
 class CacheException extends SystemException {}
 ```
 
-An empty exception class. Thrown when any error occurs during cache read (pool failure,
-loader failure, logger failure).
+PSR-6, PSR-16, and Laravel report failed writes on a miss, deletions, and clears as
+`CacheException`, including failures reported by return value. The PSR adapters honor the
+provider's result and pass the TTL through unchanged. A PSR-6 pool does not treat an
+already absent key as a deletion error; both PSR contracts use `false` for deletion errors.
+
+In Laravel, `forget()` can return `false` for an absent key, and `put()` delegates to
+`forget()` for a zero or negative TTL. After either of those operations returns `false`,
+the adapter checks whether the key is still present. An absent key satisfies the request;
+a key that is still present causes `CacheException`. This check is not atomic with the
+mutation. An unsuccessful positive-TTL write or flush raises `CacheException` without
+an existence check.
 
 ---
 

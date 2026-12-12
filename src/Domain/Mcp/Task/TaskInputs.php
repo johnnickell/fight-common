@@ -55,7 +55,7 @@ final readonly class TaskInputs
             }
         }
 
-        if (count($keys) > 16 || strlen($this->data()->toString()) > self::MAX_BYTES) {
+        if (count($keys) > 16 || $this->retainedBytes() > self::MAX_BYTES) {
             throw new DomainException('Task input retained capacity exhausted.');
         }
     }
@@ -285,5 +285,19 @@ final readonly class TaskInputs
             'issued'    => $this->issued,
             'groups'    => StrictJson::fromObject($this->groups)
         ], 40);
+    }
+
+    /**
+     * Counts the retained bytes using the same lossless precision as storage
+     */
+    private function retainedBytes(): int
+    {
+        $precision = ini_get('serialize_precision');
+        ini_set('serialize_precision', '-1');
+        try {
+            return strlen($this->data()->toString());
+        } finally {
+            ini_set('serialize_precision', $precision);
+        }
     }
 }

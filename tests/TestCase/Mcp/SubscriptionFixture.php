@@ -53,6 +53,7 @@ final class SubscriptionFixture implements McpSubscriptionAdmission, NoticeReadA
 {
     public array $diagnostics = [];
     public bool $permitted = true;
+    public array $allowedResourceUris = ['file:///allowed'];
     public bool $admit = true;
     public ?Closure $policy = null;
     public ?Closure $queryPolicy = null;
@@ -66,10 +67,12 @@ final class SubscriptionFixture implements McpSubscriptionAdmission, NoticeReadA
     public readonly DbalSubscriptionStore $subscriptionStore;
     public readonly McpCapabilityRegistry $registry;
 
-    public function __construct(public readonly Connection $connection, public readonly string $scope = 'scope', int $lifetime = 1, int $frameBytes = 16384, bool $tools = true, bool $resources = true, bool $prompts = false, bool $servePrompts = false, ?Closure $subscriptionStoreDecorator = null, DbalNoticeTables $noticeTables = new DbalNoticeTables(), DbalSubscriptionTables $subscriptionTables = new DbalSubscriptionTables())
+    public function __construct(public readonly Connection $connection, public readonly string $scope = 'scope', int $lifetime = 1, int $frameBytes = 16384, bool $tools = true, bool $resources = true, bool $prompts = false, bool $servePrompts = false, ?Closure $subscriptionStoreDecorator = null, DbalNoticeTables $noticeTables = new DbalNoticeTables(), DbalSubscriptionTables $subscriptionTables = new DbalSubscriptionTables(), bool $installSchema = true)
     {
-        (new DbalNoticeSchema($noticeTables))->install($connection);
-        (new DbalSubscriptionSchema($subscriptionTables))->install($connection);
+        if ($installSchema) {
+            (new DbalNoticeSchema($noticeTables))->install($connection);
+            (new DbalSubscriptionSchema($subscriptionTables))->install($connection);
+        }
         $this->subscriptionStore = new DbalSubscriptionStore($connection, tables: $subscriptionTables);
         $router = new InMemoryQueryRouter();
         $handler = new RecoverNoticesHandler($this, new NoticeRecovery(new DbalNoticeRecoveryReader($connection, $noticeTables), NoticeRecoveryFixture::codec()));
@@ -103,7 +106,7 @@ final class SubscriptionFixture implements McpSubscriptionAdmission, NoticeReadA
     }
 
     public function subscriber(): string { return 'subscriber-'.$this->scope; }
-    public function allows(string $subscriber, string $filter, ?string $uri, ?Notice $notice): bool { return $this->permitted && ($uri === null || $uri === 'file:///allowed') && ($this->policy === null || ($this->policy)($filter, $uri, $notice)); }
+    public function allows(string $subscriber, string $filter, ?string $uri, ?Notice $notice): bool { return $this->permitted && ($uri === null || in_array($uri, $this->allowedResourceUris, true)) && ($this->policy === null || ($this->policy)($filter, $uri, $notice)); }
     public function currentAccess(NoticeSelection $selection): NoticeAccess { if ($this->queryPolicy !== null) { ($this->queryPolicy)(); } return NoticeRecoveryFixture::access([$this->scope], caller: $this->subscriber()); }
     public function record(Throwable $failure): void { $this->diagnostics[] = $failure::class; }
 

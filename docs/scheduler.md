@@ -19,16 +19,14 @@ Domain\Value\DateTime
 ## Table of Contents
 
 1. [Portable ProcessRunner Composition](#portable-processrunner-composition)
-2. [Legacy 1.x Construction Compatibility](#legacy-1x-construction-compatibility)
-3. [Legacy Command Compatibility Bridge](#legacy-command-compatibility-bridge)
-4. [Schedule Formats](#schedule-formats)
-5. [Locking](#locking)
-6. [Output Modes](#output-modes)
-7. [Error Handling and Notification](#error-handling-and-notification)
-8. [Max Runtime Guard](#max-runtime-guard)
-9. [Timezone](#timezone)
-10. [Symfony Configuration](#symfony-configuration)
-11. [Usage Examples](#usage-examples)
+2. [Schedule Formats](#schedule-formats)
+3. [Locking](#locking)
+4. [Output Modes](#output-modes)
+5. [Error Handling and Notification](#error-handling-and-notification)
+6. [Max Runtime Guard](#max-runtime-guard)
+7. [Timezone](#timezone)
+8. [Symfony Configuration](#symfony-configuration)
+9. [Usage Examples](#usage-examples)
 
 ---
 
@@ -44,48 +42,21 @@ use Fight\Common\Domain\Value\DateTime\Timezone;
 $scheduler = Scheduler::withProcessRunner(
     timezone:       new Timezone('America/New_York'),
     tempDirectory:  '/var/run/scheduler',
-    processRunner:  $processRunner,    // ProcessRunner (required on this named path)
+    processRunner:  $processRunner,    // ProcessRunner (required)
     logger:         $logger,           // ?LoggerInterface (default null)
     mailService:    $mailService,      // ?MailService (default null)
     fromEmail:      'cron@example.com'
 );
 ```
 
-Command jobs are described with `ProcessBuilder::shellCommand()` and executed through the
-Application-owned `ProcessRunner` port. This named construction path is the recommended composition for new
-consumers. It keeps framework selection in the composition root and does not change any argument of the
-published constructor.
+Command jobs use a `Process` descriptor and execute through the Application-owned `ProcessRunner` port.
+A custom runner must honor the descriptor's timed containment request or decline to launch it. The named factory is the supported construction path, even if the
+schedule contains only callable jobs. Select the runner in the application composition root.
 
-## Legacy 1.x Construction Compatibility
-
-The published `1.1.0` constructor remains available unchanged through `1.x`:
-
-```php
-$scheduler = new Scheduler(
-    timezone:       new Timezone('America/New_York'),
-    tempDirectory:  '/var/run/scheduler',
-    logger:         $logger,           // ?LoggerInterface (default null)
-    mailService:    $mailService,      // ?MailService (default null)
-    fromEmail:      'cron@example.com',
-    processFactory: $processFactory    // ?Closure (default null)
-);
-```
-
-The exact positional order is `timezone`, `tempDirectory`, `logger`, `mailService`, `fromEmail`, then
-`processFactory`. Two-argument, positional-optional, and named-argument construction remain supported. The
-constructor and its optional `processFactory` command seam are deprecated compatibility APIs through `1.x` and
-will be removed in `2.0.0`. They emit no runtime deprecation warning.
-
-## Legacy Command Compatibility Bridge
-
-Schedulers created through the legacy constructor execute command jobs through the supplied `processFactory`.
-When no factory is supplied and `symfony/process` is available, Scheduler conditionally constructs
-`Symfony\Component\Process\Process` without making it a production dependency. When neither facility is
-available, the command failure is reported through the Scheduler's normal logging and notification behavior.
-
-This conditional Symfony bridge is deprecated through `1.x`, receives no new capabilities, and emits no runtime
-deprecation warning. New composition should use `withProcessRunner(...)` with an Application `ProcessRunner`
-implementation selected by the consumer.
+If upgrading from the legacy constructor or its implicit Symfony bridge, update the service configuration and
+check the runner's output, failure reporting and notifications before switching scheduled workers. A custom
+`processFactory` is no longer a Scheduler parameter. Use a `ProcessRunner` implementation, such as the Symfony
+adapter, or adapt your own runner to that interface. The v2.0 removal inventory lists the removed contracts.
 
 ### Registering Jobs
 
@@ -124,8 +95,9 @@ $scheduler->addCommand(
 $scheduler->run();
 ```
 
-`run()` iterates all registered jobs, skips disabled ones and those not currently due,
-and executes the rest with exclusive locking.
+`run()` checks jobs in registration order, skips disabled jobs and those not currently due,
+and runs due jobs with exclusive locking. An invalid enabled one-off schedule aborts the current run
+before later jobs are checked. Jobs that already ran are not undone.
 
 ### Callable Return Values
 
@@ -142,8 +114,13 @@ Three formats are accepted for the `$schedule` parameter:
 | Format | Example | Description |
 |---|---|---|
 | Cron expression | `'0 8 * * *'` | Standard 5-field cron, powered by `dragonmantank/cron-expression` |
-| Datetime string | `'2026-12-31 23:59:00'` | Runs once at that exact minute |
+| Datetime string | `'2026-12-31 23:59:00'` | Matches that local minute, regardless of seconds |
 | Callable | `fn() => $myCondition` | Returns `true` when the job should run |
+
+Use `Y-m-d H:i:s` for datetime strings. Invalid dates and times (for example, `2027-02-29 09:00:00` or
+`2027-01-01 24:00:00`) are rejected rather than shifted to a different minute. This rejection happens while
+checking whether an enabled job is due, before job execution. It stops the current `run()` call; it is not
+handled like an exception thrown by a job callable.
 
 The callable form is useful for event-driven or condition-based scheduling:
 
@@ -155,16 +132,30 @@ $scheduler->addJob('cleanup', fn() => $this->isMaintenanceWindow(), $callable);
 
 ## Locking
 
-Each job acquires an exclusive file lock before running, preventing the same job from
-running concurrently across multiple processes. Lock files are written to `$tempDirectory`
-with names derived from the job name (lowercased, special characters stripped):
+Each job takes an exclusive file lock before running. This prevents overlap only between
+processes that lock the same file. Lock files are written to `$tempDirectory` with names
+based on the job name (lowercased, special characters stripped):
 
 - `My Nightly Job!` → `my_nightly_job.lock`
 
-If a lock cannot be acquired (another process holds it), the job is silently skipped and
-a `DEBUG` entry is written to the logger. If the scheduler itself holds the lock (e.g.,
-via a recursive call), a `RuntimeException` is caught, logged as an error, and the job
-is skipped.
+Use separate lock directories for unrelated applications. A lock does not coordinate hosts
+with separate filesystems or record that a scheduled occurrence already ran. If you need
+either guarantee, coordinate runs in the application and make job effects safe to repeat.
+
+If another process holds the lock, the scheduler skips the job and normally logs at `DEBUG`.
+A held lock can instead trigger the [runtime guard](#max-runtime-guard). If the scheduler itself holds
+the lock (e.g., via a recursive call), it skips the job and logs a `RuntimeException` as an error.
+
+On timeout, `SymfonyProcessRunner` stops the job's shell and foreground workers in the job's Linux
+session, including workers in different process groups. It discards queued commands before the scheduler
+reports the timeout and releases the job's lock. Later due jobs start under their own locks. Deliberately
+detached workers are not covered.
+
+With `SymfonyProcessRunner`, timed shell jobs use the built-in [Linux launcher](../process/index.md#symfonyprocessrunner). Linux containers
+and VMs are the supported baseline; WSL is secondary and unverified, and native macOS is deferred.
+On a host without the required launcher support, or with a custom Symfony process factory, the runner
+reports failure before starting the job. The job is not run without containment. Callable jobs and
+`maxRuntime` (the stale-lock guard) are unchanged.
 
 ---
 
@@ -209,11 +200,15 @@ so the scheduler entry point should still have a top-level failure policy.
 
 ## Max Runtime Guard
 
-The `$maxRuntime` parameter (in seconds) is checked at the start of each run. This optional guard
-requires `ext-posix` because it probes the lock-owning PID with `posix_kill()`. If the job's lock
-file exists and the owning PID has been alive for longer than `$maxRuntime`, a `SchedulerException`
-is thrown, logged, and (if configured) emailed. Leave `maxRuntime` unset on hosts without
-`ext-posix`.
+The scheduler tries to acquire the lock before checking `$maxRuntime` (in seconds). If it can
+acquire the lock, the due job runs even if the file is old and contains a live process ID (PID).
+The file and the saved PID do not prove that a lock is held.
+
+If another process still holds the lock after retries, the scheduler skips the job. With
+`$maxRuntime` set, it uses `posix_kill()` to check whether the saved PID is active and uses the
+file's modification time to estimate the lock's age. If the PID is active and the age exceeds
+`$maxRuntime`, the scheduler logs a `SchedulerException` and emails it when configured. Leave
+`$maxRuntime` unset on hosts without `ext-posix`.
 
 ```php
 $scheduler->addJob('long-import', '0 1 * * *', $callable, maxRuntime: 3600);

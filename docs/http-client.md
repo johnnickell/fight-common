@@ -78,9 +78,10 @@ interface HttpClient
 | `LoggingHttpClient` | `Adapter\HttpClient\Logging` | Dev — logs request/response then delegates |
 
 `Psr18Client` points in the other direction: it exposes an already configured Fight `HttpClient`
-through the standard `Psr\Http\Client\ClientInterface`. It translates Fight network, request, and
-transfer failures into the matching PSR-18 exception interfaces. It does not discover a client or
-choose timeouts, TLS trust, proxies, retries, or credentials.
+through the standard `Psr\Http\Client\ClientInterface`. It returns valid 4xx and 5xx responses unchanged,
+even when the configured Fight client raises an `HttpException` carrying the response. Other failures
+still map to the corresponding PSR-18 exceptions. The underlying Fight client's behavior is unchanged.
+The adapter does not discover a client or choose timeouts, TLS trust, proxies, retries, or credentials.
 
 ---
 

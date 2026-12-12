@@ -175,8 +175,8 @@ final class HashTable implements Table
              * @var TableBucketChain $chain
              */
             foreach ($buckets as $chain) {
-                for ($chain->rewind(); $chain->valid(); $chain->next()) {
-                    yield $chain->key();
+                foreach ($chain->keys() as $key) {
+                    yield $key;
                 }
             }
         }, [$this->buckets]);

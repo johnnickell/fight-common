@@ -15,7 +15,7 @@ with that provider. Do not copy skills, create symlinks, install packages or cha
 
 For routing-only requests, use [lightweight routing](../CONVENTIONS.md#lightweight-work-routing), not full
 execution orientation. For execution, read [AGENTS.md](../../AGENTS.md), the [profile](project-profile.md),
-[CONTEXT.md](../../CONTEXT.md), selected record/accepted parents and applicable local standards.
+the [glossary](../../GLOSSARY.md) for vocabulary, selected record/accepted parents and applicable local standards and component contracts.
 
 Apply these substitutions throughout provider instructions, including nested references:
 
@@ -32,7 +32,7 @@ Apply these substitutions throughout provider instructions, including nested ref
 | Handoffs and scratch | Sections below; retain existing evidence locations |
 | Package release | [Release guide](../../release/README.md), [ADR 0028](../adr/0028-clear-package-release-decisions.md) and the profile |
 
-Common retains exact 100% owned-production statement coverage, ordinary library dependency resolution and
+Common retains exact 100% direct Unit statement coverage and the local [Unit-only line requirement](../../docs/engineering/standards/Testing.md), ordinary library dependency resolution and
 published API/framework promises. Do not import the application's coverage denominator, locked-dependency
 workflow, `App` namespace, Compose runtime, browser/frontend gates or deployment machinery. The local
 [documentation-only reuse rule](../../docs/engineering/standards/Testing.md#reusing-a-full-gate-result-after-documentation-only-follow-ups)
@@ -55,8 +55,8 @@ never fall back to provider plans or weaken Common rules.
 
 For TASK publication, resolve the live GitHub default branch against Common's `develop` policy and the existing
 subject PR before reconciliation, immediately before publication and at final handoff. Use the resolved provider's
-`.pi/skills/land/scripts/bind-target.py` with the selected target `--root`, actual `--policy develop`, and existing
-`--pr`/`--head` when present. Retain its observation; use that bound base throughout, never stale `origin/HEAD` or
+`bin/bind-land-target` with `--root` set to the selected Common checkout root and `--policy develop`. When a
+subject PR exists, supply its exact URL with `--pr` and its intended branch with `--head`. Retain its observation; use that bound base throughout, never stale `origin/HEAD` or
 a provider literal. A default/policy/PR conflict requires explicit owner disposition, not silent retargeting.
 
 Consume the provider's `docs/engineering/LANDING.md` cleanup-only intake, inventory/preservation, live-consumer,
@@ -86,12 +86,14 @@ may be absent from automatic model-selection lists; resolve their actual install
 | `/skill:land TASK-NNNNN` | Within explicit authority, reconcile, close out accepted/QA-satisfied work, publish the PR and clean proven owned resources; human merges |
 | `/skill:build TASK-NNNNN` | Explicit delegation of Engineer → independent Review → QA → Land, including owned commits, non-force push, PR creation/update and applicable evidence uploads |
 
-Build is not `./bin/build`: the former coordinates delivery; the latter only verifies the checkout. Build may
-accept a TICKET only when the provider's selection rules identify one unambiguous eligible child. It does not
-build every child, approve/merge a PR, release, deploy or continue to another TASK. Individual stage invocations
-retain their narrower authority. Merely recommending a command grants none of its effects.
+Use `./bin/build` to verify the checkout and `/skill:build TASK-NNNNN` to delegate delivery of one TASK.
+For a TICKET with one eligible TASK, recommend the exact `/skill:build TASK-NNNNN` command and stop.
+If there is no sole eligible TASK, ask the operator how to proceed. Dispatch requires explicit selection of that TASK.
+Build stops before approval, merge, release or deployment. Individual stage invocations retain their narrower authority.
 
-Use the owning provider's Build monitor, model-resolution rules and persistent revision ledger. Five repair
+For a selected Build TASK, use the installed provider’s `fight_build_stage` for each fresh role, including
+repairs and cleanup-only Land. If it is unavailable, report the missing capability and hold that stage.
+Follow the provider’s `harness/pi/SUBAGENTS.md` for model resolution and keep the original revision ledger. Five repair
 cycles are shared across Review and QA by default; a new session or QA failure does not reset them. Explicit
 model choices and existing pins remain authoritative; missing provider/model prerequisites need resolution,
 not silent substitution. Fresh role sessions separate context, not OS permissions or credentials. No model
@@ -119,8 +121,7 @@ human decision/prerequisite. Never output placeholder IDs as runnable commands. 
 
 [Delivery](../../docs/engineering/standards/Delivery.md) owns `done`, acceptance-candidate reconciliation and
 administrative closeout. Historical `done` records retain their earlier meaning; never infer current review/QA
-from a terminal status alone. Explicit hosted-evidence exceptions follow the accepted target requirement and
-publication plan rather than creating a circular review-before-publication prerequisite.
+from a terminal status alone. Report hosted checks on the published PR. Branch protection enforces the merge requirements.
 
 ## Delivery pre-submit and final handoff
 
@@ -172,7 +173,7 @@ locations prospectively; do not relocate legacy evidence or rewrite historical r
 | `.runs/reviews/<TASK-ID>/review.md` | Current independent technical review; preserve prior reports |
 | `.runs/qa/<TASK-ID>/qa.md` | Current independent QA; preserve unique run reports/captures |
 | `.runs/handoffs/`, `.runs/notes/`, `.runs/archive/` | Existing handoffs, notes and explicitly archived evidence |
-| `.runs/worktrees/` | Worktree coordination scratch; source checkouts stay outside `.runs/` |
+| `<base>/.runs/worktrees/<slug>/` | Registered source checkouts under the canonical base resolved through Git metadata; existing registered paths are preserved |
 
 Task scratch may live in the selected checkout when appropriate; canonical reports stay at the base. Engineer
 and coordinator may read independent reports, never publish their verdicts. Preserve useful evidence through
@@ -184,13 +185,11 @@ Harness extension installation and skill discovery are separate operator setup. 
 installation; inspect the installed provider's instructions for setup or recovery instead of embedding machine
 paths in this repository. A tested Pi version is evidence, not a version pin or future compatibility guarantee.
 
-Normal native Pi tools and shared workflows need no Jev credentials or enrollment. Optional Jev relevance
-screening/source disclosure requires separate operator consent and budget. Its portable rule comes from the
-installed provider; targets need no copy. In participating sessions inspect `workflow.skill` and `effect`, not
-`phase` alone: Build can report `phase: qa` with `skill: build` and `effect: coordination`. This metadata grants
-no task authority, and the harness is not an OS sandbox. Preserve enrollment/accounting and active ledgers.
+Check the native workflow selection through `fight_workflow_status` or `/fight-workflow`.
+Build reports `skill: build`, `effect: coordination` and `phase: qa`. Verify the selected TASK and checkout.
+Workflow metadata describes the selection. Native tools retain the operator’s OS permissions.
 
 Do not make the custom split-pane workspace, managed Runner/database integration, HTTP runtime enrollment or
 provider qualification a prerequisite for library work. Those are separate optional capabilities. This adoption
 requires no upstream workflow trials; its approved verification boundary is recorded in
-[TASK-00172](../tasks/00172-TASK.md#accepted-decisions).
+[TASK-00172](../tasks/archive/00172-TASK.md#accepted-decisions).

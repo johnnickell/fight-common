@@ -78,7 +78,12 @@ final readonly class SupplyTaskInputHandler implements CommandHandler
                 }
 
                 $task = $this->taskRepository->getById($command->scope, $command->id);
-                if ($task === null || !$task->availableAt(Task::timestamp(($this->clock)()))) {
+                if ($task === null) {
+                    throw new TaskRejected();
+                }
+
+                $decisionTime = Task::timestamp(($this->clock)());
+                if (!$task->availableAt($decisionTime)) {
                     throw new TaskRejected();
                 }
 
@@ -90,7 +95,7 @@ final readonly class SupplyTaskInputHandler implements CommandHandler
                 try {
                     $answers = TaskInputForms::responses(
                         $command->responses,
-                        $task->inputs()->active($command->caller, Task::timestamp(($this->clock)()))
+                        $task->inputs()->active($command->caller, $decisionTime)
                     );
                 } catch (Throwable) {
                     throw new TaskRejected();
@@ -100,7 +105,7 @@ final readonly class SupplyTaskInputHandler implements CommandHandler
                     return null;
                 }
 
-                $next = $task->answerInput($answers, $command->caller, Task::timestamp(($this->clock)()));
+                $next = $task->answerInput($answers, $command->caller, $decisionTime);
             } catch (DomainException) {
                 throw new TaskConflict();
             }

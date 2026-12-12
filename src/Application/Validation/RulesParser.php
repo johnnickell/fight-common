@@ -6,7 +6,6 @@ namespace Fight\Common\Application\Validation;
 
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Value\Basic\StringObject;
-use ReflectionClass;
 
 /**
  * Class RulesParser
@@ -54,21 +53,7 @@ final class RulesParser
 
             $output[$fieldName] ??= [];
 
-            $matchString = null;
-            if (StringObject::create($rule['rules'])->contains('match[')) {
-                [$rulesString, $matchString] = static::extractMatchString(
-                    $rule['rules']
-                );
-                $rule['rules'] = $rulesString;
-            }
-
-            $validations = explode('|', $rule['rules']);
-
-            if ($matchString !== null) {
-                $validations[] = $matchString;
-            }
-
-            foreach ($validations as $validation) {
+            foreach (static::splitValidations($rule['rules']) as $validation) {
                 if (empty($validation)) {
                     continue;
                 }
@@ -234,42 +219,111 @@ final class RulesParser
     }
 
     /**
-     * Extracts match portion of the rules string
+     * Returns validation rules with regex alternation intact
      *
-     * @return string[]
-     *
-     * @throws DomainException
+     * @return list<string>
      */
-    private static function extractMatchString(string $rulesString): array
+    private static function splitValidations(string $rulesString): array
     {
-        $rules = StringObject::create($rulesString);
-        $matchString = '';
+        $validations = [];
+        $firstMatch = null;
+        $rulesLength = strlen($rulesString);
+        for ($offset = 0; $offset < $rulesLength; $offset = $endOffset + 1) {
+            $ruleNameLength = strcspn($rulesString, '[|', $offset);
+            $ruleNameEnd = $offset + $ruleNameLength;
+            $ruleName = substr($rulesString, $offset, $ruleNameLength);
+            if (StringObject::create($ruleName)->toUpperUnderscored()->toString() === 'MATCH') {
+                if (($rulesString[$ruleNameEnd] ?? '') !== '[') {
+                    throw new DomainException('Invalid match pattern: provide a delimited PHP regex inside match[...]');
+                }
 
-        $matchStartOffset = $rules->indexOf('match[');
-        $remainingParts = $rules->substr($matchStartOffset)->split('|');
-        $supportedRuleMessages = array_change_key_case(
-            new ReflectionClass(ErrorMessages::class)->getConstants(),
-            CASE_LOWER
-        );
-        /**
-         * @var StringObject $part
-         */
-        foreach ($remainingParts as $part) {
-            if ($part->startsWith('match[')) {
-                $matchString .= $part->toString();
+                $endOffset = static::findMatchEnd($rulesString, $ruleNameEnd + 1);
+                $validation = substr($rulesString, $offset, $endOffset - $offset);
+                // Only the first exact lowercase match has historically been deferred.
+                if ($ruleName === 'match' && $firstMatch === null) {
+                    $firstMatch = $validation;
+                } else {
+                    $validations[] = $validation;
+                }
+
                 continue;
             }
 
-            if ($part->indexOf('[') !== -1) {
-                $ruleName = $part->substr(0, $part->indexOf('['))->toString();
-                if (isset($supportedRuleMessages[$ruleName])) {
-                    break;
-                }
-            }
-
-            $matchString .= sprintf('|%s', $part->toString());
+            $separator = strpos($rulesString, '|', $ruleNameEnd);
+            $endOffset = $separator === false ? $rulesLength : $separator;
+            $validations[] = substr($rulesString, $offset, $endOffset - $offset);
         }
 
-        return [str_replace($matchString, '', $rulesString), $matchString];
+        if ($firstMatch !== null) {
+            $validations[] = $firstMatch;
+        }
+
+        return $validations;
+    }
+
+    /**
+     * Finds the offset just after a match rule
+     */
+    private static function findMatchEnd(string $rulesString, int $argumentOffset): int
+    {
+        $delimiterOffset = $argumentOffset + strspn($rulesString, " \t\n\r\f\v", $argumentOffset);
+        $patternEnd = static::findPatternEnd($rulesString, $delimiterOffset);
+        $ruleTail = '/\G([^|,\]]*)(?:,[^|]*)?\]\s*(?=\||\z)/';
+        if ($patternEnd !== null && preg_match($ruleTail, $rulesString, $tail, 0, $patternEnd) === 1) {
+            $pattern = substr($rulesString, $delimiterOffset, $patternEnd - $delimiterOffset).rtrim($tail[1]);
+            if (!str_contains($pattern, ',') && static::canCompilePattern($pattern)) {
+                return $patternEnd + strlen($tail[0]);
+            }
+        }
+
+        throw new DomainException('Invalid match pattern: provide a delimited PHP regex inside match[...]');
+    }
+
+    /**
+     * Finds the offset just after the closing PHP regex delimiter
+     */
+    private static function findPatternEnd(string $rulesString, int $delimiterOffset): ?int
+    {
+        $openingDelimiter = $rulesString[$delimiterOffset] ?? '';
+        if ($openingDelimiter === '' || $openingDelimiter === '\\' || ctype_alnum($openingDelimiter)) {
+            return null;
+        }
+
+        $closingDelimiter = ['(' => ')', '[' => ']', '{' => '}', '<' => '>'][$openingDelimiter] ?? $openingDelimiter;
+        $depth = 1;
+        $rulesLength = strlen($rulesString);
+        for ($offset = $delimiterOffset + 1; $offset < $rulesLength; $offset++) {
+            $character = $rulesString[$offset];
+            if ($character === '\\') {
+                $offset++;
+
+                continue;
+            }
+
+            if ($character === $closingDelimiter) {
+                if (--$depth === 0) {
+                    return $offset + 1;
+                }
+            } elseif ($character === $openingDelimiter) {
+                $depth++;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Checks candidate regex syntax without matching any inputs
+     */
+    private static function canCompilePattern(string $pattern): bool
+    {
+        // Check syntax without matching input or emitting a PHP warning.
+        set_error_handler(static fn (): bool => true, E_WARNING);
+
+        try {
+            return preg_grep($pattern, []) !== false;
+        } finally {
+            restore_error_handler();
+        }
     }
 }

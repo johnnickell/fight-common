@@ -2,7 +2,7 @@
 
 ## Identity and architecture
 
-Library: `johnnickell/fight-common`. Read the root AGENTS.md and local engineering standards. Domain context lives in the applicable architecture/component documentation and accepted planning ADRs; inspect for a current CONTEXT.md before introducing or relocating that authority.
+Library: `johnnickell/fight-common`. Read the root AGENTS.md and local engineering standards. Use the [glossary](../../GLOSSARY.md) for Common's vocabulary and the applicable architecture/component documentation and accepted planning ADRs for rules, contracts and decisions.
 
 | Layer | Path | Boundary |
 |---|---|---|
@@ -23,9 +23,9 @@ transaction contracts; no application-only namespace or blanket external-effect 
 For aggregate placement, value classification/inheritance, handler/repository/transaction ownership and the finite
 package exceptions, follow [Architecture](../../docs/engineering/standards/Architecture.md#aggregate-ownership-and-namespaces).
 [Descriptive naming](../../docs/engineering/standards/Naming.md#variables-properties-and-parameters) applies throughout
-project-owned code while protecting released named parameters. These approved rules precede TASK-00184 through
-TASK-00192; current MCP lifecycle services, combined stores, Tool locations and value types do not yet all conform.
-The current source map in CONTEXT and component docs is not an exemption or a claim of completed refactoring.
+project-owned code while protecting released named parameters. [TASK-00183](../tasks/archive/00183-TASK.md#coordination) records the correction and its implementation sequence. Use the
+[MCP namespace guide](../../docs/mcp-namespaces.md) and the [domain-value inventory](../../docs/maintenance/evidence-domain-values.md)
+for current placement and classification; neither grants an exception to the approved rules.
 
 Value objects are immutable, validate construction, and use named public factories such as `fromString()`/`fromArray()`; invalid values use DomainException as appropriate to their contract. Specifications extend CompositeSpecification and implement `isSatisfiedBy(mixed $candidate): bool`, composing with `and()`/`or()`/`not()`. Typed collections use `ArrayList::of()` and `HashTable::of()` according to their actual signatures.
 
@@ -33,16 +33,16 @@ Compatibility is against tagged releases, not earlier development commits. Never
 provisional until first tagged: revise their APIs, payloads and schemas directly without backward-compatibility
 code, aliases, deprecations or migrations for prior development snapshots. Keep current validation/integrity checks
 and actually released API guarantees intact. John explicitly confirmed this rule in
-[TASK-00148's correction](../tasks/00148-TASK.md#current-correction--user-amendment-after-publication).
+[TASK-00148's correction](../tasks/archive/00148-TASK.md#current-correction--user-amendment-after-publication).
 
-CQRS uses `CommandBus::execute()`, `QueryBus::fetch()`, and `EventDispatcher::trigger()`. Follow the existing MessageId, Meta and timestamp contracts. Deprecated public APIs remain supported for at least one released minor before removal in the next major. Preserve intentional extensibility of public base classes; final-by-default does not make a reusable abstract/base contract final. Retain framework-required entity mutability/proxy compatibility.
+CQRS uses `CommandBus::execute()`, `QueryBus::fetch()`, and `EventDispatcher::trigger()`. Follow the [message identity, metadata and timestamp contracts](../../docs/messaging.md#message-metadata-isolation). Deprecated public APIs remain supported for at least one released minor before removal in the next major. Preserve intentional extensibility of public base classes; final-by-default does not make a reusable abstract/base contract final. Retain framework-required entity mutability/proxy compatibility.
 
 ## Commands and verification
 
 ### Local-first acceptance and publication
 
 The current workflow is **work → local verification → independent Review → independent QA → authorized Land →
-human merge**. [TASK-00172](../tasks/00172-TASK.md) adopts Agent OS QA and the later completion checkpoint;
+human merge**. [TASK-00172](../tasks/archive/00172-TASK.md) adopts Agent OS QA and the later completion checkpoint;
 the 2026-09-28 local-first decision remains intact.
 Fight Common is public, but visibility does not add a pre-publication acceptance gate. A valid local build receipt
 and sufficient behavior evidence permit independent acceptance without a hosted run or PR. Work and review do
@@ -81,7 +81,8 @@ records the verified PR URL as publication history, and retires eligible owned l
 No delivery marker/table, persistent merge queue or recurring post-merge planning chore remains. This Common
 policy overrides provider marker examples; direct exact owned-PR/default/base/head checks remain mandatory.
 
-This library ignores composer.lock. Ordinary builds use `composer update`. Release tooling resolves its candidate lanes first and uses `FIGHT_COMMON_DEPENDENCY_PROFILE=resolved ./bin/build` to preserve that resolution; use this mode only in the release-owned candidate procedure described in [the release guide](../../release/README.md).
+This library ignores `composer.lock`. Build preparation uses `composer update`, including the single
+fresh build run on an exported candidate by [release certification](../../release/README.md).
 
 Tooling uses the selected checkout's native Compose project. Follow [local tooling](../../docs/engineering/LOCAL_TOOLING.md)
 for startup, explicit main/worktree selection, cached gate evidence and guarded retirement. From the selected checkout:
@@ -100,14 +101,14 @@ a complete log and explicit exit status; timeout output never establishes comple
 
 The coding-standard authority is `src/Standards/Phpcs/ruleset.xml` with the project's PHPCS composition. Fight Common must demonstrate its own strict conventions: root `phpcs.xml` enables multiline docblocks, checks declaration docblock alignment and ignores PHPCS suppression annotations. Repair violations instead of adding exclusions, lowering diagnostic severity, suppressing warnings or narrowing the scanned paths to make a gate pass. Changes to the published consumer defaults remain subject to [ADR 0004](../adr/0004-coding-standard-compatibility.md). Unit tests use the established UnitTestCase and Mockery helpers. Test methods follow `test_that_<subject>_<condition>()`, with `self::assert...`. Direct unit tests have `#[CoversClass(Target::class)]`; qualifying integration/journey tests may use `#[CoversNothing]`, never to hide missing direct coverage. Every PHPUnit test class carries explicit coverage metadata. Follow each suite's actual base-class contract.
 
-Require exact 100% statement coverage of owned production code. Choose mocks/stubs/reals for the behavior being proved; real value objects and simple anonymous stubs are normally useful, and `$this->mock()` supplies Mockery collaborators. Preserve existing release tests/probes without adding packaging or release-process tests in any suite or harness; see the retained inventory below. Runtime, shipped coding-standard and framework-integration contract tests remain product verification. Direct validation of docs/planning is part of the gate, not justification for adding tests of Markdown or shell/configuration text.
+Require exact 100% direct Unit statement coverage of owned production code and follow the [Unit-only line coverage and test-quality policy](../../docs/engineering/standards/Testing.md#test-quality-and-suite-balance). Choose mocks/stubs/reals for the behavior being proved; real value objects and simple anonymous stubs are normally useful, and `$this->mock()` supplies Mockery collaborators. Preserve existing release tests/probes without adding packaging or release-process tests in any suite or harness; see the retained inventory below. Runtime, shipped coding-standard and framework-integration contract tests remain product verification. Direct validation of docs/planning is part of the gate, not justification for adding tests of Markdown or shell/configuration text.
 
 ### Retained release verification
 
 The current checkout has no tracked release-process PHPUnit suite; do not resurrect historical suites. Retain:
 
-- `bin/release` and `release/scripts/{certify,functions}.php`: clean candidate/version checks, baseline/latest/lowest
-  dependency lanes with the complete product gate, archive generation and installed-consumer qualification.
+- `bin/release` and `release/scripts/{certify,functions}.php`: clean candidate/version checks, one ordinary
+  dependency resolution through the complete product gate, archive generation and installed-consumer qualification.
 - `release/consumer/{probe,functions}.php`: the installed-package public behavior probe invoked by certification.
 - `release/src/Adapter/{PackageSurfaceInspector,PhpParserStructuralInventory}.php` and
   `release/src/Application/CertificationRecord.php`: installed public-surface/autoload checks and bound evidence.
@@ -123,7 +124,7 @@ This inventory is not authority to expand packaging/release tests under another 
 
 ### Approved DBAL schema compatibility exception
 
-[TASK-00116](../tasks/00116-TASK.md) records the maintainer's approval to retain DBAL 4.4 support before 2.0
+[TASK-00116](../tasks/archive/00116-TASK.md) records the maintainer's approval to retain DBAL 4.4 support before 2.0
 and permit four exact PHPStan `method.internal` diagnostics for `Doctrine\DBAL\Schema\Schema::__construct()`.
 That constructor remains runtime-compatible in 4.5, but its new public editor replacement does not exist in 4.4.
 The exception is limited to one occurrence in each of the four existing Event Sourcing DBAL schema builders,
@@ -160,7 +161,7 @@ for proven mechanical reconciliation, not semantic drift.
 
 ## Runtime, runs and delivery
 
-Choose main checkout or isolated worktree for each TASK, retaining an existing user choice. Place isolated source checkouts outside `.runs/`. Use ignored `.runs/worktrees/` for coordination scratch, `.runs/notes/`, `.runs/handoffs/`, `.runs/reviews/` and `.runs/archive/`. Canonical Review and QA reports belong in the Git-metadata-resolved base worktree, not an arbitrary checkout. The [binding](shared-workflows.md#ignored-evidence) adds prospective Build/task-run locations without relocating legacy evidence. Keep environments through review; authorized landing cleans proven TASK-owned resources while preserving handoffs. Preserve unrelated services/worktrees.
+Choose main checkout or isolated worktree for each TASK, retaining an existing user choice. Create isolated source checkouts at `<repo_path>/.runs/worktrees/<slug>/`, where `repo_path` is the canonical base checkout resolved through Git metadata. Do not nest them inside another linked checkout or relocate existing registered paths implicitly. Use ignored `.runs/notes/`, `.runs/handoffs/`, `.runs/reviews/` and `.runs/archive/` for their respective evidence. Canonical Review and QA reports belong in the Git-metadata-resolved base worktree, not an arbitrary checkout. The [binding](shared-workflows.md#ignored-evidence) adds prospective Build/task-run locations without relocating legacy evidence. Keep environments through review; authorized landing cleans proven TASK-owned resources while preserving handoffs. Preserve unrelated services/worktrees.
 
 No persistent HTTP runtime or LocalDevelopment enrollment is asserted by this adoption. Library-focused checks need no feature URL. Any later HTTP runtime/worktree integration must use the shared operator's documented enrollment procedure; record the actual portable operator contract when adopted.
 

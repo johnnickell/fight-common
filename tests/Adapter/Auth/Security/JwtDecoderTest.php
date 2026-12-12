@@ -43,6 +43,7 @@ class JwtDecoderTest extends UnitTestCase
         $token = $encoder->encode(['sub' => 'user-1'], new DateTimeImmutable('+1 hour'));
 
         $this->expectException(TokenException::class);
+        $this->expectExceptionMessage('Token signature is invalid');
         $decoder->decode($token);
     }
 

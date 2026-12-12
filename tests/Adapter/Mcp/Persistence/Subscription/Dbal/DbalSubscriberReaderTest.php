@@ -6,8 +6,8 @@ namespace Fight\Test\Common\Adapter\Mcp\Persistence\Subscription\Dbal;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\OraclePlatform;
-use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Fight\Common\Adapter\Mcp\Persistence\Subscription\Dbal\DbalSubscriberReader;
 use Fight\Common\Adapter\Mcp\Persistence\Subscription\Dbal\DbalSubscriptionSchema;
 use Fight\Common\Adapter\Mcp\Persistence\Subscription\Dbal\DbalSubscriptionStore;
@@ -83,7 +83,7 @@ final class DbalSubscriberReaderTest extends UnitTestCase
             $db->executeStatement('UPDATE fight_mcp_subscriptions SET context = ?', [$context]);
             $this->failed(fn () => $reader->summarize($selection, $access));
         }
-        $connection = $this->mock(Connection::class); $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
+        $connection = $this->mock(Connection::class); $connection->shouldReceive('getDatabasePlatform')->andReturn(new MySQLPlatform());
         $connection->shouldReceive('isTransactionActive')->andReturn(false); $connection->shouldReceive('getTransactionIsolation')->andReturn(\Doctrine\DBAL\TransactionIsolationLevel::READ_COMMITTED); $connection->shouldReceive('fetchOne')->andReturn(1);
         $row = ['registration_id' => self::id(1), 'context' => json_encode(self::context()), 'opened_at' => 100, 'observed_at' => 100, 'expires_at' => 105, 'closed_at' => 0];
         $connection->shouldReceive('fetchAllAssociative')->times(257)->andReturn(array_fill(0, 32, $row));

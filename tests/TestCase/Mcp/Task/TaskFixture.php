@@ -70,6 +70,7 @@ final class TaskFixture implements TaskCreationAdmission, TaskUpdateAdmission, T
     public bool $observeAllowed = true;
     public bool $continueAllowed = true;
     public ?Closure $onInputAdmission = null;
+    public ?Closure $inputClock = null;
     public readonly RequestTaskInputHandler $requestTaskInputHandler;
     public readonly SupplyTaskInputHandler $supplyTaskInputHandler;
     public readonly AcquireTaskInputHandler $acquireTaskInputHandler;
@@ -111,10 +112,11 @@ final class TaskFixture implements TaskCreationAdmission, TaskUpdateAdmission, T
         $this->recordTaskStateHandler = new RecordTaskStateHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $taskPayloadPolicy, $this->eventDispatcher, $clock);
         $this->removeTasksHandler = new RemoveTasksHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $this->eventDispatcher);
         $this->getTaskHandler = new GetTaskHandler($this->committedTaskReader, $this, $taskPayloadPolicy, $clock);
-        $this->requestTaskInputHandler = new RequestTaskInputHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $taskPayloadPolicy, $this->eventDispatcher, $clock);
-        $this->supplyTaskInputHandler = new SupplyTaskInputHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $taskPayloadPolicy, $this->eventDispatcher, $clock);
-        $this->acquireTaskInputHandler = new AcquireTaskInputHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $this, $taskPayloadPolicy, $this->eventDispatcher, $clock);
-        $this->retireTaskInputHandler = new RetireTaskInputHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $taskPayloadPolicy, $this->eventDispatcher, $clock);
+        $inputClock = fn (): int => ($this->inputClock ?? $clock)();
+        $this->requestTaskInputHandler = new RequestTaskInputHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $taskPayloadPolicy, $this->eventDispatcher, $inputClock);
+        $this->supplyTaskInputHandler = new SupplyTaskInputHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $taskPayloadPolicy, $this->eventDispatcher, $inputClock);
+        $this->acquireTaskInputHandler = new AcquireTaskInputHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $this, $taskPayloadPolicy, $this->eventDispatcher, $inputClock);
+        $this->retireTaskInputHandler = new RetireTaskInputHandler($this->taskRepository, $this->transactionalUnitOfWork, $this, $taskPayloadPolicy, $this->eventDispatcher, $inputClock);
         $this->getTaskInputHandler = new GetTaskInputHandler($this->committedTaskReader, $this, $this, $clock);
         $this->requestTaskCancellationHandler = new RequestTaskCancellationHandler($this->taskRepository, $this->transactionalUnitOfWork, $this->committedTaskReader, $this, $this->eventDispatcher, $clock);
         $this->getTaskCancellationHandler = new GetTaskCancellationHandler($this->committedTaskReader, $this, $clock);

@@ -57,7 +57,13 @@ final class FightMailMailable extends Mailable
                 $email->addBcc(new Address($bcc['address'], (string) $bcc['name']));
             }
 
-            foreach ($this->message->getContent() as $content) {
+            $contentParts = $this->message->getContent();
+            if ($contentParts !== []) {
+                // Laravel has rendered the placeholder; use only the supplied body parts.
+                $email->html(null);
+            }
+
+            foreach ($contentParts as $content) {
                 if ($content['content_type'] === MailMessage::CONTENT_TYPE_HTML) {
                     $email->html($content['content'], $content['charset']);
                 } else {

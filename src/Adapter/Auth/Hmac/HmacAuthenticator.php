@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Common\Adapter\Auth\Hmac;
 
+use Closure;
 use DateTimeImmutable;
 use Fight\Common\Application\Auth\Authenticator;
 use Fight\Common\Application\Auth\Exception\AuthException;
@@ -40,13 +41,16 @@ final class HmacAuthenticator implements Authenticator
      *
      * Both released repository names remain optional. Null supplies no repository; identical
      * instances agree, while distinct non-null instances reject before construction effects.
+     *
+     * @phpstan-param (Closure(): int)|null $clock Trusted server clock in Unix seconds
      */
     public function __construct(
         string $public,
         string $private,
         private readonly int $timeTolerance,
         ?NonceRepository $nonceRepository = null,
-        ?NonceRepository $nonces = null
+        ?NonceRepository $nonces = null,
+        private readonly ?Closure $clock = null
     ) {
         if ($nonceRepository !== null && $nonces !== null && $nonceRepository !== $nonces) {
             throw new DomainException('Conflicting HMAC nonce repositories.');
@@ -73,10 +77,14 @@ final class HmacAuthenticator implements Authenticator
         }
 
         // validate that the timestamp is in bounds
-        $requestTime = $server['REQUEST_TIME'] ?? time();
+        $authenticationTime = $this->currentSecond();
+        $requestTime = $server['REQUEST_TIME'] ?? $authenticationTime;
         $timestamp = (int) $request->getHeaderLine('X-Timestamp');
-        $tolerance = $this->timeTolerance;
-        if ($requestTime < $timestamp || $requestTime - $tolerance > $timestamp) {
+        $lastAcceptedSecond = $timestamp + $this->timeTolerance;
+        if (
+            $timestamp > min($requestTime, $authenticationTime)
+            || $lastAcceptedSecond < max($requestTime, $authenticationTime)
+        ) {
             throw new AuthException('Timestamp out of bounds', HttpStatus::BAD_REQUEST);
         }
 
@@ -85,20 +93,17 @@ final class HmacAuthenticator implements Authenticator
             throw new AuthException('Invalid credential', HttpStatus::UNAUTHORIZED);
         }
 
-        // validate that the content matches the content-sha256 hash
         $content = (string) $request->getBody();
-        if (!empty($content) && !$request->hasHeader('X-Content-SHA256')) {
+        $hasContentHash = $request->hasHeader('X-Content-SHA256');
+        if (!$hasContentHash && $content !== '') {
             throw new AuthException(
                 'X-Content-SHA256 header is required with content',
                 HttpStatus::UNPROCESSABLE_ENTITY
             );
         }
 
-        if (!empty($content)) {
-            $contentHash = hash('sha256', $content);
-            if (!hash_equals($contentHash, $request->getHeaderLine('X-Content-SHA256'))) {
-                throw new AuthException('Invalid content hash', HttpStatus::BAD_REQUEST);
-            }
+        if ($hasContentHash && !hash_equals(hash('sha256', $content), $request->getHeaderLine('X-Content-SHA256'))) {
+            throw new AuthException('Invalid content hash', HttpStatus::BAD_REQUEST);
         }
 
         // validate HMAC request signature
@@ -112,7 +117,7 @@ final class HmacAuthenticator implements Authenticator
         $headers = [];
         $headers['X-Timestamp'] = (int) $request->getHeaderLine('X-Timestamp');
         $headers['X-Nonce'] = $request->getHeaderLine('X-Nonce');
-        if ($request->hasHeader('X-Content-SHA256')) {
+        if ($hasContentHash) {
             $headers['X-Content-SHA256'] = $request->getHeaderLine(
                 'X-Content-SHA256'
             );
@@ -134,12 +139,18 @@ final class HmacAuthenticator implements Authenticator
 
         try {
             if ($this->nonceRepository instanceof NonceRepository) {
-                $expiresAt = new DateTimeImmutable('@'.($timestamp + $this->timeTolerance));
+                // Keep the nonce until the whole last accepted second has elapsed.
+                $expiresAt = DateTimeImmutable::createFromTimestamp($lastAcceptedSecond)->setMicrosecond(999999);
                 $nonce = new Nonce($request->getHeaderLine('X-Nonce'), $expiresAt);
                 $this->nonceRepository->consume($nonce);
             }
         } catch (Throwable $throwable) {
             throw new AuthException($throwable->getMessage(), $throwable->getCode(), $throwable);
+        }
+
+        // Verification and nonce storage can run past the cutoff even with a fresh timestamp at entry.
+        if ($this->currentSecond() > $lastAcceptedSecond) {
+            throw new AuthException('Timestamp out of bounds', HttpStatus::BAD_REQUEST);
         }
 
         return true;
@@ -151,5 +162,13 @@ final class HmacAuthenticator implements Authenticator
     protected function getSecret(): string
     {
         return $this->secret;
+    }
+
+    /**
+     * Returns the current server time in whole Unix seconds
+     */
+    private function currentSecond(): int
+    {
+        return $this->clock === null ? time() : ($this->clock)();
     }
 }

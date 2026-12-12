@@ -50,6 +50,10 @@ final class HmacRequestService implements RequestService
         $query = $uri->getQuery();
 
         $content = (string) $request->getBody();
+        if ($content === '') {
+            $request = $request->withoutHeader('X-Content-SHA256');
+        }
+
         $timestamp = time();
 
         try {

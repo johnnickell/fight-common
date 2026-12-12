@@ -1,5 +1,8 @@
 # Deprecation and migration inventory
 
+> **Historical 1.x guidance.** The examples and compatibility statements on this page describe the
+> v1.5 line, not current 2.0 work. See the [v2.0 removal inventory](v2-removal-inventory.md) before upgrading.
+
 This is the current consolidated inventory of **already-deprecated contracts**, not a removal plan or release
 approval. Paths below omit `Fight\Common\`. Earlier first-deprecating minors are preserved; the four newer
 groups first shipped in [released v1.5.0](https://github.com/johnnickell/fight-common/releases/tag/v1.5.0)
@@ -45,7 +48,7 @@ and linked source own this history. These are **not** new v1.5.0 deprecations.
 | 13 `Adapter\Doctrine` data types | Same short names under `Adapter\Persistence\Doctrine\Type`; retain registered database type names and existing stored encodings | [Old sources](https://github.com/johnnickell/fight-common/tree/develop/src/Adapter/Doctrine), [value migration map](../components/values/index.md) |
 | Concrete `Domain\Serialization\JsonSerializer` and `PhpSerializer` | Application counterparts; retain old concrete identities while native saved objects/queues still need them | [JSON source](https://github.com/johnnickell/fight-common/blob/develop/src/Domain/Serialization/JsonSerializer.php), [PHP source](https://github.com/johnnickell/fight-common/blob/develop/src/Domain/Serialization/PhpSerializer.php), [serialization](../components/serialization/index.md) |
 | `Domain\Auth\AiOperation`, `Application\Auth\WebhookDispatcher`, `Adapter\Auth\Hmac\HmacWebhookDispatcher` | No revived feature: their equally deprecated `Mcp\Operation` homes preserve the original v1.2.0 deprecation/v2.0.0 target | [Exact old/new map and caveats](../mcp-namespaces.md#released-names-and-legacy-ai-operations) |
-| Legacy `Scheduler` constructor, optional `processFactory` seam and conditional Symfony Process command bridge | `Scheduler::withProcessRunner()` with an Application `ProcessRunner`; preserve exact old positional/named construction during 1.x | [Scheduler guide](../components/scheduler/index.md#legacy-command-compatibility-bridge), [ADR 0017](https://github.com/johnnickell/fight-common/blob/develop/planning/adr/0017-scheduler-1x-construction-compatibility.md) |
+| Legacy `Scheduler` constructor, optional `processFactory` seam and conditional Symfony Process command bridge | `Scheduler::withProcessRunner()` with an Application `ProcessRunner`; preserve exact old positional/named construction during 1.x | [v1.5.0 Scheduler guide](https://github.com/johnnickell/fight-common/blob/v1.5.0/docs/scheduler.md#legacy-command-compatibility-bridge), [ADR 0017](https://github.com/johnnickell/fight-common/blob/develop/planning/adr/0017-scheduler-1x-construction-compatibility.md) |
 
 The five Messenger identities, relative to `Adapter\Messaging`, are:
 
@@ -81,7 +84,7 @@ identities above are ADR 0019's 32-name worksheet; they are not 32 newly depreca
 
 | Deprecated contract | Replacement / migration | Authority |
 | --- | --- | --- |
-| Public `Domain\Repository\Pagination::__construct()` | Explicit `Pagination::strict()` after validating caller bounds/order fields; legacy permissive behavior remains functional without notices | [Source](https://github.com/johnnickell/fight-common/blob/develop/src/Domain/Repository/Pagination.php), [migration](../components/repositories/index.md#legacy-pagination-and-migration), [v1.4.0 notes](https://github.com/johnnickell/fight-common/blob/develop/CHANGELOG.md) |
+| Permissive behavior of public `Domain\Repository\Pagination::__construct()` | The constructor and `Pagination::strict()` both validate in v2.0; the constructor is not removed | [v1.5.1 source](https://github.com/johnnickell/fight-common/blob/v1.5.1/src/Domain/Repository/Pagination.php), [migration](../components/repositories/index.md#legacy-pagination-and-migration), [v1.4.0 notes](https://github.com/johnnickell/fight-common/blob/v1.4.0/CHANGELOG.md) |
 | Unsafe legacy HTTP arbitrary-exception-message behavior/defaults | Explicit safe PSR-15 middleware, Symfony listener/controller or Laravel exception handler with consumer projection, challenge and redaction-aware diagnostics | [Safe HTTP migration guide](../safe-http-errors.md), [legacy PSR-15 annotation](https://github.com/johnnickell/fight-common/blob/develop/src/Adapter/Middleware/Psr15/JSendErrorMiddleware.php), [v1.4.0 notes](https://github.com/johnnickell/fight-common/blob/develop/CHANGELOG.md) |
 
 The HTTP behavior group includes old `JSendErrorMiddleware`, Symfony exception listener/controller paths and
@@ -91,8 +94,9 @@ validation status differences and native HTML delegation; do not silently replac
 
 ## Migration and removal decisions still owned separately
 
-- **ResultSet legacy construction is not deprecated.** `ResultSet::strict()` is opt-in validation, not removal
-  metadata. Domain serializer **interfaces** are likewise not deprecated by the concrete serializer migration.
+- **The ResultSet constructor was not deprecated in v1.5.1 and is not removed in v2.0.** Its validation changes
+  under TASK-00227; see [ResultSet migration](../components/repositories/index.md#legacy-result-construction-and-compatibility).
+  Domain serializer **interfaces** are not deprecated by the concrete serializer migration.
 - Namespace aspirations alone do not deprecate `Application\Service\Container`,
   `Application\HttpFoundation\HttpMethod` or `HttpStatus`. Any additional desired removal, platform floor,
   coding-standard tightening or replacement policy needs John's decision before release, not an inferred list.
