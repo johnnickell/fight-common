@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Fight\Common\Tooling\LocalTooling;
 
-use stdClass;
-
 /**
  * Class ReleaseWorkspace
  */
@@ -21,9 +19,9 @@ final class ReleaseWorkspace
             Native::physical($path) === $path && is_file($path),
             'Expected export-local tooling configuration'
         );
-        $configuration = json_decode(Native::read($path), flags: JSON_THROW_ON_ERROR);
+        [$configuration] = Checkout::imageConfiguration($root);
         Native::require(
-            $configuration instanceof stdClass && is_string($configuration->project ?? null)
+            is_string($configuration->project ?? null)
                 && preg_match('/^[a-z0-9][a-z0-9_-]*$/D', $configuration->project) === 1,
             'Invalid export tooling configuration project'
         );
@@ -48,16 +46,19 @@ final class ReleaseWorkspace
      */
     public static function cleanup(string $root): void
     {
+        Checkout::imageConfiguration($root);
         $checkout = self::selection($root);
         Native::run(['./bin/down', '--worktree', $checkout->path], $root);
         $runtime = new Runtime(self::selection($root));
         // Down treats the standalone export as main, so named volumes and tags remain.
         $runtime->guard();
+
+        $tags = $runtime->imageTags($root);
         foreach ($runtime->ids('volumes') as $volume) {
             $runtime->guard();
             Native::run(['docker', 'volume', 'rm', $volume], $root);
         }
-        foreach ($runtime->imageTags($root) as $tag) {
+        foreach ($tags as $tag) {
             $runtime->guard();
             Native::run(['docker', 'image', 'rm', $tag], $root);
         }

@@ -79,8 +79,9 @@ final readonly class Runtime
      */
     public function imageTags(string $root): array
     {
+        [, $roles] = Checkout::imageConfiguration($root);
         $expected = [];
-        foreach (Checkout::configuration($root)['images'] ?? [] as $role) {
+        foreach ($roles as $role) {
             $expected[] = $this->checkout->project.'-'.$role.':latest';
         }
         $output = Native::run(['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], $root, capture: true);

@@ -7,6 +7,7 @@ namespace Fight\Common\Tooling\LocalTooling;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use stdClass;
 
 /**
  * Class Checkout
@@ -34,6 +35,31 @@ final readonly class Checkout
     public static function configuration(string $root): array
     {
         return Native::decode(Native::read($root.'/etc/local-tooling.json'));
+    }
+
+    /**
+     * Reads tooling settings with a verified image-role inventory
+     *
+     * @return array{stdClass, non-empty-list<string>}
+     */
+    public static function imageConfiguration(string $root): array
+    {
+        // Associative decoding would also accept a JSON object with numeric keys as a list.
+        $configuration = json_decode(Native::read($root.'/etc/local-tooling.json'), flags: JSON_THROW_ON_ERROR);
+        $roles = $configuration->images ?? null;
+        Native::require(
+            $configuration instanceof stdClass && is_array($roles) && $roles !== [],
+            'Expected a non-empty tooling image-role list'
+        );
+        foreach ($roles as $role) {
+            Native::require(
+                is_string($role) && preg_match('/\A[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*\z/', $role) === 1,
+                'Invalid tooling image role'
+            );
+        }
+        Native::require(count(array_unique($roles)) === count($roles), 'Duplicate tooling image roles');
+
+        return [$configuration, $roles];
     }
 
     /**
