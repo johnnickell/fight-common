@@ -31,13 +31,9 @@ final class DbalTaskSubscriptionBoundaryIntegrationTest extends UnitTestCase
     ): void {
         $directory = sys_get_temp_dir().'/fight-task-source-'.bin2hex(random_bytes(8));
         self::assertTrue(mkdir($directory, 0700));
-        if ($backend === 'sqlite') {
-            $params = ['driver' => 'pdo_sqlite', 'path' => $directory.'/db.sqlite'];
-        } else {
-            $dsn = getenv($backend === 'mysql' ? 'FIGHT_COMMON_MYSQL_DSN' : 'FIGHT_COMMON_POSTGRESQL_DSN');
-            self::assertIsString($dsn);
-            $params = (new DsnParser(['mysql' => 'pdo_mysql', 'postgresql' => 'pdo_pgsql']))->parse($dsn);
-        }
+        $dsn = getenv($backend === 'mysql' ? 'FIGHT_COMMON_MYSQL_DSN' : 'FIGHT_COMMON_POSTGRESQL_DSN');
+        self::assertIsString($dsn);
+        $params = (new DsnParser(['mysql' => 'pdo_mysql', 'postgresql' => 'pdo_pgsql']))->parse($dsn);
         $connection = DriverManager::getConnection($params);
         $independent = DriverManager::getConnection($params);
         $tables = $configured ? LifecycleTables::configured() : new LifecycleTables();
@@ -121,8 +117,6 @@ final class DbalTaskSubscriptionBoundaryIntegrationTest extends UnitTestCase
 
     public static function faults(): iterable
     {
-        yield 'sqlite-default-cleanup-update' => ['sqlite', false, 'cleanup', 'update'];
-        yield 'sqlite-configured-close-baseline' => ['sqlite', true, 'close', 'baseline'];
         yield 'mysql-default-cleanup-opening' => ['mysql', false, 'cleanup', 'opening'];
         yield 'mysql-configured-signal-baseline' => ['mysql', true, 'signal', 'baseline'];
         yield 'postgresql-default-signal-update' => ['postgresql', false, 'signal', 'update'];

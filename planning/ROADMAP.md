@@ -25,7 +25,7 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Ready Frontier | [TASK-00330](tasks/00330-TASK.md) | Commit publication diagnostics before advancing the cursor | ready-for-agent | — |
+| Active Work | [TASK-00334](tasks/00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
