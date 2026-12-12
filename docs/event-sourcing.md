@@ -423,7 +423,8 @@ not require that.
 Run projections in a worker that is separate from the command or request that
 appends events. A `Projector` owns one stable name, declares the current event
 payload classes it handles, and performs an idempotent read-model update for
-each delivered `StoredEvent`.
+each delivered `StoredEvent`. A checkpoint records progress; it does not claim work.
+Run one active poller per projector name, or coordinate pollers in the application.
 
 The read-model storage remains application-owned. For example, this writer's
 `upsertIfNewer()` operation must atomically update an order only when the
@@ -535,7 +536,10 @@ Publish committed stored events from a worker that is separate from command
 handling and from projection workers. Give each subscriber pipeline an
 explicit stable publication name. Its `PublicationCursorStore` and failure
 records use that name as durable identity, so independent pipelines can read
-the same `EventStore` without sharing progress.
+the same `EventStore` without sharing progress. A cursor records progress; it does
+not claim work. Run one active poller per publication name, or coordinate
+pollers in the application. Keep subscriber effects safe to repeat when duplicate
+delivery would matter.
 
 Install the cursor and failure schemas independently as deployment steps. The
 logging recorder is composable: it logs a portable failure snapshot first,
