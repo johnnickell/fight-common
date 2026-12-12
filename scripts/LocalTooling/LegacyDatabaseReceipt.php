@@ -73,14 +73,22 @@ final readonly class LegacyDatabaseReceipt
         }
         $path = $options['--receipt'];
         Native::require(
-            is_string($path) && str_starts_with($path, '/'),
+            is_string($path) && str_starts_with($path, '/') && !str_ends_with($path, '/'),
             'Expected --receipt /absolute/path/to/receipt.json'
         );
         $checkout = $root;
         if ($options['--worktree'] !== null) {
-            $checkout = Checkout::resolve($root, $options['--worktree'], removed: true)->path;
+            $checkout = Checkout::resolve(
+                $root,
+                $options['--worktree'],
+                removed: true,
+                retiredLocatorRequired: true
+            )->path;
         }
-        new self($path)->recover($checkout, $root, $options['--docker'] ?? 'docker');
+        // Resolve only the parent so the receipt itself still has to pass the final-link guard.
+        $parent = realpath(dirname($path));
+        Native::require($parent !== false, 'Cannot resolve historical receipt directory');
+        new self(rtrim($parent, '/').'/'.basename($path))->recover($checkout, $root, $options['--docker'] ?? 'docker');
     }
 
     /**
