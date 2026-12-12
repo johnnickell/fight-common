@@ -39,8 +39,13 @@ final readonly class Checkout
     /**
      * Resolves a native Git registration or the exact path of retired source
      */
-    public static function resolve(string $root, ?string $selector, bool $main = false, bool $removed = false): self
-    {
+    public static function resolve(
+        string $root,
+        ?string $selector,
+        bool $main = false,
+        bool $removed = false,
+        bool $retiredLocatorRequired = false
+    ): self {
         Native::require($selector !== '', 'Expected a --worktree selector');
         $registrations = self::registrations($root);
         $primary = $registrations[0];
@@ -70,7 +75,7 @@ final readonly class Checkout
         );
         $project = self::identity($safe, $selector);
         $selection = new self($safe, $selector, $project, null);
-        $selection->locator();
+        $selection->locator($retiredLocatorRequired);
 
         return $selection;
     }
@@ -260,10 +265,15 @@ final readonly class Checkout
      *
      * @return array<mixed>|null
      */
-    private function locator(): ?array
+    private function locator(bool $required = false): ?array
     {
         $locator = $this->state().'/locator.json';
+        if ($required) {
+            Native::require(!is_link($locator), 'Unexpected runtime locator');
+        }
         if (!is_file($locator)) {
+            Native::require(!$required, 'Exact retired checkout locator required');
+
             return null;
         }
         $entry = Native::decode(Native::read($locator));

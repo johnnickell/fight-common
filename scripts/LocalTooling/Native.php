@@ -282,8 +282,9 @@ final class Native
         self::require(!is_link($path), 'Refusing aliased state: '.$path);
         self::directory(dirname($path));
         $temporary = @tempnam(dirname($path), '.'.basename($path).'.');
-        self::require($temporary !== false && dirname($temporary) === dirname($path), 'Cannot stage '.$path);
+        self::require($temporary !== false, 'Cannot stage '.$path);
         try {
+            self::require(dirname($temporary) === dirname($path), 'Cannot stage '.$path);
             self::require(@chmod($temporary, 0600), 'Cannot protect '.$path);
             self::require(@file_put_contents($temporary, $content) === strlen($content), 'Cannot write '.$path);
             if ($beforeReplace !== null) {

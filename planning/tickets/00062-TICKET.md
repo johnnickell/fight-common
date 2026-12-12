@@ -2,7 +2,7 @@
 id: TICKET-00062
 epic: EPIC-00015
 title: Run builds and manage local runtimes without host Python
-status: ready-for-agent
+status: done
 ---
 
 # Run builds and manage local runtimes without host Python
@@ -38,11 +38,12 @@ Demonstrate host PHP selection, explicit bootstrap preparation and reuse, and cl
 | [TASK-00318](../tasks/00318-TASK.md) | Run coding-standard qualification on host PHP with explicit setup | done |
 | [TASK-00319](../tasks/00319-TASK.md) | Run builds and native checkout runtimes on PHP | done |
 | [TASK-00320](../tasks/00320-TASK.md) | Guard delivered worktree removal in PHP | done |
-| [TASK-00321](../tasks/00321-TASK.md) | Recover historical database receipts in PHP | ready-for-agent |
+| [TASK-00321](../tasks/00321-TASK.md) | Recover historical database receipts in PHP | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
 The maintainer approved the requirements under [EPIC-00015](../epics/00015-EPIC.md) and the four-TASK split.
-Host setup, the build and native-runtime cutover, and guarded worktree removal are complete. Historical
-receipt recovery remains open. The Board owns work selection.
+Host setup, the build and native-runtime cutover, guarded worktree removal, and historical receipt
+recovery are complete. Native teardown and supported direct recovery use PHP. The documented manual
+one-receipt fallback still requires Python 3 for a retired creator without a locator. The Board owns work selection.
