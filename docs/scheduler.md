@@ -129,11 +129,15 @@ $scheduler->addJob('cleanup', fn() => $this->isMaintenanceWindow(), $callable);
 
 ## Locking
 
-Each job acquires an exclusive file lock before running, preventing the same job from
-running concurrently across multiple processes. Lock files are written to `$tempDirectory`
-with names derived from the job name (lowercased, special characters stripped):
+Each job takes an exclusive file lock before running. This prevents overlap only between
+processes that lock the same file. Lock files are written to `$tempDirectory` with names
+based on the job name (lowercased, special characters stripped):
 
 - `My Nightly Job!` → `my_nightly_job.lock`
+
+Use separate lock directories for unrelated applications. A lock does not coordinate hosts
+with separate filesystems or record that a scheduled occurrence already ran. If you need
+either guarantee, coordinate runs in the application and make job effects safe to repeat.
 
 If another process holds the lock, the scheduler skips the job and normally logs at `DEBUG`.
 A held lock can instead trigger the [runtime guard](#max-runtime-guard). If the scheduler itself holds
