@@ -10,6 +10,7 @@ use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Fight\Common\Application\EventSourcing\EventPublicationFailure;
 use Fight\Common\Application\EventSourcing\PublicationFailureRecorder;
+use LogicException;
 
 /**
  * Class DbalPublicationFailureRecorder
@@ -32,6 +33,15 @@ final readonly class DbalPublicationFailureRecorder implements PublicationFailur
      */
     public function record(EventPublicationFailure $failure): void
     {
+        if ($this->connection->isTransactionActive()) {
+            throw new LogicException('Nested transactional execution is not supported.');
+        }
+
+        // A lazy DBAL connection would otherwise start an outer transaction on connect.
+        if (!$this->connection->isAutoCommit()) {
+            throw new LogicException('DBAL auto-commit-off transaction composition is not supported.');
+        }
+
         try {
             $this->connection->transactional(function (Connection $connection) use ($failure): void {
                 $platform = $connection->getDatabasePlatform();
@@ -60,18 +70,21 @@ final readonly class DbalPublicationFailureRecorder implements PublicationFailur
                 }
             });
         } catch (UniqueConstraintViolationException $uniqueConstraintViolationException) {
-            // An outer transaction may expose evidence that has not committed yet.
-            if ($this->connection->isTransactionActive() || !$this->hasRecordedDiagnostics($failure)) {
+            if (!$this->hasRecordedDiagnostics($failure)) {
                 throw $uniqueConstraintViolationException;
             }
         }
     }
 
     /**
-     * Checks for the selected failure and a matching handler snapshot after rollback
+     * Checks for a committed failure and a matching handler snapshot after a failed write
      */
     private function hasRecordedDiagnostics(EventPublicationFailure $failure): bool
     {
+        if ($this->connection->isTransactionActive()) {
+            return false;
+        }
+
         $platform = $this->connection->getDatabasePlatform();
         if (
             $platform instanceof SQLitePlatform
