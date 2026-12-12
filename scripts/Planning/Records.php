@@ -22,7 +22,7 @@ final readonly class Records
     /**
      * Constructs Records
      */
-    public function __construct(private string $root)
+    public function __construct(private string $root, private PlanningFiles $files)
     {
     }
 
@@ -65,7 +65,7 @@ final readonly class Records
         $records = [];
         $errors  = [];
         foreach (self::KINDS as $directory => $kind) {
-            foreach (Markdown::paths($this->root.'/planning/'.$directory) as $path) {
+            foreach ($this->files->paths($this->root.'/planning/'.$directory) as $path) {
                 $filename = basename($path);
                 if (str_starts_with($filename, '_') || in_array($filename, ['README.md', 'BOARD.md'], true)) {
                     continue;
@@ -118,7 +118,7 @@ final readonly class Records
                     static fn (array $child): bool => $child['fields']['status'] === 'wontfix'
                 );
                 $status = $allWontfix ? 'wontfix' : 'done';
-                [$header, $body] = Markdown::splitHeader(Markdown::read($path));
+                [$header, $body] = Markdown::splitHeader($this->files->read($path));
                 $header = preg_replace('/^status:[^\n]*$/m', 'status: '.$status, $header, 1);
                 $pending[$path] = "---\n".$header."\n---\n".$body;
                 $fields['status'] = $status;
@@ -141,7 +141,7 @@ final readonly class Records
      */
     private function record(string $path, string $filename, string $kind, array $records): array
     {
-        $fields     = Markdown::frontmatter($path);
+        $fields     = Markdown::frontmatter($this->files->read($path));
         $identifier = $fields['id'] ?? '';
         if (preg_match('/^'.$kind.'-(\d{5})$/uD', $identifier, $matches) !== 1) {
             throw new UnexpectedValueException('invalid '.$kind.' identifier: '.$identifier);

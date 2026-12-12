@@ -69,7 +69,7 @@ case "${mode}" in
         run_docs "${PYTHON_IMAGE}" sh -exc '
             php scripts/generate_identity_assets.php --check
             php scripts/validate_identity_assets.php docs/assets/identity
-            python scripts/validate_readme.py .
+            php scripts/validate_readme.php .
             rm -rf site
             mkdocs build --strict --site-dir site
             php scripts/validate_docs_artifact.php site

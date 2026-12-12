@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 use Fight\Common\Tooling\Planning\PlanningCheck;
 
-require __DIR__.'/Planning/Markdown.php';
-require __DIR__.'/Planning/Records.php';
-require __DIR__.'/Planning/Wayfinder.php';
-require __DIR__.'/Planning/Views.php';
-require __DIR__.'/Planning/PlanningCheck.php';
+require __DIR__.'/Planning/bootstrap.php';
 
 try {
     exit(new PlanningCheck(dirname(__DIR__))->run(($argv[1] ?? '') === '--write'));
