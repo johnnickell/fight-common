@@ -40,12 +40,13 @@ final readonly class Checkout
     /**
      * Reads tooling settings with a well-formed image-role list
      *
-     * @return array{stdClass, non-empty-list<string>}
+     * @return array{stdClass, non-empty-list<string>, string}
      */
     public static function imageConfiguration(string $root): array
     {
         // Associative decoding would also accept a JSON object with numeric keys as a list.
-        $configuration = self::configurationObject($root);
+        $source = Native::read($root.'/etc/local-tooling.json');
+        $configuration = self::configurationObject($source);
         $roles = $configuration->images ?? null;
         Native::require(is_array($roles) && $roles !== [], 'Expected a non-empty tooling image-role list');
         foreach ($roles as $role) {
@@ -56,7 +57,7 @@ final readonly class Checkout
         }
         Native::require(count(array_unique($roles)) === count($roles), 'Duplicate tooling image roles');
 
-        return [$configuration, $roles];
+        return [$configuration, $roles, $source];
     }
 
     /**
@@ -250,7 +251,7 @@ final readonly class Checkout
     {
         Native::require(is_dir($this->path), 'Selected source is absent');
         $this->guardMutableTrees();
-        $config = self::configurationObject($root);
+        $config = self::configurationObject(Native::read($root.'/etc/local-tooling.json'));
         [$command, $environment] = self::composeInput($this->path, $this->project, $config, $this->isolated());
         $model = Native::query([...$command, 'config', '--format=json'], $this->path, $environment);
         $override = $this->override($model, $config->mount_git ?? true);
@@ -277,9 +278,9 @@ final readonly class Checkout
     /**
      * Reads settings without losing the distinction between objects and lists
      */
-    private static function configurationObject(string $root): stdClass
+    private static function configurationObject(string $source): stdClass
     {
-        $config = json_decode(Native::read($root.'/etc/local-tooling.json'), flags: JSON_THROW_ON_ERROR);
+        $config = json_decode($source, flags: JSON_THROW_ON_ERROR);
         Native::require($config instanceof stdClass, 'Expected a tooling configuration object');
 
         return $config;

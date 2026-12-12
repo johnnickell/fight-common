@@ -21,30 +21,27 @@ final class ReleaseWorkspace
             Native::physical($path) === $path && is_file($path),
             'Expected export-local tooling configuration'
         );
-        [$configuration, $roles] = Checkout::imageConfiguration($root);
+        [$configuration, $roles, $source] = Checkout::imageConfiguration($root);
         Native::require(
             is_string($configuration->project ?? null)
                 && preg_match('/^[a-z0-9][a-z0-9_-]*$/D', $configuration->project) === 1,
             'Invalid export tooling configuration project'
         );
+        $project = self::project($root);
+        $content = self::replaceProject($source, $project);
         $roles = self::verifyImageRoles($root, $configuration, $roles);
         $binding = self::bindingPath($root);
         Native::require(!file_exists($binding), 'Release image roles are already bound');
         $permissions = @fileperms($path);
         Native::require($permissions !== false, 'Cannot read tooling configuration permissions');
-        $configuration->project = self::project($root);
-        $content = json_encode(
-            $configuration,
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_PRESERVE_ZERO_FRACTION
-        );
         Native::privateFile($binding, self::roleBinding($root, $roles));
-        Native::privateFile($path, $content.PHP_EOL, static function (string $temporary) use ($permissions): void {
+        Native::privateFile($path, $content, static function (string $temporary) use ($permissions): void {
             Native::require(
                 @chmod($temporary, $permissions & 0777),
                 'Cannot preserve tooling configuration permissions'
             );
         });
-        printf("%s\t%s\n", $root, $configuration->project);
+        printf("%s\t%s\n", $root, $project);
     }
 
     /**
@@ -168,6 +165,34 @@ final class ReleaseWorkspace
         );
 
         return $checkout;
+    }
+
+    /**
+     * Replaces only the unique top-level project value in validated JSON
+     */
+    private static function replaceProject(string $source, string $project): string
+    {
+        // Only strings and structural tokens are needed; re-encoding JSON can round unrelated numbers.
+        $count = preg_match_all('~"(?:[^"\\\\]++|\\\\.)*+"|[{}\[\]:]~s', $source, $tokens, PREG_OFFSET_CAPTURE);
+        Native::require($count !== false, 'Cannot locate export tooling configuration project');
+        $depth = 0;
+        $value = null;
+        foreach ($tokens[0] as $index => [$token]) {
+            if ($token === '{' || $token === '[') {
+                ++$depth;
+            } elseif ($token === '}' || $token === ']') {
+                --$depth;
+            } elseif (
+                $token === ':' && $depth === 1
+                && json_decode($tokens[0][$index - 1][0], flags: JSON_THROW_ON_ERROR) === 'project'
+            ) {
+                Native::require($value === null, 'Ambiguous export tooling configuration project');
+                $value = $tokens[0][$index + 1];
+            }
+        }
+        Native::require($value !== null && str_starts_with($value[0], '"'), 'Cannot locate export project value');
+
+        return substr_replace($source, Native::encode($project), $value[1], strlen($value[0]));
     }
 
     /**
