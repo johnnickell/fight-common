@@ -19,8 +19,12 @@ finalizing the handoff. These checks are snapshots: they do not lock the checkou
 between checks. Certification creates one Git archive from the recorded commit using only attributes committed
 in that candidate, not local repository, user, or system attributes.
 If the isolated export fails, certification stops before the product gate or packaging. The certifier extracts
-the same archive into separate product and package staging directories. In the product export it runs the
-complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
+the same archive into separate product and package staging directories. The certifier uses host PHP to set the
+product export's private Compose project before preparing images or dependencies. It verifies that the project's
+native resources are gone before removing temporary source. Use compatible host PHP or the explicitly prepared
+[bootstrap](../docs/engineering/LOCAL_TOOLING.md). Handoff placement also uses host PHP; certification does not
+require host Python.
+In the product export the certifier runs the complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
 resolves and installs the root dependencies, including development packages, for the candidate's constraints
 and PHP platform. The library checkout does not need a root lockfile. The certificate covers only the recorded
 resolution: it supplies no minimum-version test result or proof for consumers pinned to other versions.
@@ -33,12 +37,25 @@ resolves and installs that archive with `--no-dev` into an isolated consumer wit
 one installed-consumer behavior probe, and compares the installed package surface with
 `compatibility/manifest.json`.
 
-On success it writes the archive, `certification.json`, `composer.lock`, and `product-gate.log` beneath
+The certifier saves the archive, `certification.json`, `composer.lock`, and `product-gate.log` beneath
 `.runs/handoffs/release-<version>-<full-commit>/`. The record includes the candidate commit, command outcomes
 and output digests, the lockfile digest and exact resolved package versions (including development packages),
 the archive digest, installed-consumer and package-surface results, and the immutable starter-receipt references
 accepted by T-00075. If two runs reach final placement for the same version and commit, only one can
-install the handoff. The other stops without changing the existing handoff or reporting success.
+install the handoff. The other stops without changing the existing handoff or reporting success. The certifier
+prints `Certified` and exits zero only after both placement and cleanup succeed.
+
+### Recover from incomplete cleanup
+
+If the command reports `handoff saved` and `cleanup incomplete`, it exits nonzero. Inspect the reported
+`certification.json` in the saved handoff and confirm its version, commit, and evidence before relying on it.
+Keep the handoff in place. Use the reported workspace path and its `build-project.tsv`, if still present, to
+identify the disposable export and its exact Compose project. Reconcile the remaining files, resources, and
+any consumers before retrying. Retire only resources whose ownership and cleanup safety you can prove; if
+that is unclear, retain them and resolve the hold with the maintainer. Do not rerun certification to clean up:
+it will reject the existing handoff rather than replace it.
+
+### Record compatibility
 
 The `fight-common.release-certification/v3` record stores one resolution under `dependency_versions`, with
 `lock_sha256` and `packages`. Earlier three-lane records remain readable as issued: `dependency_versions`

@@ -1,15 +1,17 @@
 # Local Docker, worktrees and build evidence
 
 Use these commands with Git, Docker with native Compose v2 `!override` support, and the normal dependency
-access. Build, quality, docs and native runtime commands also need host PHP CLI 8.5 or newer with `pcntl`
-and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
+access. Build, quality, docs, native runtime and release commands also need host PHP CLI 8.5 or
+newer with `pcntl` and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
 explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands never download PHP.
 
 `runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
 needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
-GitHub CLI for read-only PR verification. Host Python 3 is still needed for archive planning, release
-certification, and the [explicit fallback for retired database receipts without a locator](#fallback-for-a-retired-creator-without-a-locator).
-Ordinary `down` and PHP direct recovery do not use Python.
+GitHub CLI for read-only PR verification. Normal develop commands do not require host Python. MkDocs and
+Python-Markdown run in the docs image. Install host Python 3 only if you need the
+[explicit fallback for a retired database receipt without a locator](#fallback-for-a-retired-creator-without-a-locator)
+or you are following [older 1.4 maintenance tooling](../maintenance-tooling.md). Ordinary `down` and PHP direct
+recovery do not use Python.
 
 ## Select the checkout
 
@@ -227,7 +229,8 @@ For Common alone, finish with `./bin/down --worktree "$PWD"` from the isolated c
 those contracts change. `scripts/LocalTooling` owns host build, native runtime and guarded worktree removal.
 [TASK-00320](../../planning/tasks/00320-TASK.md) ports the guarded removal checks originally adopted from
 Fight Agent OS `scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5`.
-`scripts/local_tooling` still supplies release inventory helpers; `bin/release` owns those callers.
+`bin/release` uses the exported candidate's host PHP helper for workspace setup and guarded cleanup, and the
+original checkout's host PHP helper for handoff placement. See [release recovery](../../release/README.md#recover-from-incomplete-cleanup).
 No private-path dependency, symlink or automatic synchronization is installed.
 Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
 

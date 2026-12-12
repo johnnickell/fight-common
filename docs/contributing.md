@@ -58,6 +58,13 @@ staged. Removing a worktree or other run material is a separate cleanup action.
 
 ## Implement and verify
 
+Use Git, Docker with Compose v2 and compatible host PHP. The
+[local tooling guide](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md)
+lists the exact PHP requirements and the explicit bootstrap if your PHP does not qualify. Do not install host
+Python for normal develop commands. MkDocs and Python-Markdown run in the docs image; the
+[Python inventory](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/PYTHON_INVENTORY.md)
+explains the manual legacy receipt exception.
+
 Production tests cover owned production code and meaningful behavior. Every PHPUnit class extends
 `Fight\Test\Common\TestCase\UnitTestCase` and carries explicit coverage metadata. Direct unit tests use
 `#[CoversClass]`; `#[CoversNothing]` is reserved for qualifying integration or product-journey tests and cannot
@@ -102,10 +109,10 @@ The canonical pre-submit gate is:
 ./bin/build
 ```
 
-It validates planning freshly and prepares dependencies with `composer update` on every invocation. It can
-reuse a verified successful application receipt only when source, dependencies, instructions, runtime,
-owned fixture data, artifacts and original evidence still match. Use `./bin/build --force` for deliberate fresh
-execution. See `docs/engineering/LOCAL_TOOLING.md` in the source checkout for startup and guarded teardown.
+It validates planning freshly on every invocation. It prepares dependencies with `composer update` on a
+cache miss, not on a verified application receipt hit. Reuse requires matching source, dependencies,
+instructions, runtime, fixture data, artifacts and original evidence. Use `./bin/build --force` for deliberate
+fresh execution. See the local tooling guide for startup and guarded teardown.
 
 On a cache miss the complete gate validates the documentation artifact and runs Composer validation, syntax
 checks, PHPCS, PHPStan, Deptrac, Rector's dry run, direct unit tests with exact statement coverage, integration
@@ -121,16 +128,8 @@ behavior, including libraries and executable instructions; it is not replaced by
 owns the later push and PR creation. Installed shared skills use the repository's
 `planning/agents/shared-workflows.md` binding; automation is optional for contributors.
 
-To enable the tracked pre-commit gate:
-
-```bash
-git config core.hooksPath .githooks
-```
-
-The hook runs `./bin/build`. If it fails or is interrupted, diagnose the cause and run it again to completion.
-Never use `git commit --no-verify`, disable, or otherwise bypass the hook merely because the gate is slow,
-interrupted, or inconvenient. An exception requires explicit authorization for that exact commit and leaves
-delivery unverified.
+Run the gate explicitly before committing. This checkout no longer ships a tracked pre-commit hook.
+If you have an existing local hook, let it complete; do not bypass it because the gate is slow or interrupted.
 
 ## Refresh build runtimes and TLS trust
 
@@ -142,9 +141,10 @@ cannot patch a consumer's web-serving PHP: its operator must urgently upgrade th
 Common's CLI verification is not a consumer deployment or proof of web-runtime safety.
 
 The documentation base is deliberately digest-pinned. `--pull` retrieves that digest; it **cannot** advance the
-pin. When maintaining trust inputs, inspect the official Python 3.13 image manifest, update both its version
-and digest in `etc/docker/python/Dockerfile`, and update the default local tag in `bin/docs`. Check the actual
-OS bundle and pip-vendored certifi before using that base to retrieve packages. For the
+pin. When maintaining trust inputs, inspect the official Python 3.13 image manifest and update both its version
+and digest in `etc/docker/python/Dockerfile`. `bin/docs` gets its default image tag from the selected checkout's
+runtime, not the Python version. Update the version in the manual example tags below when moving the pin.
+Check the actual OS bundle and pip-vendored certifi before using that base to retrieve packages. For the
 [emSign incident](https://discuss.python.org/t/information-for-python-users-regarding-emudhra-emsign-ca-certificate-security-incident/109576),
 certifi must be at least 2026.10.19 and pip at least 26.2.2; updating top-level certifi does not repair pip's
 separate vendor bundle. Keep unrelated documentation dependencies pinned.

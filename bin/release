@@ -7,6 +7,7 @@ DOCKER_BIN="${DOCKER_BIN:-docker}"
 GIT_BIN="${GIT_BIN:-git}"
 PHP_IMAGE="${FIGHT_COMMON_PHP_IMAGE:-}"
 WORKSPACE=''
+HANDOFF_SAVED=0
 COMMAND_OUTCOMES_PATH=''
 BUILD_ROOT=''
 
@@ -66,30 +67,7 @@ cleanup() {
     local cleanup_status=0
     # Prove the export's native project is absent before deleting its source bind.
     if [[ -n "${BUILD_ROOT}" ]]; then
-        if ! (cd "${BUILD_ROOT}" && ./bin/down --worktree "${BUILD_ROOT}"); then
-            cleanup_status=1
-        elif ! python3 -B - "${BUILD_ROOT}" <<'PY'
-import hashlib
-from pathlib import Path
-import sys
-root = Path(sys.argv[1]).resolve()
-sys.path.insert(0, str(root / 'scripts'))
-from local_tooling import runtime
-from local_tooling.resources import native_ids, require, run
-project = runtime.selected(root, str(root))[2]
-require(project == 'fight-common-release-' + hashlib.sha256(str(root).encode()).hexdigest()[:16],
-        'Release build project identity changed; retain source')
-runtime.guard(root, root, project)
-for volume in native_ids(root, 'volumes', project):
-    runtime.guard(root, root, project)
-    run(['docker', 'volume', 'rm', volume], root)
-for tag in sorted(runtime.image_tags(root, project)):
-    runtime.guard(root, root, project)
-    run(['docker', 'image', 'rm', tag], root)
-require(not any(native_ids(root, kind, project) for kind in ('containers', 'networks', 'volumes'))
-        and not runtime.image_tags(root, project), 'Release native retirement incomplete; retain source')
-PY
-        then
+        if ! (cd "${BUILD_ROOT}" && ./bin/host-php --local-tooling scripts/release-workspace.php cleanup); then
             cleanup_status=1
         fi
     fi
@@ -97,11 +75,17 @@ PY
         if [[ -n "${WORKSPACE}" && -d "${WORKSPACE}" ]]; then
             find "${WORKSPACE}" -depth -delete || cleanup_status=1
         fi
-    else
-        printf 'bin/release: native cleanup incomplete; source and evidence retained at %s\n' "${WORKSPACE}" >&2
     fi
-    if (( intended_status == 0 && cleanup_status != 0 )); then
-        intended_status=1
+    if (( cleanup_status != 0 )); then
+        printf 'bin/release: cleanup incomplete; inspect the retained workspace at %s\n' "${WORKSPACE}" >&2
+        if (( HANDOFF_SAVED == 1 )); then
+            printf 'bin/release: handoff saved at %s\n' "${HANDOFF_DIR}/certification.json" >&2
+        fi
+        if (( intended_status == 0 )); then
+            intended_status=1
+        fi
+    elif (( intended_status == 0 && HANDOFF_SAVED == 1 )); then
+        printf 'Certified %s at %s\nEvidence: %s/certification.json\n' "${VERSION}" "${COMMIT}" "${HANDOFF_DIR}"
     fi
     exit "${intended_status}"
 }
@@ -201,18 +185,8 @@ prepare_candidate_archive
 export_candidate "${PRODUCT_ROOT}"
 export_candidate "${ARCHIVE_ROOT}"
 # Only the native project name varies from the exact archived candidate.
-python3 - "${PRODUCT_ROOT}" > "${WORKSPACE}/build-project.tsv" <<'PY'
-import hashlib
-import json
-from pathlib import Path
-import sys
-root = Path(sys.argv[1]).resolve()
-path = root / 'etc/local-tooling.json'
-config = json.loads(path.read_text())
-config['project'] = 'fight-common-release-' + hashlib.sha256(str(root).encode()).hexdigest()[:16]
-path.write_text(json.dumps(config, indent=2) + '\n')
-print(str(root) + '\t' + config['project'])
-PY
+(cd "${PRODUCT_ROOT}" && ./bin/host-php --local-tooling scripts/release-workspace.php setup) \
+    > "${WORKSPACE}/build-project.tsv"
 BUILD_ROOT="${PRODUCT_ROOT}"
 run_step 'product-gate' './bin/build --force' \
     "${BUILD_ROOT}" "${WORKSPACE}/product-gate.log" ./bin/build --force
@@ -341,34 +315,6 @@ if [[ "${CURRENT_COMMIT}" != "${COMMIT}" ]]; then
     exit 4
 fi
 '
-python3 - "${STAGED_HANDOFF}" "${HANDOFF_DIR}" "${BASH}" "${GIT_BIN}" "${COMMIT}" "${CHECKOUT_GUARD}" <<'PY'
-import fcntl
-import os
-import shutil
-import subprocess
-import sys
-import tempfile
-
-staged, destination, bash, git, commit, checkout_guard = sys.argv[1:]
-parent = os.path.dirname(destination)
-try:
-    # Lock the parent through check and rename without leaving a lock file behind.
-    directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        fcntl.flock(directory, fcntl.LOCK_EX)
-        if os.path.lexists(destination):
-            sys.exit(f'bin/release: certification handoff already exists: {destination}')
-        # Stage on the destination filesystem so the final rename cannot become a copy.
-        with tempfile.TemporaryDirectory(prefix='.certification-', dir=parent) as transfer:
-            ready = os.path.join(transfer, 'handoff')
-            shutil.move(staged, ready)
-            guard = subprocess.run([bash, '-euo', 'pipefail', '-c', checkout_guard, 'bin/release', git, commit])
-            if guard.returncode != 0:
-                sys.exit(guard.returncode)
-            os.rename(ready, destination)
-    finally:
-        os.close(directory)
-except OSError as error:
-    sys.exit(f'bin/release: cannot place certification handoff at {destination}: {error}')
-PY
-printf 'Certified %s at %s\nEvidence: %s/certification.json\n' "${VERSION}" "${COMMIT}" "${HANDOFF_DIR}"
+./bin/host-php --local-tooling scripts/release-handoff.php \
+    "${STAGED_HANDOFF}" "${HANDOFF_DIR}" "${BASH}" "${GIT_BIN}" "${COMMIT}" "${CHECKOUT_GUARD}"
+HANDOFF_SAVED=1
