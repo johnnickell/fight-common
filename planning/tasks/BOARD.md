@@ -21,7 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Active Work | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | in-progress | — |
+| Ready Frontier | [TASK-00330](00330-TASK.md) | Commit publication diagnostics before advancing the cursor | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -34,7 +34,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -170,6 +170,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00327](00327-TASK.md) | Verify the Python cutover across maintainer tooling | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #468](https://github.com/johnnickell/fight-common/pull/468) |
 | — | [TASK-00329](00329-TASK.md) | Integrate the published v1.5.3 baseline into develop | — (standalone chore) | done | — | [PR #467](https://github.com/johnnickell/fight-common/pull/467) |
 | — | [TASK-00333](00333-TASK.md) | Finalize release handoff without host Python or premature success | [TICKET-00064 — Preserve release certification while removing its host Python helpers](../tickets/00064-TICKET.md) | done | — | [PR #466](https://github.com/johnnickell/fight-common/pull/466) |
+| — | [TASK-00334](00334-TASK.md) | Replace flaky SQLite MCP subscription checks with deterministic tests | — (standalone bug) | done | — | — |
 <!-- /planning:board -->
 
 ## Wayfinder
