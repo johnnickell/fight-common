@@ -39,6 +39,16 @@ failed jobs with 2.0; do not point v1.5.3 workers at them. Switch producers and 
 with no incompatible jobs. Keep the widened columns; narrowing is unnecessary for the old format and can lose
 data. Common does not convert jobs, alter queue tables or undo handler effects.
 
+## Event publication worker wiring (all databases)
+
+Before restarting 2.0 publishers on any supported database, check the DBAL connection passed to
+`DbalPublicationFailureRecorder`. It must have auto-commit enabled and no active transaction when the
+recorder is called. Check both the connection configuration and any transaction wrapper around the worker.
+If the caller needs its own transaction, wire a separate idle, auto-commit DBAL connection for the recorder.
+Do not commit or roll back caller work to make the recorder run. If either check fails, 2.0 rejects the call
+before writing diagnostics, and the runner leaves the publication cursor unchanged. Verify in staging that
+failure diagnostics commit before the cursor advances. See [polling and diagnostics](docs/event-sourcing.md#poll-and-diagnose).
+
 ## Oracle MySQL Event Sourcing identity migration
 
 On Oracle MySQL, the DBAL Event Store, publication cursor, publication failure recorder and projection checkpoint
@@ -83,9 +93,16 @@ Before switching, identify writers using non-default precision, reconcile in-fli
 inputs and committed state, and back up retained rows. Do not round a retry to make an old digest match or assume
 an accepted no-op proves the original inputs were identical. Common does not regenerate old digests or restore
 lost digits. A rollback with unchanged rows and the original writer settings avoids introducing 2.0 digests to
-1.x. After 2.0 writes, v1.5.3 can read the same storage format, but non-default precision can round subsequent
-writes or change retry comparisons. Rehearse with the intended settings and reconcile retained work before
-resuming; replacing rows from a backup would discard changes since that backup.
+1.x. After 2.0 writes, the storage format is unchanged, but v1.5.3 re-encodes retained input using the reader's
+`serialize_precision` when loading a Task. Some settings can push a near-limit input over the 32,768-byte cap,
+so an old worker can fail to load a Task that 2.0 saved successfully. This read failure is separate from retry
+conflicts or rounding on subsequent writes.
+
+Before restarting v1.5.3 workers, check the effective `serialize_precision` in the old worker processes, not
+just in a shell. In a disposable copy of retained data, use the intended v1.5.3 worker configuration to load
+representative Tasks saved by 2.0, including near-limit inputs with floating-point numbers. If any fail to load,
+keep the old workers stopped and reconcile the affected rows and retry state before proceeding. Do not truncate
+inputs or restore a backup blindly: restoring older rows would discard changes made since that backup.
 
 ## MCP
 
