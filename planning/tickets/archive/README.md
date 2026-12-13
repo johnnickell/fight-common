@@ -65,4 +65,8 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TICKET-00058](00058-TICKET.md) | Replace project context with a concise glossary | done | [EPIC-00014](../../epics/archive/00014-EPIC.md) |
 | [TICKET-00059](00059-TICKET.md) | Retire Python wherever practical | done | [EPIC-00014](../../epics/archive/00014-EPIC.md) |
 | [TICKET-00060](00060-TICKET.md) | Provide the v1.5.1 to v2.0.0 upgrade path | done | [EPIC-00014](../../epics/archive/00014-EPIC.md) |
+| [TICKET-00061](00061-TICKET.md) | Run planning and archive offline in PHP | done | [EPIC-00015](../../epics/archive/00015-EPIC.md) |
+| [TICKET-00062](00062-TICKET.md) | Run builds and manage local runtimes without host Python | done | [EPIC-00015](../../epics/archive/00015-EPIC.md) |
+| [TICKET-00063](00063-TICKET.md) | Validate docs and identity assets with PHP | done | [EPIC-00015](../../epics/archive/00015-EPIC.md) |
+| [TICKET-00064](00064-TICKET.md) | Preserve release certification while removing its host Python helpers | done | [EPIC-00015](../../epics/archive/00015-EPIC.md) |
 <!-- /planning:records -->

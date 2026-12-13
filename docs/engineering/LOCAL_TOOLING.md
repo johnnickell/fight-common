@@ -66,7 +66,7 @@ if it finds a defect. The Pages workflow validator uses the same PHP CLI and Deb
 package. These checks need neither Composer nor a separate PHP service. MkDocs and the Markdown renderer
 run in the docs image. Offline planning and receipt verification run on the host.
 
-For the host tooling migration ([TASK-00319](../../planning/tasks/00319-TASK.md)), keep the docs handoff:
+For the host tooling migration ([TASK-00319](../../planning/tasks/archive/00319-TASK.md)), keep the docs handoff:
 `bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker
 protocol before runtime fingerprinting. `bin/docs --validate-prepared` runs validation with that image and
 no rebuild, through `--build-phase docs-validation` and `scripts/build-step.sh`, which preserves the exit
@@ -227,7 +227,7 @@ For Common alone, finish with `./bin/down --worktree "$PWD"` from the isolated c
 
 `etc/local-tooling.json` binds the local service set, gate, artifact paths and runtime probes. Update it whenever
 those contracts change. `scripts/LocalTooling` owns host build, native runtime and guarded worktree removal.
-[TASK-00320](../../planning/tasks/00320-TASK.md) ports the guarded removal checks originally adopted from
+[TASK-00320](../../planning/tasks/archive/00320-TASK.md) ports the guarded removal checks originally adopted from
 Fight Agent OS `scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5`.
 `bin/release` uses the exported candidate's host PHP helper for workspace setup and guarded cleanup, and the
 original checkout's host PHP helper for handoff placement. See [release recovery](../../release/README.md#recover-from-incomplete-cleanup).
