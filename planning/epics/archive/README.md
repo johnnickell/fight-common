@@ -19,4 +19,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [EPIC-00012](00012-EPIC.md) | Generic MCP Tasks | done | — |
 | [EPIC-00013](00013-EPIC.md) | Make all Common-owned table names configurable | done | — |
 | [EPIC-00014](00014-EPIC.md) | Fight Common 2.0 readiness | done | — |
+| [EPIC-00015](00015-EPIC.md) | Migrate Fight Common tooling from Python to PHP | done | — |
 <!-- /planning:records -->

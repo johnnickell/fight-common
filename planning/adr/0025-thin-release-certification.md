@@ -11,7 +11,7 @@ verification-only command for a clean checkout and binds its result to the exact
 preparation, packaging state machines, effect ledgers, fake Git/GitHub/Packagist/signing boundaries, crash controls,
 and fixture-driven simulated outcomes are retired.
 
-[TASK-00249](../tasks/00249-TASK.md) replaces the original baseline, latest-compatible, and lowest-compatible
+[TASK-00249](../tasks/archive/00249-TASK.md) replaces the original baseline, latest-compatible, and lowest-compatible
 product gates with one full build in a clean export of the candidate commit. The build's ordinary
 `composer update` resolves and installs dependencies once from the candidate's constraints and PHP platform.
 Fight Common does not commit a root `composer.lock`. The certificate covers the recorded resolution only;
