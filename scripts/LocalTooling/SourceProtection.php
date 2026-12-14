@@ -178,19 +178,36 @@ final readonly class SourceProtection
         // Keep the configured identity: root without ptrace can see less of /proc.
         // Return only status, never private process arguments or descriptors.
         $script = <<<'SH'
-[ -r "/proc/$$/maps" ] || exit 2
+target=$1
+[ -d "$target" ] && [ "$target" -ef "$target" ] && [ -r "/proc/$$/maps" ] || exit 2
 for process in /proc/[0-9]*; do
     [ "$process" = "/proc/$$" ] && continue
     [ -d "$process" ] || continue
-    [ -r "$process/cmdline" ] && [ -r "$process/maps" ] && [ -r "$process/fd" ] || exit 2
-    grep -F -q -- "$1" "$process/cmdline" "$process/maps"
+    [ -r "$process/cmdline" ] && [ -r "$process/maps" ] && [ -L "$process/cwd" ] || exit 2
+    [ -r "$process/fd" ] && [ -x "$process/fd" ] || exit 2
+    grep -F -q -- "$target" "$process/cmdline" "$process/maps"
     status=$?
     [ "$status" -eq 0 ] && exit 3
     [ "$status" -eq 1 ] || exit 2
     for descriptor in "$process/cwd" "$process/exe" "$process"/fd/*; do
         [ -L "$descriptor" ] || continue
-        value=$(readlink "$descriptor") || { [ ! -L "$descriptor" ] && continue; exit 2; }
-        case "$value" in "$1"|"$1"/*) exit 3 ;; esac
+        value=$(readlink -n "$descriptor" && printf '.') || exit 2
+        value=${value%.}
+        case "$value" in
+            "$target"|"$target"/*) exit 3 ;;
+            pipe:\[*\]|socket:\[*\]|anon_inode:*) continue ;;
+            /*) ;;
+            *) exit 2 ;;
+        esac
+        # A bind can keep alternate spellings in /proc. Resolve them in the guest, not by folding case.
+        [ "$descriptor" -ef "$value" ] || exit 2
+        while :; do
+            [ "$value" -ef "$target" ] && exit 3
+            [ "$value" = / ] && break
+            value=${value%/*}
+            value=${value:-/}
+            [ -d "$value" ] || exit 2
+        done
     done
 done
 SH;
