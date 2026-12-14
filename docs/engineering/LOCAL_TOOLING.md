@@ -205,7 +205,8 @@ the canonical safe checkout:
 ```
 
 Save the outcome outside the disposable source, runtime (including `output/`) and legacy Compose scratch.
-A symlink resolving into any of those trees does not qualify. After down, finish checks the exact live PR,
+Pass the file's canonical absolute path, with no symlink components. A link into or through disposable output
+can stop working during retirement, even if the file itself survives. After down, finish checks the exact live PR,
 ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective

@@ -17,7 +17,7 @@ final readonly class Publication
     }
 
     /**
-     * Rejects outcome paths inside any tree that teardown or retirement can modify
+     * Requires a canonical outcome path outside trees that teardown or retirement can modify
      */
     public function checkOutcomeLocation(Checkout $checkout, bool $required = false): void
     {
@@ -30,6 +30,11 @@ final readonly class Publication
         if ($outcome === false) {
             return;
         }
+        // The resolved file may survive while a symlink used by the caller is removed.
+        Native::require(
+            $outcome === $this->outcome,
+            'Record final outcomes outside disposable trees using a canonical absolute path'
+        );
         foreach ([$checkout->path, $checkout->state(), $checkout->legacyCache()] as $tree) {
             Native::require(!Native::contains($tree, $outcome), 'Record final outcomes outside disposable trees first');
         }
