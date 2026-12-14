@@ -43,13 +43,10 @@ git pull --ff-only
 git switch -c feature/task-NNNNN-short-description
 ```
 
-For coordinated or concurrent work, create a linked source checkout under the canonical base repository's
-`.runs/worktrees/` directory. Run this example from that base checkout:
-
-```bash
-git worktree add -b feature/task-NNNNN-short-description \
-  .runs/worktrees/fight-common-short-description develop
-```
+For coordinated or concurrent work, follow the
+[local worktree layout](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
+Reuse the TASK's exact registered checkout if it has one. Otherwise allocate a sibling worktree outside the
+main checkout. Leave existing legacy worktrees in place until normal retirement.
 
 Run every command from the selected checkout. Keep investigation notes in `.runs/notes/`, reusable local handoffs
 in `.runs/handoffs/`, canonical independent reports in the base worktree's `.runs/reviews/<TASK-ID>/review.md`,

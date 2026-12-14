@@ -52,15 +52,14 @@ final readonly class WorktreeRemoval
         $checkout = $this->checkout;
         Native::require($root === $checkout->safe, 'Run source removal from canonical safe checkout');
         Native::require($checkout->isolated(), 'Main checkout is never disposable');
+        // Even down can overwrite an outcome stored at a generated configuration path.
+        $this->publication?->checkOutcomeLocation($checkout);
         $this->teardown();
 
         $entry = $checkout->registration ?? $checkout->locatedRegistration();
         if ($entry === null) {
-            Native::require(
-                !file_exists($checkout->state()) && !file_exists($checkout->legacyCache()),
-                'Unlocated generated configuration remains; inspect exact state, never infer retirement'
-            );
             $this->checkAbsent('');
+            $this->removeEmptyState();
             $this->report(['already_absent' => true], 'not_observed');
 
             return;
@@ -115,6 +114,7 @@ final readonly class WorktreeRemoval
         $this->checkHooks($present);
         $this->checkSource($present, $branch, $ref);
         $protection->checkConsumers();
+        $this->publication?->checkOutcomeLocation($checkout);
         $outcome = $this->removeNative($present, $branch);
         $this->complete($branch, $ref, $outcome);
     }
@@ -325,6 +325,7 @@ final readonly class WorktreeRemoval
         $retained = $branchOutcome === 'retained_unmerged' ? $this->expectedOid : null;
         $this->checkAbsent($branch);
         Native::require($this->refOid($ref) === ($retained ?? ''), 'Worktrunk ref postcondition changed');
+        $this->publication?->checkOutcomeLocation($this->checkout);
         $this->teardown();
         $this->checkAbsent($branch);
         Native::require($this->refOid($ref) === ($retained ?? ''), 'Worktrunk ref postcondition changed');
@@ -349,6 +350,30 @@ final readonly class WorktreeRemoval
                 'Source or ref has a registered owner; inspect actual outcome, never force'
             );
         }
+    }
+
+    /**
+     * Removes an empty terminal directory after the native absence check in down
+     */
+    private function removeEmptyState(): void
+    {
+        $checkout = $this->checkout;
+        $state = $checkout->state();
+        if ($checkout->emptyRetiredState()) {
+            $protection = new SourceProtection($checkout);
+            $protection->checkTree($state);
+            $protection->checkConsumers();
+            $this->checkAbsent('');
+            Native::require(
+                $checkout->emptyRetiredState() && @rmdir($state),
+                'Unlocated configuration changed or remains; retain it'
+            );
+        }
+        clearstatcache(true);
+        Native::require(
+            !file_exists($checkout->state()) && !file_exists($checkout->legacyCache()),
+            'Unlocated generated configuration remains; inspect exact state, never infer retirement'
+        );
     }
 
     /**
@@ -386,6 +411,7 @@ final readonly class WorktreeRemoval
         }
         $protection->checkConsumers();
         Native::require($this->checkout->locatedRegistration() === $locator, 'Runtime locator changed before disposal');
+        $this->publication?->checkOutcomeLocation($this->checkout);
         if ($external && file_exists($state.'/output')) {
             Native::require(is_dir($state.'/output') && !is_link($state.'/output'), 'Unexpected runtime output');
             $this->removeOutput($state.'/output');

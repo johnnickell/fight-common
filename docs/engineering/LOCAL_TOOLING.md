@@ -181,8 +181,9 @@ required for this explicitly authorized rollout.
 
 ## Retire Docker before source
 
-The single `bin/runtime finish` command below runs public `bin/down --worktree PATH` first. Repeating it uses
-native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
+The `bin/runtime finish` command below first guards the outcome's location, then runs public
+`bin/down --worktree PATH` before inspecting source for removal. Repeating it uses native Docker inventories;
+unavailable inventory is an error. Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 From a checkout outside the target, check for consumers before disposing of known ignored output:
@@ -203,7 +204,8 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
+Save the outcome outside the disposable source, runtime (including `output/`) and legacy Compose scratch.
+A symlink resolving into any of those trees does not qualify. After down, finish checks the exact live PR,
 ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective
@@ -224,8 +226,10 @@ Finish uses Worktrunk's ordinary source and branch removal checks, without force
 Verify source, registration, local ref, runtime and generated config separately. If Worktrunk reports
 `retained_unmerged`, the exact unchanged local ref remains pending integration; source and runtime can still
 retire. If interrupted after Git removes source, finish again from main with the same arguments and surviving
-locator. Unknown legacy Compose scratch is not removed automatically.
-After successful retirement, repeat using the original absolute path; do not redirect through a surviving ref.
+locator. If an interruption leaves only the exact empty runtime directory after locator removal, finish can
+remove it after checking native absence, the filesystem and consumers. It will not delete nonempty unlocated
+state or unknown legacy Compose scratch. After successful retirement, repeat using the original absolute path;
+do not redirect through a surviving ref.
 
 ## Runtime-free qualification fixtures
 

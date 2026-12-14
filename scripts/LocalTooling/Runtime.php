@@ -158,7 +158,7 @@ final readonly class Runtime
         $this->guard();
         $state = $checkout->state();
         if (
-            !file_exists($state) && $this->absent(onlyDisposable: false)
+            (!file_exists($state) || $checkout->emptyRetiredState()) && $this->absent(onlyDisposable: false)
             && (!$checkout->isolated() || $this->imageTags($root) === [])
         ) {
             echo 'Runtime already absent; shared images and caches retained'.PHP_EOL;

@@ -266,6 +266,20 @@ final readonly class Checkout
     }
 
     /**
+     * Checks for the empty directory left after the final locator unlink
+     */
+    public function emptyRetiredState(): bool
+    {
+        $state = $this->state();
+        $cache = $this->legacyCache();
+
+        return $this->isolated() && $this->registration === null
+            && !file_exists($this->path) && !is_link($this->path)
+            && !file_exists($cache) && !is_link($cache)
+            && is_dir($state) && @scandir($state) === ['.', '..'];
+    }
+
+    /**
      * Returns the legacy Compose scratch slot without moving its contents
      */
     public function legacyCache(): string

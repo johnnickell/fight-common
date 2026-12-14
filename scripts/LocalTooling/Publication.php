@@ -17,16 +17,30 @@ final readonly class Publication
     }
 
     /**
-     * Verifies surviving evidence and the exact live publication for the owned ref
+     * Rejects outcome paths inside any tree that teardown or retirement can modify
      */
-    public function verify(Checkout $checkout, string $oid, ?string $ref): void
+    public function checkOutcomeLocation(Checkout $checkout, bool $required = false): void
     {
         clearstatcache(true);
         $outcome = realpath($this->outcome);
         Native::require(
-            $outcome !== false && is_file($outcome) && !Native::contains($checkout->path, $outcome),
-            'Record final outcomes outside disposable source first'
+            !$required || ($outcome !== false && is_file($outcome)),
+            'Record final outcomes outside disposable trees first'
         );
+        if ($outcome === false) {
+            return;
+        }
+        foreach ([$checkout->path, $checkout->state(), $checkout->legacyCache()] as $tree) {
+            Native::require(!Native::contains($tree, $outcome), 'Record final outcomes outside disposable trees first');
+        }
+    }
+
+    /**
+     * Verifies surviving evidence and the exact live publication for the owned ref
+     */
+    public function verify(Checkout $checkout, string $oid, ?string $ref): void
+    {
+        $this->checkOutcomeLocation($checkout, required: true);
         Native::require($ref !== null, 'Exact owned full remote ref required');
         $safe = $checkout->safe;
         $origin = Native::run(['git', 'remote', 'get-url', 'origin'], $safe, capture: true);
