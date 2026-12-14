@@ -32,6 +32,10 @@ final readonly class SourceProtection
         if ($paths === []) {
             return;
         }
+        $protectedPaths = [];
+        foreach ($paths as $path) {
+            $protectedPaths[$path] = $this->pathIdentities($path);
+        }
         foreach (new Runtime($this->checkout)->containers() as $container) {
             Native::require(is_array($container['Mounts'] ?? null), 'Incomplete container mount inventory');
             foreach ($container['Mounts'] as $mount) {
@@ -43,13 +47,23 @@ final readonly class SourceProtection
                     is_string($mount['Source'] ?? null) && str_starts_with($mount['Source'], '/'),
                     'Incomplete container bind inventory'
                 );
-                $source = Native::physical($mount['Source']);
-                foreach ($paths as $path) {
+                clearstatcache(true);
+                $source = @realpath($mount['Source']);
+                Native::require($source !== false, 'Container bind filesystem identity unavailable');
+                $bind = $this->pathIdentities($source);
+                foreach ($protectedPaths as $path => $protected) {
                     Native::require(
-                        !Native::contains($path, $source),
+                        !Native::contains($path, $source) && !in_array($protected[0], $bind, true),
                         'Checkout or runtime bind dependency remains: '.$path
                     );
-                    if (Native::contains($source, $path)) {
+                    $exactParent = Native::contains($source, $path);
+                    $identityParent = in_array($bind[0], $protected, true);
+                    if ($exactParent || $identityParent) {
+                        // The process probe needs a verified in-container relative path.
+                        Native::require(
+                            $exactParent && $identityParent,
+                            'Cannot project aliased or changed parent bind onto checkout or runtime: '.$path
+                        );
                         $this->checkParentMount($container, $mount, $source, $path);
                     }
                 }
@@ -93,6 +107,27 @@ final readonly class SourceProtection
         if ($batch !== []) {
             $this->checkMacProtections($batch);
         }
+    }
+
+    /**
+     * Returns device and inode identities from the path to the filesystem root
+     *
+     * @phpstan-return non-empty-list<string>
+     */
+    private function pathIdentities(string $path): array
+    {
+        $identities = [];
+        do {
+            clearstatcache(true, $path);
+            $info = @stat($path);
+            Native::require($info !== false, 'Filesystem identity unavailable for bind overlap check');
+            $identities[] = $info['dev'].':'.$info['ino'];
+            $parent = dirname($path);
+            if ($parent === $path) {
+                return $identities;
+            }
+            $path = $parent;
+        } while (true);
     }
 
     /**
