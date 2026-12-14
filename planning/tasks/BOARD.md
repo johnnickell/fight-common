@@ -49,7 +49,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | ready-for-agent | [TASK-00337](00337-TASK.md) | — |
 
 ## Needs Info
 
