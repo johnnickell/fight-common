@@ -158,7 +158,7 @@ final readonly class Runtime
         $this->guard();
         $state = $checkout->state();
         if (
-            !file_exists($state) && $this->absent(onlyDisposable: false)
+            (!file_exists($state) || $checkout->emptyRetiredState()) && $this->absent(onlyDisposable: false)
             && (!$checkout->isolated() || $this->imageTags($root) === [])
         ) {
             echo 'Runtime already absent; shared images and caches retained'.PHP_EOL;
@@ -166,6 +166,10 @@ final readonly class Runtime
 
             return;
         }
+        Native::require(
+            $checkout->registration !== null || $checkout->locatedRegistration() !== null,
+            'Exact retired checkout locator required for remaining native resources or configuration'
+        );
         // The empty model finds Compose orphans by native project labels, without live source.
         $cleanup = $state.'/down.json';
         $model = ['services' => (object) [], 'name' => $checkout->project];

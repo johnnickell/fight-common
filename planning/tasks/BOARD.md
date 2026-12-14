@@ -21,8 +21,8 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | [TASK-00335](00335-TASK.md) |
-| Ready Frontier | [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | ready-for-agent | — |
+| Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
+| Ready Frontier | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -41,20 +41,20 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | — (standalone chore) | ready-for-agent | — | — |
+| 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | ready-for-agent | [TASK-00335](00335-TASK.md) | — |
+| None | — | — | — | — | — | — |
 
 ## Needs Info
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | — (standalone chore) | needs-info | [TASK-00335](00335-TASK.md) | — |
+| — | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | — (standalone chore) | needs-info | — | — |
 
 ## Human Action
 
@@ -72,7 +72,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 1 | [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | — (standalone chore) | done | — | [PR #481](https://github.com/johnnickell/fight-common/pull/481) |
 <!-- /planning:board -->
 
 ## Wayfinder

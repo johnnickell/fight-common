@@ -25,7 +25,17 @@ final readonly class SourceProtection
      */
     public function checkConsumers(): void
     {
-        $path = $this->checkout->path;
+        $paths = array_filter(
+            [$this->checkout->path, $this->checkout->state(), $this->checkout->legacyCache()],
+            is_dir(...)
+        );
+        if ($paths === []) {
+            return;
+        }
+        $protectedPaths = [];
+        foreach ($paths as $path) {
+            $protectedPaths[$path] = $this->pathIdentities($path);
+        }
         foreach (new Runtime($this->checkout)->containers() as $container) {
             Native::require(is_array($container['Mounts'] ?? null), 'Incomplete container mount inventory');
             foreach ($container['Mounts'] as $mount) {
@@ -37,27 +47,30 @@ final readonly class SourceProtection
                     is_string($mount['Source'] ?? null) && str_starts_with($mount['Source'], '/'),
                     'Incomplete container bind inventory'
                 );
-                $source = Native::physical($mount['Source']);
-                Native::require(
-                    !Native::contains($path, $source),
-                    'Source bind dependency remains; qualify the actual consumer before source removal'
-                );
-                if (Native::contains($source, $path)) {
-                    $this->checkParentMount($container, $mount, $source);
+                clearstatcache(true);
+                $source = @realpath($mount['Source']);
+                Native::require($source !== false, 'Container bind filesystem identity unavailable');
+                $bind = $this->pathIdentities($source);
+                foreach ($protectedPaths as $path => $protected) {
+                    Native::require(
+                        !Native::contains($path, $source) && !in_array($protected[0], $bind, true),
+                        'Checkout or runtime bind dependency remains: '.$path
+                    );
+                    $exactParent = Native::contains($source, $path);
+                    $identityParent = in_array($bind[0], $protected, true);
+                    if ($exactParent || $identityParent) {
+                        // The process probe needs a verified in-container relative path.
+                        Native::require(
+                            $exactParent && $identityParent,
+                            'Cannot project aliased or changed parent bind onto checkout or runtime: '.$path
+                        );
+                        $this->checkParentMount($container, $mount, $source, $path);
+                    }
                 }
             }
         }
-        [$status, $output, $errors] = Native::observe(
-            ['lsof', '-nP', '-F0puaftn', '+D', $path],
-            $this->checkout->safe,
-            60
-        );
-        Native::require(
-            in_array($status, [0, 1], true) && trim($errors) === '' && ($status !== 0 || trim($output) !== ''),
-            'Source consumer visibility unavailable'
-        );
-        if (trim($output) !== '') {
-            $this->checkDockerReaders($output);
+        foreach ($paths as $path) {
+            $this->checkHostConsumers($path);
         }
     }
 
@@ -67,11 +80,18 @@ final readonly class SourceProtection
     public function check(): void
     {
         $this->checkConsumers();
-        $path = $this->checkout->path;
+        $this->checkTree($this->checkout->path);
+    }
+
+    /**
+     * Verifies filesystem protections on one exact owned tree
+     */
+    public function checkTree(string $path): void
+    {
         $parent = @stat(dirname($path));
         Native::require($parent !== false, 'Source filesystem visibility unavailable');
         if (PHP_OS_FAMILY === 'Linux') {
-            $this->checkMounts();
+            $this->checkMounts($path);
         } else {
             Native::require(PHP_OS_FAMILY === 'Darwin', 'Source filesystem protections unavailable on this host');
         }
@@ -90,12 +110,52 @@ final readonly class SourceProtection
     }
 
     /**
+     * Returns device and inode identities from the path to the filesystem root
+     *
+     * @phpstan-return non-empty-list<string>
+     */
+    private function pathIdentities(string $path): array
+    {
+        $identities = [];
+        do {
+            clearstatcache(true, $path);
+            $info = @stat($path);
+            Native::require($info !== false, 'Filesystem identity unavailable for bind overlap check');
+            $identities[] = $info['dev'].':'.$info['ino'];
+            $parent = dirname($path);
+            if ($parent === $path) {
+                return $identities;
+            }
+            $path = $parent;
+        } while (true);
+    }
+
+    /**
+     * Verifies host consumers of one exact tree
+     */
+    private function checkHostConsumers(string $path): void
+    {
+        [$status, $output, $errors] = Native::observe(
+            ['lsof', '-nP', '-F0puaftn', '+D', $path],
+            $this->checkout->safe,
+            60
+        );
+        Native::require(
+            in_array($status, [0, 1], true) && trim($errors) === '' && ($status !== 0 || trim($output) !== ''),
+            'Source consumer visibility unavailable: '.$path
+        );
+        if (trim($output) !== '') {
+            $this->checkDockerReaders($output);
+        }
+    }
+
+    /**
      * Checks a parent bind without shutting down a shared container
      *
      * @phpstan-param array<mixed> $container
      * @phpstan-param array<mixed> $mount
      */
-    private function checkParentMount(array $container, array $mount, string $source): void
+    private function checkParentMount(array $container, array $mount, string $source, string $path): void
     {
         Native::require(
             ($container['State']['Running'] ?? null) === true,
@@ -107,30 +167,47 @@ final readonly class SourceProtection
                 && is_string($mount['Destination'] ?? null) && str_starts_with($mount['Destination'], '/'),
             'Incomplete parent source mount inventory'
         );
-        $target = rtrim($mount['Destination'], '/').'/'.substr($this->checkout->path, strlen(rtrim($source, '/')) + 1);
+        $target = rtrim($mount['Destination'], '/').'/'.substr($path, strlen(rtrim($source, '/')) + 1);
         $config = $container['Config'];
         $configured = Native::encode([$config['WorkingDir'] ?? null, $config['Entrypoint'] ?? null,
             $config['Cmd'] ?? null]);
         Native::require(
             !str_contains($configured, substr(Native::encode($target), 1, -1)),
-            'Container configuration consumes candidate source'
+            'Container configuration consumes candidate checkout or runtime: '.$path
         );
         // Keep the configured identity: root without ptrace can see less of /proc.
         // Return only status, never private process arguments or descriptors.
         $script = <<<'SH'
-[ -r "/proc/$$/maps" ] || exit 2
+target=$1
+[ -d "$target" ] && [ "$target" -ef "$target" ] && [ -r "/proc/$$/maps" ] || exit 2
 for process in /proc/[0-9]*; do
     [ "$process" = "/proc/$$" ] && continue
     [ -d "$process" ] || continue
-    [ -r "$process/cmdline" ] && [ -r "$process/maps" ] && [ -r "$process/fd" ] || exit 2
-    grep -F -q -- "$1" "$process/cmdline" "$process/maps"
+    [ -r "$process/cmdline" ] && [ -r "$process/maps" ] && [ -L "$process/cwd" ] || exit 2
+    [ -r "$process/fd" ] && [ -x "$process/fd" ] || exit 2
+    grep -F -q -- "$target" "$process/cmdline" "$process/maps"
     status=$?
     [ "$status" -eq 0 ] && exit 3
     [ "$status" -eq 1 ] || exit 2
     for descriptor in "$process/cwd" "$process/exe" "$process"/fd/*; do
         [ -L "$descriptor" ] || continue
-        value=$(readlink "$descriptor") || { [ ! -L "$descriptor" ] && continue; exit 2; }
-        case "$value" in "$1"|"$1"/*) exit 3 ;; esac
+        value=$(readlink -n "$descriptor" && printf '.') || exit 2
+        value=${value%.}
+        case "$value" in
+            "$target"|"$target"/*) exit 3 ;;
+            pipe:\[*\]|socket:\[*\]|anon_inode:*) continue ;;
+            /*) ;;
+            *) exit 2 ;;
+        esac
+        # A bind can keep alternate spellings in /proc. Resolve them in the guest, not by folding case.
+        [ "$descriptor" -ef "$value" ] || exit 2
+        while :; do
+            [ "$value" -ef "$target" ] && exit 3
+            [ "$value" = / ] && break
+            value=${value%/*}
+            value=${value:-/}
+            [ -d "$value" ] || exit 2
+        done
     done
 done
 SH;
@@ -138,7 +215,10 @@ SH;
             'docker', 'exec', $container['Id'], 'sh', '-c', $script, 'source-consumer-check', $target
         ], $this->checkout->safe, 60);
         $id = substr($container['Id'], 0, 12);
-        Native::require($status !== 3, 'Parent-mounted container consumes candidate source: '.$id);
+        Native::require(
+            $status !== 3,
+            'Parent-mounted container consumes candidate checkout or runtime: '.$path.' ('.$id.')'
+        );
         Native::require(
             $status === 0,
             'Parent-mounted container process visibility unavailable with configured identity: '.$id
@@ -214,7 +294,7 @@ SH;
     /**
      * Rejects nested mounts, including same-device Linux bind mounts
      */
-    private function checkMounts(): void
+    private function checkMounts(string $path): void
     {
         $mounts = trim(Native::read('/proc/self/mountinfo'));
         foreach (explode("\n", $mounts) as $line) {
@@ -223,7 +303,7 @@ SH;
             $mount = preg_replace_callback('/\\\\([0-7]{3})/', static fn (array $match): string =>
                 chr(octdec($match[1])), $encoded);
             Native::require(
-                $mount !== null && !Native::contains($this->checkout->path, $mount),
+                $mount !== null && !Native::contains($path, $mount),
                 'Nested mount retained'
             );
         }

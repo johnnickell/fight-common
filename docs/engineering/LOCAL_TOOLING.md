@@ -13,6 +13,29 @@ Python-Markdown run in the docs image. Install host Python 3 only if you need th
 or you are following [older 1.4 maintenance tooling](../maintenance-tooling.md). Ordinary `down` and PHP direct
 recovery do not use Python.
 
+## Worktree layout support
+
+New isolated source goes at `<main-parent>/.worktrees/<main-basename>/source/<slug>`. Resolve main using the
+Git common directory and registered worktrees, even when starting in a linked subdirectory. Work, Build and Sync
+reuse an explicit registration or the existing TASK/PR checkout before allocating. For a fresh Common checkout
+use the target's `.config/fight-worktree-layout` (`sibling-v1`) and an exact, vacant, unaliased source slot.
+Common's native `git worktree add` accepts that absolute path. Verify registration, branch and full revision
+before recording the checkout in the existing run. A failed allocation never falls back to main.
+
+Keep Build/Sync coordination, subject locks, handoffs, and independent Review and QA reports under the canonical
+main `.runs/`. Use project, TASK, run and revision to identify evidence across sessions; host paths stay in local
+receipts. Land uses the registered path or exact surviving locator for teardown, not the allocation default.
+
+Each sibling checkout has a private `runtime/<compose-project>/` directory beside `source/`, with its locator,
+Compose files and disposable Composer cache and gate reports under `output/`. Read its exact path with
+`./bin/runtime inspect --worktree /absolute/checkout`. This directory and the source are never mounted through
+main or through their shared parent. Composer dependencies and other checkout-local gate artifacts stay in the
+isolated source; main's paths and data are unchanged.
+
+Existing checkouts, locators and legacy `var/worktrees/<project>` and `.runs/compose/<project>` state stay where
+they are. An alias, competing runtime locations or a mismatched locator holds the affected action. To roll back
+new allocations, remove the declaration but keep both readers; do not move registrations, state or evidence.
+
 ## Select the checkout
 
 `bin/up` and `bin/down` without a selector always operate on the canonical main checkout. From an isolated
@@ -150,16 +173,17 @@ publish a success. Runtime recreation invalidates reuse even when image layers a
 planning separately from the named original application receipt. A cache hit is not independent Review or QA
 acceptance and does not authorize publication or merge.
 
-Ignored `var/worktrees/<project>/` in canonical main contains generated Compose configuration and a locator,
-not a second resource inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
+The selected runtime directory contains generated Compose configuration and a locator, not a second resource
+inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
 Keep evidence while consumed; record final results in the existing work record/PR before retiring exact owned
 scratch and generated output. Preserve unknown/unique data and unrelated sessions. No new TASK record is
 required for this explicitly authorized rollout.
 
 ## Retire Docker before source
 
-The single `bin/runtime finish` command below runs public `bin/down --worktree PATH` first. Repeating it uses
-native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
+The `bin/runtime finish` command below first guards the outcome's location, then runs public
+`bin/down --worktree PATH` before inspecting source for removal. Repeating it uses native Docker inventories;
+unavailable inventory is an error. Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 From a checkout outside the target, check for consumers before disposing of known ignored output:
@@ -169,9 +193,9 @@ From a checkout outside the target, check for consumers before disposing of know
 ```
 
 Run the command after isolated teardown. Exit zero and `consumers_absent: true` identify the checkout
-that was inspected. An idle running container can retain a parent bind mount if its processes can be
-inspected and none uses the checkout. A direct mount, a live consumer, or incomplete visibility
-holds disposal. Keep the shared stack running. A pass is a point-in-time observation. Run `finish` to recheck consumers and retire the delivered checkout with all ignored contents.
+that was inspected. The guard inventories mounts before probing processes. It skips containers with disjoint
+paths. For source and runtime alike, a direct bind holds disposal; a parent bind qualifies only when its live
+container has complete process visibility and no consumer. Host checks remain required. Keep the shared stack running. A pass is a point-in-time observation. Run `finish` to recheck consumers and retire the delivered checkout with all ignored contents.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
 the canonical safe checkout:
@@ -180,7 +204,9 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
+Save the outcome outside the disposable source, runtime (including `output/`) and legacy Compose scratch.
+Pass the file's canonical absolute path, with no symlink components. A link into or through disposable output
+can stop working during retirement, even if the file itself survives. After down, finish checks the exact live PR,
 ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective
@@ -197,10 +223,14 @@ publication before resuming the guarded command.
 
 An open PR qualifies once it is ready for review and its exact head is published. Check status
 does not affect cleanup. A verified merged PR also qualifies.
-Finish removes the checkout with Worktrunk's ordinary clean-source check and uses its
-`--force-delete` branch option for the exact published local branch. The remote PR branch survives.
-Verify source, registration, local ref, runtime and generated config absence separately.
-After successful retirement, repeat using the original absolute path; do not redirect through a surviving ref.
+Finish uses Worktrunk's ordinary source and branch removal checks, without force. The remote PR branch survives.
+Verify source, registration, local ref, runtime and generated config separately. If Worktrunk reports
+`retained_unmerged`, the exact unchanged local ref remains pending integration; source and runtime can still
+retire. If interrupted after Git removes source, finish again from main with the same arguments and surviving
+locator. If an interruption leaves only the exact empty runtime directory after locator removal, finish can
+remove it after checking native absence, the filesystem and consumers. It will not delete nonempty unlocated
+state or unknown legacy Compose scratch. After successful retirement, repeat using the original absolute path;
+do not redirect through a surviving ref.
 
 ## Runtime-free qualification fixtures
 

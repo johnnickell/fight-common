@@ -232,23 +232,50 @@ def require_absent(path, message):
     raise Hold(message)
 
 
+def exact_directory_exists(path, message):
+    parent = Path(path.anchor)
+    for name in path.parts[1:]:
+        child = parent / name
+        # Path.resolve() can preserve the requested spelling on a case-insensitive filesystem.
+        exact = name in os.listdir(parent)
+        try:
+            identity = child.lstat()
+        except FileNotFoundError:
+            require(not exact, message)
+            return False
+        require(exact and stat.S_ISDIR(identity.st_mode) and os.access(child, os.R_OK | os.X_OK), message)
+        parent = child
+    return True
+
+
 def retired_creator(worktree):
     checkout = Path(worktree).resolve()
-    require(str(checkout) == worktree, 'expected the exact physical retired checkout path')
-    require_absent(checkout, 'creator checkout still exists; use PHP for registered checkouts')
+    message = 'expected the exact physical retired checkout path'
+    require(str(checkout) == worktree, message)
+    require(not exact_directory_exists(checkout, message), 'creator checkout still exists; use PHP for registered checkouts')
     tooling_checkout = Path(__file__).resolve().parent.parent
-    inventory = subprocess.check_output(['git', 'worktree', 'list', '--porcelain', '-z'],
-                                        cwd=tooling_checkout, timeout=30)
-    registrations = [Path(os.fsdecode(field[9:])).resolve() for field in inventory.split(b'\0')
-                     if field.startswith(b'worktree ')]
+
+    def git(cwd, *args):
+        return subprocess.check_output(['git', *args], cwd=cwd, timeout=30)
+
+    inventory = git(tooling_checkout, 'worktree', 'list', '--porcelain', '-z')
+    registrations = [Path(os.fsdecode(row.split(b'\0', 1)[0][9:])) for row in inventory.split(b'\0\0')
+                     if row.startswith(b'worktree ')]
     require(tooling_checkout in registrations, 'use a surviving registered checkout of this repository')
-    require(checkout not in registrations, 'creator checkout is still registered; use PHP')
-    # Match the native Compose project key so a conflicting locator cannot be bypassed.
+    require(all(path.resolve() != checkout for path in registrations), 'creator checkout is still registered; use PHP')
     safe = registrations[0]
+    common = ('rev-parse', '--path-format=absolute', '--git-common-dir')
+    require(safe.resolve(strict=True) == safe and git(safe, *common) == git(tooling_checkout, *common)
+            and git(safe, 'rev-parse', '--show-toplevel') == os.fsencode(safe) + b'\n',
+            'canonical checkout and Git common directory do not match')
+    # Check both layout candidates even if one could not normally own this source.
     digest = hashlib.sha256(os.fsencode(safe) + b'\0' + os.fsencode(checkout)).hexdigest()[:12]
-    locator = safe / 'var/worktrees' / ('fight-wt-' + digest) / 'locator.json'
-    require(locator.parent.resolve() == locator.parent, 'runtime locator directory alias refused')
-    require_absent(locator, 'runtime locator exists; use PHP with an exact locator or resolve the mismatch')
+    project = 'fight-wt-' + digest
+    external = safe.parent / '.worktrees' / safe.name / 'runtime' / project
+    for state in (safe / 'var/worktrees' / project, external, safe / '.runs/compose' / project):
+        if exact_directory_exists(state, 'runtime locator directory alias or foreign storage refused'):
+            require_absent(state / 'locator.json', 'runtime locator exists; use PHP with an exact locator or resolve the mismatch')
+    require_absent(external, 'unlocated sibling runtime remains; resolve its ownership first')
     return str(checkout / 'bin/.disposable-database-lifecycle.py')
 
 

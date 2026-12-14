@@ -6,7 +6,8 @@ Read the current project profile, Git state, runbooks, and owning commands. Trea
 
 Before implementation, ask John to choose the main checkout or an isolated worktree with extra runtime resources; reuse a choice already made for this TASK. Main checkout still uses the appropriate feature/patch branch. Do not overwrite unrelated dirty work. If the selected checkout cannot safely host the work, explain the conflict and resolve the affected choice.
 
-Use ignored `.runs/worktrees/<slug>/`, `.runs/notes/<date>-<task>/`, `.runs/handoffs/<task>/`, `.runs/reviews/<TASK-ID>/`, and `.runs/archive/`. The metadata-resolved base worktree owns the [canonical review report](Review.md#canonical-durable-handoff) and [QA report](QA.md#canonical-report). Follow the [prospective evidence layout](../../../planning/agents/shared-workflows.md#ignored-evidence) for Build/task runs without moving historical evidence. Keep reusable handoffs/evidence when cleaning environments. Durable requirements and outcomes belong in planning records.
+Use the [local worktree layout](../LOCAL_TOOLING.md#worktree-layout-support) for source and runtime. Keep notes,
+handoffs, reports and archives in their ignored `.runs/` locations. The metadata-resolved base worktree owns the [canonical review report](Review.md#canonical-durable-handoff) and [QA report](QA.md#canonical-report). Follow the [prospective evidence layout](../../../planning/agents/shared-workflows.md#ignored-evidence) for Build/task runs without moving historical evidence. Keep reusable handoffs/evidence when cleaning environments. Durable requirements and outcomes belong in planning records.
 
 Record TASK, repo, branch/base/PR, checkout path, owned containers/volumes/routes, URLs, creation evidence, cleanup commands, and retention requests before allocating resources. Libraries may need no persistent HTTP runtime. Do not provision one just to satisfy a checklist.
 

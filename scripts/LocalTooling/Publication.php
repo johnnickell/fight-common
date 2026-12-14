@@ -17,16 +17,55 @@ final readonly class Publication
     }
 
     /**
-     * Verifies surviving evidence and the exact live publication for the owned ref
+     * Requires a canonical outcome path outside trees that teardown or retirement can modify
      */
-    public function verify(Checkout $checkout, string $oid, ?string $ref): void
+    public function checkOutcomeLocation(Checkout $checkout, bool $required = false): void
     {
         clearstatcache(true);
         $outcome = realpath($this->outcome);
         Native::require(
-            $outcome !== false && is_file($outcome) && !Native::contains($checkout->path, $outcome),
-            'Record final outcomes outside disposable source first'
+            !$required || ($outcome !== false && is_file($outcome)),
+            'Record final outcomes outside disposable trees first'
         );
+        if ($outcome === false) {
+            Native::require(
+                $this->pathIdentity($this->outcome, allowMissing: true) === null,
+                'Cannot resolve outcome path'
+            );
+
+            return;
+        }
+        // The resolved file may survive while a symlink used by the caller is removed.
+        Native::require(
+            $outcome === $this->outcome,
+            'Record final outcomes outside disposable trees using a canonical absolute path'
+        );
+        $trees = [];
+        foreach ([$checkout->path, $checkout->state(), $checkout->legacyCache()] as $tree) {
+            Native::require(!Native::contains($tree, $outcome), 'Record final outcomes outside disposable trees first');
+            $trees[] = $this->pathIdentity($tree, allowMissing: true);
+        }
+        // realpath can preserve case aliases; compare each ancestor with the actual disposable directories.
+        $path = $outcome;
+        while (true) {
+            Native::require(
+                !in_array($this->pathIdentity($path), $trees, true),
+                'Record final outcomes outside disposable trees first'
+            );
+            $parent = dirname($path);
+            if ($parent === $path) {
+                break;
+            }
+            $path = $parent;
+        }
+    }
+
+    /**
+     * Verifies surviving evidence and the exact live publication for the owned ref
+     */
+    public function verify(Checkout $checkout, string $oid, ?string $ref): void
+    {
+        $this->checkOutcomeLocation($checkout, required: true);
         Native::require($ref !== null, 'Exact owned full remote ref required');
         $safe = $checkout->safe;
         $origin = Native::run(['git', 'remote', 'get-url', 'origin'], $safe, capture: true);
@@ -72,5 +111,22 @@ final readonly class Publication
             'PR not delivered; preserve local source'
         );
         Native::run(['git', 'merge-base', '--is-ancestor', $mergeOid, 'refs/remotes/origin/develop'], $safe);
+    }
+
+    /**
+     * Returns the filesystem identity, allowing only confirmed absence when requested
+     */
+    private function pathIdentity(string $path, bool $allowMissing = false): ?string
+    {
+        $info = @stat($path);
+        if (
+            $info === false && $allowMissing && !posix_access($path, POSIX_F_OK)
+            && posix_get_last_error() === PCNTL_ENOENT
+        ) {
+            return null;
+        }
+        Native::require($info !== false && $info['ino'] !== 0, 'Cannot verify outcome boundary identity: '.$path);
+
+        return $info['dev'].':'.$info['ino'];
     }
 }

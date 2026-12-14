@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Fight\Common\Tooling\LocalTooling;
 
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
 /**
  * Class WorktreeRemoval
  */
@@ -48,15 +52,14 @@ final readonly class WorktreeRemoval
         $checkout = $this->checkout;
         Native::require($root === $checkout->safe, 'Run source removal from canonical safe checkout');
         Native::require($checkout->isolated(), 'Main checkout is never disposable');
+        // Even down can overwrite an outcome stored at a generated configuration path.
+        $this->publication?->checkOutcomeLocation($checkout);
         $this->teardown();
 
         $entry = $checkout->registration ?? $checkout->locatedRegistration();
         if ($entry === null) {
-            Native::require(
-                !file_exists($checkout->state()),
-                'Unlocated generated configuration remains; inspect exact state, never infer retirement'
-            );
             $this->checkAbsent('');
+            $this->removeEmptyState();
             $this->report(['already_absent' => true], 'not_observed');
 
             return;
@@ -81,13 +84,14 @@ final readonly class WorktreeRemoval
             $present === file_exists($checkout->path) && !is_link($checkout->path),
             'Source path/registration mismatch; inspect partial effects'
         );
+        Native::require(Checkout::isFullOid($this->expectedOid), 'Expected a full published/source object identifier');
         if (!$present && $this->refOid($ref) === '') {
+            $this->publication?->verify($checkout, $this->expectedOid, $ref);
             $this->complete($branch, $ref, 'already_absent');
 
             return;
         }
 
-        Native::require(Checkout::isFullOid($this->expectedOid), 'Expected a full published/source object identifier');
         $this->checkSource($present, $branch, $ref);
         $this->publication?->verify($checkout, $this->expectedOid, $ref);
         $help = Native::run(['wt', 'remove', '--help'], $root, capture: true);
@@ -97,9 +101,10 @@ final readonly class WorktreeRemoval
                 'Installed Worktrunk lacks qualified noninteractive removal support'
             );
         }
+        $protection = new SourceProtection($checkout);
+        fwrite(STDERR, 'Checking checkout and runtime consumers'.PHP_EOL);
         if ($present) {
-            fwrite(STDERR, 'Checking checkout consumers and filesystem protections'.PHP_EOL);
-            new SourceProtection($checkout)->check();
+            $protection->check();
         }
         $this->checkSource($present, $branch, $ref);
         if ($this->publication === null) {
@@ -108,6 +113,8 @@ final readonly class WorktreeRemoval
         $this->publication?->verify($checkout, $this->expectedOid, $ref);
         $this->checkHooks($present);
         $this->checkSource($present, $branch, $ref);
+        $protection->checkConsumers();
+        $this->publication?->checkOutcomeLocation($checkout);
         $outcome = $this->removeNative($present, $branch);
         $this->complete($branch, $ref, $outcome);
     }
@@ -140,7 +147,7 @@ final readonly class WorktreeRemoval
                 );
             }
         }
-        foreach ([$checkout->state(), $safe.'/.runs/compose/'.$checkout->project] as $path) {
+        foreach ([$checkout->state(), $checkout->legacyCache()] as $path) {
             Native::require(
                 !file_exists($path) && !is_link($path),
                 'Runtime-free fixture has generated runtime state; use its owning teardown'
@@ -208,7 +215,8 @@ final readonly class WorktreeRemoval
                 $current->registration === $checkout->registration,
                 'Source registration changed before removal'
             );
-            $current->verifyLinked();
+            $located = $current->locatedRegistration();
+            Native::require($located === null || $located['branch'] === $branch, 'Runtime locator branch changed');
             Native::require(
                 Native::run(['git', 'rev-parse', 'HEAD'], $checkout->path, capture: true) === $this->expectedOid,
                 'Source OID changed; unique work retained'
@@ -277,10 +285,9 @@ final readonly class WorktreeRemoval
     {
         $target = $present ? $this->checkout->path : $branch;
         Native::require($target !== '', 'No exact native removal target');
-        $options = $this->publication === null ? [] : ['--force-delete'];
         fwrite(STDERR, 'Starting guarded Worktrunk removal'.PHP_EOL);
         [$status, $output, $diagnostics] = Native::observe([
-            'wt', 'remove', ...$options, '--foreground', '--format=json', '--yes', '--', $target
+            'wt', 'remove', '--foreground', '--format=json', '--yes', '--', $target
         ], $this->checkout->safe, 120);
         if ($diagnostics !== '') {
             fwrite(STDERR, $diagnostics);
@@ -293,7 +300,7 @@ final readonly class WorktreeRemoval
         );
         $actual = $results[0];
         $outcome = $actual['branch_outcome'] ?? null;
-        $eligible = $this->publication === null ? ['deleted', 'retained_unmerged'] : ['deleted'];
+        $eligible = ['deleted', 'retained_unmerged'];
         $matchingTarget = ($actual['path'] ?? null) === $this->checkout->path;
         if (!$present) {
             $matchingTarget = array_key_exists('detached_worktree', $actual) && $actual['detached_worktree'] === null
@@ -318,6 +325,7 @@ final readonly class WorktreeRemoval
         $retained = $branchOutcome === 'retained_unmerged' ? $this->expectedOid : null;
         $this->checkAbsent($branch);
         Native::require($this->refOid($ref) === ($retained ?? ''), 'Worktrunk ref postcondition changed');
+        $this->publication?->checkOutcomeLocation($this->checkout);
         $this->teardown();
         $this->checkAbsent($branch);
         Native::require($this->refOid($ref) === ($retained ?? ''), 'Worktrunk ref postcondition changed');
@@ -345,19 +353,48 @@ final readonly class WorktreeRemoval
     }
 
     /**
+     * Removes an empty terminal directory after the native absence check in down
+     */
+    private function removeEmptyState(): void
+    {
+        $checkout = $this->checkout;
+        $state = $checkout->state();
+        if ($checkout->emptyRetiredState()) {
+            $protection = new SourceProtection($checkout);
+            $protection->checkTree($state);
+            $protection->checkConsumers();
+            $this->checkAbsent('');
+            Native::require(
+                $checkout->emptyRetiredState() && @rmdir($state),
+                'Unlocated configuration changed or remains; retain it'
+            );
+        }
+        clearstatcache(true);
+        Native::require(
+            !file_exists($checkout->state()) && !file_exists($checkout->legacyCache()),
+            'Unlocated generated configuration remains; inspect exact state, never infer retirement'
+        );
+    }
+
+    /**
      * Removes only checkout-owned generated configuration, leaving the locator last
      */
     private function removeConfig(): void
     {
         clearstatcache(true);
         $state = $this->checkout->state();
-        if (!file_exists($state)) {
+        $cache = $this->checkout->legacyCache();
+        if (!is_dir($state) && !is_dir($cache)) {
             return;
         }
+        $locator = $this->checkout->locatedRegistration();
+        Native::require($locator !== null, 'Cannot retire unlocated configuration');
         $files = @scandir($state);
         $known = ['down.json', 'override.yaml', 'locator.json'];
+        $external = $this->checkout->externalRuntime();
+        $allowed = $external ? [...$known, 'output'] : $known;
         Native::require(
-            $files !== false && array_diff($files, ['.', '..', ...$known]) === [],
+            $files !== false && array_diff($files, ['.', '..', ...$allowed]) === [],
             'Unknown generated configuration entries; retain state'
         );
         foreach ($known as $file) {
@@ -366,12 +403,48 @@ final readonly class WorktreeRemoval
                 'Unexpected generated configuration entry; retain state'
             );
         }
+        $protection = new SourceProtection($this->checkout);
+        $protection->checkTree($state);
+        if (is_dir($cache)) {
+            Native::require(@scandir($cache) === ['.', '..'], 'Unknown legacy Compose scratch; preserve its contents');
+            $protection->checkTree($cache);
+        }
+        $protection->checkConsumers();
+        Native::require($this->checkout->locatedRegistration() === $locator, 'Runtime locator changed before disposal');
+        $this->publication?->checkOutcomeLocation($this->checkout);
+        if ($external && file_exists($state.'/output')) {
+            Native::require(is_dir($state.'/output') && !is_link($state.'/output'), 'Unexpected runtime output');
+            $this->removeOutput($state.'/output');
+        }
+        if (is_dir($cache)) {
+            Native::require(@rmdir($cache), 'Legacy Compose scratch remains');
+        }
         foreach ($known as $file) {
             Native::unlink($state.'/'.$file);
         }
         Native::require(@rmdir($state), 'Generated configuration remains; inspect exact state');
         clearstatcache(true);
         Native::require(!file_exists($state) && !is_link($state), 'Generated configuration reappeared');
+    }
+
+    /**
+     * Removes the disposable output tree without following symlinks
+     */
+    private function removeOutput(string $output): void
+    {
+        $entries = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($output, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($entries as $entry) {
+            $path = $entry->getPathname();
+            if (!$entry->isLink() && $entry->isDir()) {
+                Native::require(@rmdir($path), 'Runtime output directory remains');
+            } else {
+                Native::unlink($path);
+            }
+        }
+        Native::require(@rmdir($output), 'Runtime output remains');
     }
 
     /**
