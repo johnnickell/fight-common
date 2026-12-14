@@ -26,7 +26,7 @@ closes eligible parents during the child-completion operation. Execution remains
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | [TASK-00335](tasks/00335-TASK.md) |
-| Ready Frontier | [TASK-00335](tasks/00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | ready-for-agent | — |
+| Active Work | [TASK-00335](tasks/00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | in-progress | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority

@@ -246,8 +246,8 @@ view is stale, handle that separately with `./bin/planning-check --write`.
 New TASK branches use `feature/task-NNNNN-<slug>` from `develop`, and PR titles use
 `TASK-NNNNN — <TASK title>`. Preserve established branch/PR identities without retrospective renaming; release and
 patch conventions remain unchanged. Never commit directly to `develop` or `main`. Choose the main checkout or an
-isolated worktree with the user. Create new source worktrees at `<repo_path>/.runs/worktrees/<slug>/`, where
-`repo_path` is the canonical base checkout resolved through Git metadata; preserve existing registered paths.
+isolated worktree under the [local worktree rules](../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
+Use the canonical base resolved through Git metadata and preserve existing registrations.
 Ignored `.runs/notes/`, `.runs/handoffs/`, `.runs/reviews/`, and `.runs/archive/` hold local execution evidence. Use the prospective [evidence layout](agents/shared-workflows.md#ignored-evidence)
 for Build coordination, task runs and canonical QA reports; do not migrate historical evidence implicitly.
 [Review](../docs/engineering/standards/Review.md) and [QA](../docs/engineering/standards/QA.md) own their independent

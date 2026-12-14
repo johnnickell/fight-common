@@ -167,11 +167,11 @@ final class Fingerprint
      *
      * @return array<string, string>
      */
-    public static function artifacts(string $root, array $outputs): array
+    public static function artifacts(Checkout $checkout, array $outputs): array
     {
         $artifacts = [];
         foreach ($outputs as $path) {
-            $artifacts[$path] = self::tree($root.'/'.$path);
+            $artifacts[$path] = self::tree($checkout->outputPath($path));
         }
 
         return $artifacts;

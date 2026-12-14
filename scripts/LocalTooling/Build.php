@@ -252,6 +252,6 @@ final readonly class Build
      */
     private function artifacts(): array
     {
-        return Fingerprint::artifacts($this->root, $this->configuration['outputs'] ?? []);
+        return Fingerprint::artifacts(Checkout::resolve($this->root, null), $this->configuration['outputs'] ?? []);
     }
 }

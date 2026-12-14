@@ -5,7 +5,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 <!-- planning:records -->
 | ID | Title | Status | Parent |
 |---|---|---|---|
-| [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | ready-for-agent | — |
+| [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | in-progress | — |
 | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | ready-for-agent | — |
 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | ready-for-agent | — |
 | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |

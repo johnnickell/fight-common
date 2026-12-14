@@ -48,7 +48,8 @@ final class RuntimeCommand
             $root,
             $selector,
             main: in_array($action, ['up', 'down'], true),
-            removed: $action === 'down'
+            removed: in_array($action, ['down', 'inspect'], true),
+            retiredLocatorRequired: $action === 'inspect'
         );
         $runtime = new Runtime($checkout);
         if ($action === 'image-name') {
@@ -71,22 +72,26 @@ final class RuntimeCommand
 
             return self::plainDocker($root, $checkout, $argv, $phase);
         }
-        [$command, $environment] = $checkout->compose($root);
-        $runtime->guard();
-        if ($action === 'up') {
-            Native::require($argv === [], 'Unexpected up arguments');
-            self::up($root, $checkout, $command, $environment, $phase, $buildOnly);
-
-            return 0;
-        }
         if ($action === 'inspect') {
+            $runtime->guard();
             $resources = [];
             foreach (['containers', 'networks', 'volumes'] as $kind) {
                 $resources[$kind] = $runtime->ids($kind);
             }
             echo Native::encode([
-                'checkout' => $checkout->path, 'project' => $checkout->project, 'resources' => $resources
+                'checkout'  => $checkout->path,
+                'project'   => $checkout->project,
+                'runtime'   => $checkout->state(),
+                'resources' => $resources
             ]).PHP_EOL;
+
+            return 0;
+        }
+        [$command, $environment] = $checkout->compose($root);
+        $runtime->guard();
+        if ($action === 'up') {
+            Native::require($argv === [], 'Unexpected up arguments');
+            self::up($root, $checkout, $command, $environment, $phase, $buildOnly);
 
             return 0;
         }
@@ -310,7 +315,7 @@ final class RuntimeCommand
     ): void {
         $configuration = Checkout::configuration($root);
         foreach ($configuration['directories'] ?? [] as $directory) {
-            Native::directory($checkout->path.'/'.$directory, 0777);
+            Native::directory($checkout->outputPath($directory), 0777);
         }
         if (!empty($configuration['startup'])) {
             Native::run($configuration['startup'], $checkout->path, $environment);

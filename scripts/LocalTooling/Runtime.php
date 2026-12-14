@@ -166,6 +166,10 @@ final readonly class Runtime
 
             return;
         }
+        Native::require(
+            $checkout->registration !== null || $checkout->locatedRegistration() !== null,
+            'Exact retired checkout locator required for remaining native resources or configuration'
+        );
         // The empty model finds Compose orphans by native project labels, without live source.
         $cleanup = $state.'/down.json';
         $model = ['services' => (object) [], 'name' => $checkout->project];
