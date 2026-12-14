@@ -21,6 +21,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
+| Human Action | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | ready-for-human | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Ready Frontier | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | ready-for-agent | — |
 <!-- /planning:next -->
@@ -43,7 +44,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -61,7 +61,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | ready-for-human | — | [PR #483](https://github.com/johnnickell/fight-common/pull/483) |
 
 ## Needs Triage
 
