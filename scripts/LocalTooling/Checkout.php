@@ -102,7 +102,7 @@ final readonly class Checkout
         }
         Native::require(
             $removed && str_starts_with($selector, '/') && Native::physical($selector) === $selector
-            && !file_exists($selector) && !is_link($selector),
+            && self::isExactAbsentPath($selector),
             'Expected a registered worktree or exact retired absolute path'
         );
         $project = self::identity($safe, $selector);
@@ -350,6 +350,28 @@ final readonly class Checkout
     private static function gitPath(string $path, string $option): string
     {
         return Native::run(['git', 'rev-parse', '--path-format=absolute', $option], $path, capture: true);
+    }
+
+    /**
+     * Verifies absence through exactly spelled existing directories
+     */
+    private static function isExactAbsentPath(string $path): bool
+    {
+        $parent = '/';
+        foreach (explode('/', ltrim($path, '/')) as $name) {
+            $child = $parent.$name;
+            if (@lstat($child) === false) {
+                return !posix_access($child, POSIX_F_OK) && posix_get_last_error() === PCNTL_ENOENT;
+            }
+            // realpath may preserve a case alias instead of returning the stored directory name.
+            $entries = @scandir($parent, SCANDIR_SORT_NONE);
+            if ($entries === false || !in_array($name, $entries, true) || is_link($child) || !is_dir($child)) {
+                return false;
+            }
+            $parent = $child.'/';
+        }
+
+        return false;
     }
 
     /**
