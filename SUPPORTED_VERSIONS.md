@@ -174,6 +174,6 @@ security fixes and no sunset date until its successor publishes. Its publication
 data-loss and critical-compatibility fixes for six calendar months, ending exclusively at
 `2027-06-12T22:39:13Z`. The `1.5` branch and latest patch `v1.5.3` are unchanged, as are earlier lines and deadlines.
 
-The `branch` field for 2.0 names the intended maintenance branch, not a verified remote ref. At the support
-record update, no remote `2.0` branch or applicable maintenance rules were observed. Before patching from
-that branch, a separately authorized release operator must verify its starting commit and protections.
+The protected [`2.0` maintenance branch](https://github.com/johnnickell/fight-common/tree/2.0) was created
+on 2026-12-14 at that exact release commit. The release operator verified the remote ref and the active
+maintenance rules after creation.
