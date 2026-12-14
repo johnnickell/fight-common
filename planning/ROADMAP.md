@@ -25,8 +25,8 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | [TASK-00335](tasks/00335-TASK.md) |
-| Active Work | [TASK-00335](tasks/00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | in-progress | — |
+| Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
+| Ready Frontier | [TASK-00337](tasks/00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
