@@ -102,7 +102,7 @@ final readonly class Checkout
         }
         Native::require(
             $removed && str_starts_with($selector, '/') && Native::physical($selector) === $selector
-            && self::isExactAbsentPath($selector),
+            && !self::guardDirectory($selector, 'Expected a registered worktree or exact retired absolute path'),
             'Expected a registered worktree or exact retired absolute path'
         );
         $project = self::identity($safe, $selector);
@@ -200,9 +200,6 @@ final readonly class Checkout
      */
     public function locatedRegistration(): ?array
     {
-        clearstatcache(true);
-        $path = $this->state().'/locator.json';
-        Native::require(!is_link($path) && (!file_exists($path) || is_file($path)), 'Unexpected runtime locator');
         $entry = $this->locator();
         if ($entry === null) {
             return null;
@@ -353,23 +350,20 @@ final readonly class Checkout
     }
 
     /**
-     * Verifies absence through exactly spelled existing directories
+     * Checks stored spelling and distinguishes confirmed absence from unresolved identity
      */
-    private static function isExactAbsentPath(string $path): bool
+    private static function exactEntryExists(string $path, string $error): bool
     {
-        $parent = '/';
-        foreach (explode('/', ltrim($path, '/')) as $name) {
-            $child = $parent.$name;
-            if (@lstat($child) === false) {
-                return !posix_access($child, POSIX_F_OK) && posix_get_last_error() === PCNTL_ENOENT;
-            }
-            // realpath may preserve a case alias instead of returning the stored directory name.
-            $entries = @scandir($parent, SCANDIR_SORT_NONE);
-            if ($entries === false || !in_array($name, $entries, true) || is_link($child) || !is_dir($child)) {
-                return false;
-            }
-            $parent = $child.'/';
+        // realpath may preserve a case alias instead of returning the stored name.
+        $entries = @scandir(dirname($path), SCANDIR_SORT_NONE);
+        Native::require($entries !== false, $error);
+        $exact = in_array(basename($path), $entries, true);
+        if (@lstat($path) !== false) {
+            Native::require($exact, $error);
+
+            return true;
         }
+        Native::require(!$exact && !posix_access($path, POSIX_F_OK) && posix_get_last_error() === PCNTL_ENOENT, $error);
 
         return false;
     }
@@ -383,28 +377,35 @@ final readonly class Checkout
         $legacy = $safe.'/var/worktrees/'.$project;
         $external = $workspace.'/runtime/'.$project;
         $cache = $safe.'/.runs/compose/'.$project;
-        foreach ([$legacy, $external, $cache] as $path) {
-            self::guardDirectory($path);
-        }
-        $hasLegacy = is_dir($legacy) || is_dir($cache);
+        $hasLegacy = self::guardDirectory($legacy);
+        $hasExternal = self::guardDirectory($external);
+        $hasCache = self::guardDirectory($cache);
+        $hasLegacy = $hasLegacy || $hasCache;
         $externalSlot = dirname($checkout) === $workspace.'/source';
-        Native::require(!is_dir($external) || ($externalSlot && !$hasLegacy), 'Competing or foreign runtime state');
+        Native::require(!$hasExternal || ($externalSlot && !$hasLegacy), 'Competing or foreign runtime state');
 
         return $externalSlot && !$hasLegacy ? $external : $legacy;
     }
 
     /**
-     * Rejects aliases, inaccessible parents and non-directory runtime paths
+     * Verifies exact directories up to the path or the first missing component
      */
-    private static function guardDirectory(string $path): void
+    private static function guardDirectory(string $path, ?string $error = null): bool
     {
-        Native::require(Native::physical($path) === $path, 'Runtime configuration alias refused: '.$path);
-        for ($parent = $path; $parent !== dirname($parent); $parent = dirname($parent)) {
+        $parent = '';
+        foreach (explode('/', ltrim($path, '/')) as $name) {
+            $parent .= '/'.$name;
+            $message = $error ?? 'Unsafe runtime configuration directory: '.$parent;
+            if (!self::exactEntryExists($parent, $message)) {
+                return false;
+            }
             Native::require(
-                !is_link($parent) && (!file_exists($parent) || (is_dir($parent) && is_executable($parent))),
-                'Unsafe runtime configuration directory: '.$parent
+                !is_link($parent) && is_dir($parent) && is_readable($parent) && is_executable($parent),
+                $message
             );
         }
+
+        return true;
     }
 
     /**
@@ -474,11 +475,7 @@ final readonly class Checkout
     private function locator(bool $required = false): ?array
     {
         $locator = $this->state().'/locator.json';
-        Native::require(
-            !is_link($locator) && (!file_exists($locator) || is_file($locator)),
-            'Unexpected runtime locator'
-        );
-        if (!is_file($locator)) {
+        if (!is_dir($this->runtime) || !self::exactEntryExists($locator, 'Unexpected runtime locator')) {
             Native::require(!$required, 'Exact retired checkout locator required');
             Native::require(
                 !$this->externalRuntime() || !is_dir($this->runtime) || @scandir($this->runtime) === ['.', '..'],
@@ -487,6 +484,7 @@ final readonly class Checkout
 
             return null;
         }
+        Native::require(!is_link($locator) && is_file($locator), 'Unexpected runtime locator');
         $entry = Native::decode(Native::read($locator));
         Native::require(
             ($entry['path'] ?? null) === $this->path && ($entry['project'] ?? null) === $this->project

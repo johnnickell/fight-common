@@ -232,10 +232,27 @@ def require_absent(path, message):
     raise Hold(message)
 
 
+def exact_directory_exists(path, message):
+    parent = Path(path.anchor)
+    for name in path.parts[1:]:
+        child = parent / name
+        # Path.resolve() can preserve the requested spelling on a case-insensitive filesystem.
+        exact = name in os.listdir(parent)
+        try:
+            identity = child.lstat()
+        except FileNotFoundError:
+            require(not exact, message)
+            return False
+        require(exact and stat.S_ISDIR(identity.st_mode) and os.access(child, os.R_OK | os.X_OK), message)
+        parent = child
+    return True
+
+
 def retired_creator(worktree):
     checkout = Path(worktree).resolve()
-    require(str(checkout) == worktree, 'expected the exact physical retired checkout path')
-    require_absent(checkout, 'creator checkout still exists; use PHP for registered checkouts')
+    message = 'expected the exact physical retired checkout path'
+    require(str(checkout) == worktree, message)
+    require(not exact_directory_exists(checkout, message), 'creator checkout still exists; use PHP for registered checkouts')
     tooling_checkout = Path(__file__).resolve().parent.parent
 
     def git(cwd, *args):
@@ -256,10 +273,8 @@ def retired_creator(worktree):
     project = 'fight-wt-' + digest
     external = safe.parent / '.worktrees' / safe.name / 'runtime' / project
     for state in (safe / 'var/worktrees' / project, external, safe / '.runs/compose' / project):
-        require(state.resolve() == state and all(not part.is_symlink() and (not part.exists() or part.is_dir())
-                                                for part in (state, *state.parents)),
-                'runtime locator directory alias or foreign storage refused')
-        require_absent(state / 'locator.json', 'runtime locator exists; use PHP with an exact locator or resolve the mismatch')
+        if exact_directory_exists(state, 'runtime locator directory alias or foreign storage refused'):
+            require_absent(state / 'locator.json', 'runtime locator exists; use PHP with an exact locator or resolve the mismatch')
     require_absent(external, 'unlocated sibling runtime remains; resolve its ownership first')
     return str(checkout / 'bin/.disposable-database-lifecycle.py')
 
