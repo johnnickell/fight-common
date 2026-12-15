@@ -193,9 +193,13 @@ From a checkout outside the target, check for consumers before disposing of know
 ```
 
 Run the command after isolated teardown. Exit zero and `consumers_absent: true` identify the checkout
-that was inspected. The guard inventories mounts before probing processes. It skips containers with disjoint
-paths. For source and runtime alike, a direct bind holds disposal; a parent bind qualifies only when its live
-container has complete process visibility and no consumer. Host checks remain required. Keep the shared stack running. A pass is a point-in-time observation. Run `finish` to recheck consumers and retire the delivered checkout with all ignored contents.
+that was inspected. The guard inventories mounts, including stopped containers, before probing processes.
+A missing unrelated bind does not hold removal if the guard can prove an absent component under a readable
+ancestor and verify separation from source and runtime by path and filesystem identity. A dangling link,
+unreadable ancestor or unresolved overlap still holds. For source and runtime alike, a direct bind holds disposal;
+a parent bind qualifies only when the relative path is verified and its live container has complete process
+visibility and no consumer. Host checks remain required. Keep the shared stack running. A pass is a point-in-time
+observation. Run `finish` to recheck consumers and retire the delivered checkout with all ignored contents.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
 the canonical safe checkout:
@@ -216,10 +220,14 @@ Native per-invocation consent never persists trust or skips a hook. A canonical 
 `bin/down` must adopt it through normal delivery before removal; do not patch an active main checkout to
 circumvent that hold.
 
-If a caller times out after Docker teardown, use the last progress line to distinguish the source checks
-from Worktrunk removal. On macOS the guard inspects file and directory ACLs in batches. Confirm the original
-process has stopped, inspect the original checkout, ref and configuration, and check current consumers and
-publication before resuming the guarded command.
+If teardown or source removal is interrupted, confirm the original command and its children have stopped.
+Keep the surviving outcome, exact checkout path, ref, published OID, PR URL and runtime locator. Before retrying,
+inspect the Git registration and source, and check the recorded project against current Docker containers (including
+stopped ones), networks, volumes and task image tags. Confirm what remains; a timeout or exit code alone does
+not establish retirement. Use the last progress line to distinguish teardown, consumer checks and Worktrunk removal.
+On macOS the guard inspects file and directory ACLs in batches. Run the same `finish` command from the canonical
+checkout with the original arguments. If a hold names missing or changed identity, keep the remaining resources
+and evidence; do not recreate deleted source or stop a peer to get past the hold.
 
 An open PR qualifies once it is ready for review and its exact head is published. Check status
 does not affect cleanup. A verified merged PR also qualifies.

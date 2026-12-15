@@ -166,10 +166,16 @@ final readonly class Runtime
 
             return;
         }
+        $locator = $checkout->locatedRegistration();
         Native::require(
-            $checkout->registration !== null || $checkout->locatedRegistration() !== null,
+            $checkout->registration !== null || $locator !== null,
             'Exact retired checkout locator required for remaining native resources or configuration'
         );
+        if ($checkout->isolated() && $locator === null) {
+            // Plain docker runs can leave owned resources without ever preparing Compose.
+            $checkout->writeLocator();
+            $locator = $checkout->registration;
+        }
         // The empty model finds Compose orphans by native project labels, without live source.
         $cleanup = $state.'/down.json';
         $model = ['services' => (object) [], 'name' => $checkout->project];
@@ -182,6 +188,7 @@ final readonly class Runtime
             $command[] = '--volumes';
         }
         Native::run($command, $safe, Checkout::environment());
+        Native::require($checkout->locatedRegistration() === $locator, 'Runtime locator changed during teardown');
         $this->retireRemaining();
         Native::require($this->absent(onlyDisposable: true), 'Remaining project resources');
         if ($checkout->isolated()) {
@@ -190,6 +197,7 @@ final readonly class Runtime
             }
             Native::require($this->imageTags($root) === [], 'Remaining task image tags');
         }
+        Native::require($checkout->locatedRegistration() === $locator, 'Runtime locator changed during teardown');
         echo 'Runtime retired; shared images and build caches retained'.PHP_EOL;
         Native::require($legacyFailure === null, 'Historical cleanup held; native runtime retired: '.$legacyFailure);
     }

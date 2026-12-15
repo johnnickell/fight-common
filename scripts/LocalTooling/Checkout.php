@@ -323,14 +323,24 @@ final readonly class Checkout
         );
         $model = Native::query([...$command, 'config', '--format=json'], $this->path, $environment);
         $state = $this->state();
-        $locator = [...($this->registration ?? []), 'project' => $this->project];
+        $this->writeLocator();
+        Native::privateFile($state.'/override.yaml', $this->override($model, $mountGit));
+
+        return [[...$command, '--file', $state.'/override.yaml'], $environment];
+    }
+
+    /**
+     * Records the registered checkout before creating or retiring its runtime
+     */
+    public function writeLocator(): void
+    {
+        Native::require($this->registration !== null, 'Cannot create a locator for unregistered source');
+        $state = $this->state();
+        $locator = [...$this->registration, 'project' => $this->project];
         if ($this->externalRuntime()) {
             $locator['runtime'] = $state;
         }
         Native::privateFile($state.'/locator.json', Native::encode($locator).PHP_EOL);
-        Native::privateFile($state.'/override.yaml', $this->override($model, $mountGit));
-
-        return [[...$command, '--file', $state.'/override.yaml'], $environment];
     }
 
     /**

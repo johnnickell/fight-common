@@ -47,9 +47,7 @@ final readonly class SourceProtection
                     is_string($mount['Source'] ?? null) && str_starts_with($mount['Source'], '/'),
                     'Incomplete container bind inventory'
                 );
-                clearstatcache(true);
-                $source = @realpath($mount['Source']);
-                Native::require($source !== false, 'Container bind filesystem identity unavailable');
+                [$source, $missing] = $this->resolveBind($mount['Source']);
                 $bind = $this->pathIdentities($source);
                 foreach ($protectedPaths as $path => $protected) {
                     Native::require(
@@ -57,14 +55,17 @@ final readonly class SourceProtection
                         'Checkout or runtime bind dependency remains: '.$path
                     );
                     $exactParent = Native::contains($source, $path);
-                    $identityParent = in_array($bind[0], $protected, true);
-                    if ($exactParent || $identityParent) {
-                        // The process probe needs a verified in-container relative path.
+                    $depth = array_search($bind[0], $protected, true);
+                    if ($exactParent || $depth !== false) {
+                        // Case or filesystem aliases need not have the same relative path in the guest.
+                        $relative = substr($path, strlen(rtrim($source, '/')) + 1);
                         Native::require(
-                            $exactParent && $identityParent,
+                            $exactParent && $depth === substr_count($relative, '/') + 1,
                             'Cannot project aliased or changed parent bind onto checkout or runtime: '.$path
                         );
-                        $this->checkParentMount($container, $mount, $source, $path);
+                        if (!$missing) {
+                            $this->checkParentMount($container, $mount, $relative, $path);
+                        }
                     }
                 }
             }
@@ -110,6 +111,44 @@ final readonly class SourceProtection
     }
 
     /**
+     * Returns the bind source or its nearest existing ancestor after proving absence
+     *
+     * @phpstan-return array{string, bool}
+     */
+    private function resolveBind(string $path): array
+    {
+        clearstatcache(true);
+        $resolved = @realpath($path);
+        if ($resolved !== false) {
+            return [$resolved, false];
+        }
+        $hold = 'Container bind held; cannot prove an absent path component: '.$path;
+        Native::require(preg_match('~(?:/\.{1,2}(?:/|$)|//|/$)~', $path) === 0, $hold);
+        do {
+            $name = basename($path);
+            // ENOENT alone also describes a dangling link or a failed lookup above the leaf.
+            Native::require(
+                @lstat($path) === false && !posix_access($path, POSIX_F_OK)
+                && posix_get_last_error() === PCNTL_ENOENT,
+                $hold
+            );
+            $path = dirname($path);
+            $resolved = @realpath($path);
+        } while ($resolved === false);
+        $entries = @scandir($resolved, SCANDIR_SORT_NONE);
+        $missing = rtrim($resolved, '/').'/'.$name;
+        clearstatcache(true);
+        Native::require(
+            $entries !== false && !in_array($name, $entries, true) && @lstat($missing) === false
+            && !posix_access($missing, POSIX_F_OK) && posix_get_last_error() === PCNTL_ENOENT
+            && @realpath($path) === $resolved,
+            $hold
+        );
+
+        return [$resolved, true];
+    }
+
+    /**
      * Returns device and inode identities from the path to the filesystem root
      *
      * @phpstan-return non-empty-list<string>
@@ -120,7 +159,10 @@ final readonly class SourceProtection
         do {
             clearstatcache(true, $path);
             $info = @stat($path);
-            Native::require($info !== false, 'Filesystem identity unavailable for bind overlap check');
+            Native::require(
+                $info !== false && $info['ino'] !== 0,
+                'Filesystem identity unavailable for bind overlap check'
+            );
             $identities[] = $info['dev'].':'.$info['ino'];
             $parent = dirname($path);
             if ($parent === $path) {
@@ -155,7 +197,7 @@ final readonly class SourceProtection
      * @phpstan-param array<mixed> $container
      * @phpstan-param array<mixed> $mount
      */
-    private function checkParentMount(array $container, array $mount, string $source, string $path): void
+    private function checkParentMount(array $container, array $mount, string $relative, string $path): void
     {
         Native::require(
             ($container['State']['Running'] ?? null) === true,
@@ -167,7 +209,7 @@ final readonly class SourceProtection
                 && is_string($mount['Destination'] ?? null) && str_starts_with($mount['Destination'], '/'),
             'Incomplete parent source mount inventory'
         );
-        $target = rtrim($mount['Destination'], '/').'/'.substr($path, strlen(rtrim($source, '/')) + 1);
+        $target = rtrim($mount['Destination'], '/').'/'.$relative;
         $config = $container['Config'];
         $configured = Native::encode([$config['WorkingDir'] ?? null, $config['Entrypoint'] ?? null,
             $config['Cmd'] ?? null]);
