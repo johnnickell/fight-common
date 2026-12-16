@@ -26,7 +26,7 @@ closes eligible parents during the child-completion operation. Execution remains
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
-| Ready Frontier | [TASK-00339](tasks/00339-TASK.md) | Check direct parser coverage before the full build | ready-for-agent | — |
+| Ready Frontier | [TASK-00337](tasks/00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
