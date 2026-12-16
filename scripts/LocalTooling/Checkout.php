@@ -340,7 +340,13 @@ final readonly class Checkout
         if ($this->externalRuntime()) {
             $locator['runtime'] = $state;
         }
-        Native::privateFile($state.'/locator.json', Native::encode($locator).PHP_EOL);
+        // Stage the first sibling locator outside its slot so interruption leaves the slot empty.
+        $stagingDirectory = $this->externalRuntime() && $this->locator() === null ? dirname($state) : null;
+        Native::privateFile(
+            $state.'/locator.json',
+            Native::encode($locator).PHP_EOL,
+            stagingDirectory: $stagingDirectory
+        );
     }
 
     /**

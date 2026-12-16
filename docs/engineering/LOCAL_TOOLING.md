@@ -229,6 +229,12 @@ On macOS the guard inspects file and directory ACLs in batches. Run the same `fi
 checkout with the original arguments. If a hold names missing or changed identity, keep the remaining resources
 and evidence; do not recreate deleted source or stop a peer to get past the hold.
 
+An interruption before the first sibling locator is published can leave a private `.<project>.locator.json.*`
+file beside the project runtime directory. It is not a locator. If Git still registers the exact checkout,
+retry with the original path; teardown rechecks native project ownership before writing a locator. Leave any
+staging file whose ownership is uncertain alone. Unknown contents inside an unlocated runtime directory still
+hold teardown.
+
 An open PR qualifies once it is ready for review and its exact head is published. Check status
 does not affect cleanup. A verified merged PR also qualifies.
 Finish uses Worktrunk's ordinary source and branch removal checks, without force. The remote PR branch survives.
