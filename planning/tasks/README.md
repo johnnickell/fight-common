@@ -11,5 +11,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | ready-for-agent | — |
 | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | ready-for-agent | — |
-| [TASK-00341](00341-TASK.md) | Let Common finish beside a missing unrelated Docker bind | in-progress | — |
+| [TASK-00341](00341-TASK.md) | Let Common finish beside a missing unrelated Docker bind | done | — |
 <!-- /planning:records -->
