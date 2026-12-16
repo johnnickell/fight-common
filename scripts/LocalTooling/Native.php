@@ -277,14 +277,30 @@ final class Native
      *
      * @phpstan-param (Closure(string): void)|null $beforeReplace
      */
-    public static function privateFile(string $path, string $content, ?Closure $beforeReplace = null): void
-    {
+    public static function privateFile(
+        string $path,
+        string $content,
+        ?Closure $beforeReplace = null,
+        ?string $stagingDirectory = null
+    ): void {
         self::require(!is_link($path), 'Refusing aliased state: '.$path);
-        self::directory(dirname($path));
-        $temporary = @tempnam(dirname($path), '.'.basename($path).'.');
+        $directory = dirname($path);
+        self::directory($directory);
+        $prefix = '.'.basename($path).'.';
+        if ($stagingDirectory !== null) {
+            $stage = @stat($stagingDirectory);
+            $destination = @stat($directory);
+            self::require(
+                $stage !== false && $destination !== false && $stage['dev'] === $destination['dev'],
+                'Cannot stage private state on a different or unavailable filesystem: '.$path
+            );
+            $prefix = '.'.basename($directory).$prefix;
+        }
+        $stagingDirectory ??= $directory;
+        $temporary = @tempnam($stagingDirectory, $prefix);
         self::require($temporary !== false, 'Cannot stage '.$path);
         try {
-            self::require(dirname($temporary) === dirname($path), 'Cannot stage '.$path);
+            self::require(dirname($temporary) === $stagingDirectory, 'Cannot stage '.$path);
             self::require(@chmod($temporary, 0600), 'Cannot protect '.$path);
             self::require(@file_put_contents($temporary, $content) === strlen($content), 'Cannot write '.$path);
             if ($beforeReplace !== null) {
