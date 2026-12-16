@@ -50,6 +50,29 @@ mutants can be equivalent code or missing assertions and are not a test-deletion
 
 Use focused checks while iterating. Implementation and changes to build inputs require the complete canonical product gate before commit/PR: tests, exact coverage, style, static analysis, architecture checks, docs/planning validation, and frontend build/type checking as applicable. For documentation-only follow-ups, apply the evidence-reuse rule below. Hooks must succeed; never bypass them to claim a completed gate.
 
+**Parser repairs:** Run the parser's own Unit tests with coverage. For `RulesParser`, use the selected checkout's
+[prepared PHP tooling](../LOCAL_TOOLING.md#select-the-checkout). Change `rules-parser-focus` in both options for
+each rerun so you inspect a fresh report:
+
+```sh
+./bin/phpunit tests/Application/Validation/RulesParserTest.php \
+  --coverage-html var/reports/rules-parser-focus/html \
+  --coverage-clover var/reports/rules-parser-focus/clover.xml
+```
+
+Open `html/Application/Validation/RulesParser.php.html` in that report directory. In a sibling worktree, look under
+`output/reports/rules-parser-focus/` in the runtime directory reported by `./bin/runtime inspect`. Inspect the
+changed executable lines and confirm a direct test calls the parser, declares `#[CoversClass(RulesParser::class)]`,
+and asserts the changed behavior. For example, a validator test can pass with a padded label while the parser's
+trim statement is still marked uncovered in the focused report. Add a parser test that passes a padded label and
+asserts that the resulting error uses the trimmed label, then confirm the new report credits that test on the trim line.
+
+A passing test run alone is not coverage evidence. If the report is missing, stale, unreadable, or cannot show
+whether the direct test exercised the change, report that focused coverage could not be established and use
+`./bin/build`. Run `./bin/build` on the final parser candidate even when the focused check succeeds: the report
+only covers the selected tests and does not replace the exact direct Unit statement gate or the required
+Unit-only line metric.
+
 **Workflow:** `work` implements and establishes local verification; independent `review` assesses that content and evidence; independent [QA](QA.md) challenges the accepted behavior; authorized `land` records completion and publishes the PR. TASK `done` requires independent acceptance and satisfied required QA (or justified overall N/A), not a builder's successful gate alone. Work/review/QA do not require publication to obtain ordinary acceptance evidence. Commit, push and PR creation remain distinct permissions; work does not publish merely because it can commit locally.
 
 **Implementation scope:** the builder must establish local pre-submit evidence: run the full gate for implementation/build-input changes, or retain a verified earlier full pass plus the targeted checks permitted below. Retain and report actual results. Hosted CI is not a builder or pre-publication review gate in either public or private repositories. Label it “not run before land” rather than implying a pass; do not scan runs, poll checks or fetch hosted logs merely to complete work or review. Reviewers first validate the builder's saved full-gate result against the reviewed content; a trustworthy receipt remains usable. Do not rerun gates merely to accumulate receipts. If evidence is missing, stale or contradictory, identify the exact gap and request the needed proof or run the canonical gate when necessary to establish acceptance. Focused checks to investigate a finding remain appropriate; review never applies repairs.
