@@ -22,7 +22,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
-| Ready Frontier | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | ready-for-agent | — |
+| Active Work | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -35,13 +35,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | ready-for-agent | — | — |
+| None | — | — | — | — | — | — |
 
 ## Waiting
 

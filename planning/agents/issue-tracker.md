@@ -2,4 +2,6 @@
 
 Resolve work from the canonical file in `planning/tasks/`, never from an inferred TICKET or GitHub number. Before implementation, confirm its acceptance criteria, dependencies, branch, seams, and verification commands.
 
-Keep the task, board, TICKET, epic, and roadmap synchronized. A task is executable only when its status is `ready-for-agent` and every `blocked_by` task is terminal. Use `.runs/` for coordinate-build scratch and copy durable outcomes back into the task.
+Keep planning records and their generated views synchronized. A new task is executable when its status is
+`ready-for-agent` and every `blocked_by` task is terminal. Follow the [shared evidence layout](shared-workflows.md#ignored-evidence)
+for Build coordination, task-run scratch and handoffs. Record durable outcomes in the owning TASK.
