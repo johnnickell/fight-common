@@ -23,7 +23,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 |---|---|---|---|---|
 | Needs Info | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
-| Ready Frontier | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | ready-for-agent | — |
+| Ready Frontier | [TASK-00343](00343-TASK.md) | Patch Fight Common build and host PHP to 8.5.14 | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -42,6 +42,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and host PHP to 8.5.14 | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
