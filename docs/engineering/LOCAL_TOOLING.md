@@ -7,11 +7,12 @@ explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands ne
 
 `runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
 needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
-GitHub CLI for read-only PR verification. Normal develop commands do not require host Python. MkDocs and
-Python-Markdown run in the docs image. Install host Python 3 only if you need the
+GitHub CLI for read-only PR verification. Normal development commands do not require host Python. MkDocs and
+Python-Markdown run in the docs image. For optional [historical run inventory and recovery](#historical-run-evidence),
+`fight-run-cleanup` requires host Python 3.11+. The
 [explicit fallback for a retired database receipt without a locator](#fallback-for-a-retired-creator-without-a-locator)
-or you are following [older 1.4 maintenance tooling](../maintenance-tooling.md). Ordinary `down` and PHP direct
-recovery do not use Python.
+and [older 1.4 maintenance tooling](../maintenance-tooling.md) require host Python 3. Ordinary `down` and
+PHP direct recovery do not use Python.
 
 ## Worktree layout support
 
