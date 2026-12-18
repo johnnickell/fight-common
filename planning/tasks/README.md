@@ -15,4 +15,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | ready-for-agent | — |
 | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
+| [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
 <!-- /planning:records -->
