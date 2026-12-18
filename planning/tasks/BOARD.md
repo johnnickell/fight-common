@@ -21,7 +21,9 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
+| Needs Info | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
+| Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](00342-TASK.md) |
 | Active Work | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | in-progress | — |
 <!-- /planning:next -->
 
@@ -41,19 +43,22 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 1 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | ready-for-agent | [TASK-00337](00337-TASK.md) | — |
+| — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | [TASK-00343](00343-TASK.md) | — |
 
 ## Needs Info
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | — (standalone chore) | needs-info | — | — |
 | — | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | — (standalone chore) | needs-info | — | — |
+| — | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | — (standalone chore) | needs-info | [TASK-00342](00342-TASK.md) | — |
 
 ## Human Action
 

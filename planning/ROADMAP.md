@@ -25,7 +25,9 @@ closes eligible parents during the child-completion operation. Execution remains
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
+| Needs Info | [TASK-00342](tasks/00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
+| Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](tasks/00342-TASK.md) |
 | Active Work | [TASK-00337](tasks/00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | in-progress | — |
 <!-- /planning:execution -->
 
