@@ -7,7 +7,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 |---|---|---|---|
 | [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | done | — |
 | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | done | — |
-| [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | in-progress | — |
+| [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | done | — |
 | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | done | — |
 | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | ready-for-agent | — |
