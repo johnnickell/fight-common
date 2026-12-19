@@ -78,7 +78,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | — (standalone chore) | done | — | [PR #481](https://github.com/johnnickell/fight-common/pull/481) |
 | 1 | [TASK-00341](00341-TASK.md) | Let Common finish beside a missing unrelated Docker bind | — (standalone bug) | done | — | [PR #487](https://github.com/johnnickell/fight-common/pull/487) |
-| 1 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | — (standalone chore) | done | — | — |
+| 1 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | — (standalone chore) | done | — | [PR #496](https://github.com/johnnickell/fight-common/pull/496) |
 | 2 | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-common/pull/488) |
 | 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | done | — | [PR #495](https://github.com/johnnickell/fight-common/pull/495) |
 | — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | done | — | [PR #483](https://github.com/johnnickell/fight-common/pull/483) |
