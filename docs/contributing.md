@@ -117,7 +117,8 @@ tests and functional tests against this checkout's disposable MySQL/PostgreSQL s
 `composer.lock`; preparation resolves its supported constraints instead of reusing a stale local lock. Focused
 checks provide iteration feedback; report fresh planning separately from any reused application receipt.
 
-Hosted CI runs the same `./bin/build` command in the runner's Docker environment. Its result is separate hosted
+Tests CI runs the same `./bin/build` command in the runner's Docker environment. Tests and Docs CI verify the
+runner's selected PHP before starting. The Tests result is separate hosted
 delivery evidence for the checked-out SHA, not a second dependency or quality lane. The workflow is **work → local
 verification → independent Review → independent QA → authorized Land → human merge**. Local evidence permits
 technical acceptance without a PR or hosted run, including in this public repository. QA challenges applicable
@@ -130,8 +131,12 @@ If you have an existing local hook, let it complete; do not bypass it because th
 
 ## Refresh build runtimes and TLS trust
 
-The PHP image follows the stable 8.5 line; image-building wrappers use `--pull` and stop if retrieval or
-building fails. PHP 8.5.12 is the minimum patched interpreter for CVE-2026-109618 and CVE-2026-109619.
+The build and docs images pull the current stable PHP 8.5 base and reject anything older than 8.5.14.
+For a stale checkout, run `./bin/build --force` to rebuild the images and run the gate, then check the actual
+CLI with `./bin/exec php --version`. Docs validation prints the CLI version it uses inside the docs image.
+The standalone host fallback still downloads PHP 8.5.8 with its existing checksum checks; this image patch
+leaves that download in place until TASK-00344 removes it. Do not count it as patched runtime evidence.
+
 This does not change the library's public support floor or Composer's simulated platform. A Composer update
 cannot patch a consumer's web-serving PHP: its operator must urgently upgrade the interpreter using the
 [PHP security guidance](https://www.php.net/archive/2026.php) and restart the affected serving processes.
@@ -155,6 +160,7 @@ docker build --pull --no-cache -t fight-common-docs-python-3.13.17 ./etc/docker/
 docker image inspect fight-common fight-common-docs-python-3.13.17 \
   --format '{{.RepoTags}} {{.Id}} {{json .RepoDigests}}'
 docker run --rm --pull=never --network=none --read-only fight-common php -v
+docker run --rm --pull=never --network=none --read-only fight-common-docs-python-3.13.17 php -v
 ```
 
 Inspect each trust store separately; the affected `emSign ECC Root CA - G3` root must be absent. This diagnostic

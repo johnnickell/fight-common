@@ -26,7 +26,9 @@ jobs:
           tools: none
 
       - name: Build and validate documentation
-        run: ./bin/docs validate
+        run: |-
+          ./bin/host-php --local-tooling scripts/check-tooling-php.php
+          ./bin/docs validate
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5

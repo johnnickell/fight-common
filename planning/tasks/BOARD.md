@@ -24,7 +24,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 | Needs Info | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](00342-TASK.md) |
-| Ready Frontier | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | ready-for-agent | — |
+| Ready Frontier | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | ready-for-agent | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -43,14 +43,14 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | [TASK-00343](00343-TASK.md) | — |
+| None | — | — | — | — | — | — |
 
 ## Needs Info
 
@@ -78,6 +78,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | — (standalone chore) | done | — | [PR #481](https://github.com/johnnickell/fight-common/pull/481) |
 | 1 | [TASK-00341](00341-TASK.md) | Let Common finish beside a missing unrelated Docker bind | — (standalone bug) | done | — | [PR #487](https://github.com/johnnickell/fight-common/pull/487) |
+| 1 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | — (standalone chore) | done | — | [PR #496](https://github.com/johnnickell/fight-common/pull/496) |
 | 2 | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-common/pull/488) |
 | 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | done | — | [PR #495](https://github.com/johnnickell/fight-common/pull/495) |
 | — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | done | — | [PR #483](https://github.com/johnnickell/fight-common/pull/483) |
