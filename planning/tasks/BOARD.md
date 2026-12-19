@@ -44,13 +44,12 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | — (standalone chore) | ready-for-agent | — | — |
-| 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | ready-for-agent | [TASK-00337](00337-TASK.md) | — |
 | — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | [TASK-00343](00343-TASK.md) | — |
 
 ## Needs Info
@@ -80,6 +79,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | 1 | [TASK-00335](00335-TASK.md) | Retire isolated library builds outside the shared PHP mount | — (standalone chore) | done | — | [PR #481](https://github.com/johnnickell/fight-common/pull/481) |
 | 1 | [TASK-00341](00341-TASK.md) | Let Common finish beside a missing unrelated Docker bind | — (standalone bug) | done | — | [PR #487](https://github.com/johnnickell/fight-common/pull/487) |
 | 2 | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-common/pull/488) |
+| 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | done | — | [PR #495](https://github.com/johnnickell/fight-common/pull/495) |
 | — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | done | — | [PR #483](https://github.com/johnnickell/fight-common/pull/483) |
 <!-- /planning:board -->
 

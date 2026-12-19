@@ -168,16 +168,21 @@ locations prospectively; do not relocate legacy evidence or rewrite historical r
 
 | Location beneath the canonical base | Owner |
 |---|---|
-| `.runs/build/<TASK-ID>/` | Build coordination, project context, ledger and stage attempts |
-| `.runs/tasks/<TASK-ID>/runs/<unique-run>/` | Task-owned checks, logs, probes and delivery evidence |
+| `.runs/build/` | Build coordination, subject locks, project context, ledgers and stage attempts |
+| `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Work and Land handoffs, task-owned checks, logs and probes |
 | `.runs/reviews/<TASK-ID>/review.md` | Current independent technical review; preserve prior reports |
 | `.runs/qa/<TASK-ID>/qa.md` | Current independent QA; preserve unique run reports/captures |
-| `.runs/handoffs/`, `.runs/notes/`, `.runs/archive/` | Existing handoffs, notes and explicitly archived evidence |
+| `.runs/handoffs/` | Cross-task handoffs and current package-release handoffs |
+| `.runs/notes/`, `.runs/archive/` | Existing notes and explicitly archived evidence |
 | [Registered worktree and runtime paths](../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) | New sibling allocations and existing exact paths; not canonical evidence storage |
 
-Task scratch may live in the selected checkout when appropriate; canonical reports stay at the base. Engineer
-and coordinator may read independent reports, never publish their verdicts. Preserve useful evidence through
-landing. Application/runtime inputs must not depend on `.runs`; no new persistent runtime is introduced here.
+Start a fresh run with a new run ID. On resume, use the saved coordination record to find the original run ID,
+source checkout, tested revision and, when prepared, exact runtime locator. Read the handoff in that same run,
+even after the source is gone. Do not write new loose logs, top-level dated or direct TASK folders, or a separate
+Land tree. Save required gate evidence in the canonical TASK run before source retirement; the native `./bin/build`
+cache keeps its [original checkout-local receipt and log](../../docs/engineering/LOCAL_TOOLING.md#two-caches-with-different-lifetimes).
+Engineer and coordinator may read independent reports, never write their verdicts. Application startup does not
+depend on `.runs`. For existing paths and safe inventory, see [historical run evidence](../../docs/engineering/LOCAL_TOOLING.md#historical-run-evidence).
 
 ## Harness and optional facilities
 

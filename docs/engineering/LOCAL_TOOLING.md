@@ -7,11 +7,12 @@ explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands ne
 
 `runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
 needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
-GitHub CLI for read-only PR verification. Normal develop commands do not require host Python. MkDocs and
-Python-Markdown run in the docs image. Install host Python 3 only if you need the
+GitHub CLI for read-only PR verification. Normal development commands do not require host Python. MkDocs and
+Python-Markdown run in the docs image. For optional [historical run inventory and recovery](#historical-run-evidence),
+`fight-run-cleanup` requires host Python 3.11+. The
 [explicit fallback for a retired database receipt without a locator](#fallback-for-a-retired-creator-without-a-locator)
-or you are following [older 1.4 maintenance tooling](../maintenance-tooling.md). Ordinary `down` and PHP direct
-recovery do not use Python.
+and [older 1.4 maintenance tooling](../maintenance-tooling.md) require host Python 3. Ordinary `down` and
+PHP direct recovery do not use Python.
 
 ## Worktree layout support
 
@@ -22,9 +23,9 @@ use the target's `.config/fight-worktree-layout` (`sibling-v1`) and an exact, va
 Common's native `git worktree add` accepts that absolute path. Verify registration, branch and full revision
 before recording the checkout in the existing run. A failed allocation never falls back to main.
 
-Keep Build/Sync coordination, subject locks, handoffs, and independent Review and QA reports under the canonical
-main `.runs/`. Use project, TASK, run and revision to identify evidence across sessions; host paths stay in local
-receipts. Land uses the registered path or exact surviving locator for teardown, not the allocation default.
+Keep shared workflow records under the canonical main `.runs/` using the [shared evidence layout](../../planning/agents/shared-workflows.md#ignored-evidence).
+Use project, TASK, run and revision to find evidence across sessions; host paths stay in local receipts. Land uses
+the registered path or exact surviving locator for teardown, not the allocation default.
 
 Each sibling checkout has a private `runtime/<compose-project>/` directory beside `source/`, with its locator,
 Compose files and disposable Composer cache and gate reports under `output/`. Read its exact path with
@@ -35,6 +36,31 @@ isolated source; main's paths and data are unchanged.
 Existing checkouts, locators and legacy `var/worktrees/<project>` and `.runs/compose/<project>` state stay where
 they are. An alias, competing runtime locations or a mismatched locator holds the affected action. To roll back
 new allocations, remove the declaration but keep both readers; do not move registrations, state or evidence.
+
+## Historical run evidence
+
+Inventory is optional maintenance, not part of Build, Land or normal library setup. If `fight-run-cleanup --help`
+is unavailable, follow the [Agent OS Harness installation or update instructions](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/README.md#install-the-global-workspace-command).
+An operator installs from a reviewed Agent OS checkout at a safe boundary after active work finishes, checks the
+installation with `./bin/install-harness --check`, and starts a new Pi process to load it. Do not update the Harness
+from an active Common run. The cleanup tool needs host Python 3.11+ and Git.
+
+For a read-only inventory, unset the four Git pathspec overrides listed in the [provider runbook](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/RUN_CLEANUP.md#start-with-inventory), then run:
+
+```sh
+fight-run-cleanup -C "$(git rev-parse --show-toplevel)"
+```
+
+From main or a linked checkout, the command lists only the canonical `.runs/` top level. Save output privately.
+Inventory does not check live consumers or select anything for a move. Keep shared coordination and locks, task
+runs, independent reports, archived references, release evidence and `.runs/database-runs/` where they are. Keep
+the old `.runs/land/` tree and direct TASK paths with historical references. Unclassified logs and directories
+stay put; age or a completed TASK does not establish ownership or inactivity.
+
+An actual relocation or retirement needs a separately authorized exact batch, committed owner rules in canonical
+main, and current consumer and ownership checks. Follow the [provider's batch and recovery procedure](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/RUN_CLEANUP.md)
+with its manifest and verified lookup. A hold leaves the affected evidence in place. Do not stop a shared service
+to get past a hold, move a registration, or use a historical batch to retire a TASK's source or runtime.
 
 ## Select the checkout
 
