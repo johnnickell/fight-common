@@ -3,7 +3,10 @@
 Use these commands with Git, Docker with native Compose v2 `!override` support, and the normal dependency
 access. Build, quality, docs, native runtime and release commands also need host PHP CLI 8.5 or
 newer with `pcntl` and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
-explicitly to prepare a pinned, checksum-verified fallback. Ordinary commands never download PHP.
+explicitly to prepare the checksum-verified PHP 8.5.8 fallback. This standalone pin is outside the image patch
+and stays in place until [TASK-00344](../../planning/tasks/00344-TASK.md) removes the download. Ordinary commands
+never download host PHP. Tests and Docs CI require runner PHP 8.5.14 or a later 8.5 patch; this does not raise
+the local host tooling requirement.
 
 `runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
 needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
@@ -95,7 +98,9 @@ From the selected isolated checkout prepare dependencies/runtime with:
 ./bin/runtime inspect
 ```
 
-`bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
+`bin/up --worktree PATH --build-only` builds service images without starting the stack. Use `./bin/build --force`
+to refresh stale service and docs images and run the full gate; both image builds pull the current PHP 8.5 base
+and reject anything older than 8.5.14. This repository's tooling
 service is `php`. On a cache miss, `./bin/build` runs the same `php scripts/quality.php` gate as
 `./bin/quality` in that service. Static checks run first and stop on failure. The test phase runs two
 lanes: Unit and exact coverage in one; Integration then Functional in the other. Only the second lane uses
@@ -111,8 +116,8 @@ Standalone `./bin/docs validate` prepares its own image and runs the same valida
 selects the checkout and dispatches Docker. Inside the docs image, the identity tools and the README and
 site validators use PHP CLI with DOM (and zlib for identity). The README validator checks HTML from the
 installed Python-Markdown renderer. The site validator reads `site` after strict MkDocs and fails the command
-if it finds a defect. The Pages workflow validator uses the same PHP CLI and Debian's `php-symfony-yaml`
-package. These checks need neither Composer nor a separate PHP service. MkDocs and the Markdown renderer
+if it finds a defect. The Pages workflow validator uses the same patched PHP CLI and code from Debian's
+`php-symfony-yaml` package, without installing Debian's PHP executable. These checks need neither Composer nor a separate PHP service. MkDocs and the Markdown renderer
 run in the docs image. Offline planning and receipt verification run on the host.
 
 For the host tooling migration ([TASK-00319](../../planning/tasks/archive/00319-TASK.md)), keep the docs handoff:

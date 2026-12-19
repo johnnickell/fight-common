@@ -25,4 +25,6 @@ jobs:
           tools: none
 
       - name: Run complete pre-submit gate
-        run: ./bin/build
+        run: |-
+          ./bin/host-php --local-tooling scripts/check-tooling-php.php
+          ./bin/build

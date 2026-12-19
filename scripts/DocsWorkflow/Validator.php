@@ -197,8 +197,9 @@ final class Validator
      */
     private function validatePrerequisite(array $validation, array $build, array $workflow): void
     {
-        if (($validation['run'] ?? null) !== './bin/docs validate') {
-            throw new RuntimeException('build job must validate docs with ./bin/docs validate');
+        $expectedCommand = "./bin/host-php --local-tooling scripts/check-tooling-php.php\n./bin/docs validate";
+        if (($validation['run'] ?? null) !== $expectedCommand) {
+            throw new RuntimeException('build job must check host PHP before running ./bin/docs validate');
         }
         if (array_key_exists('if', $validation)) {
             throw new RuntimeException('docs validation step must use the default success condition (omit if)');
