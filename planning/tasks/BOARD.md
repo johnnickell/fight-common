@@ -44,6 +44,10 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
