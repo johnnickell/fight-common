@@ -1,30 +1,27 @@
 # Local Docker, worktrees and build evidence
 
-Use these commands with Git, Docker with native Compose v2 `!override` support, and the normal dependency
-access. Build, quality, docs, native runtime and release commands also need host PHP CLI 8.5 or
-newer with `pcntl` and `posix`. The commands prefer compatible installed PHP. If it is unavailable, run `./bin/host-php --setup`
-explicitly to prepare the checksum-verified PHP 8.5.8 fallback. This standalone pin is outside the image patch
-and stays in place until [TASK-00344](../../planning/tasks/00344-TASK.md) removes the download. Ordinary commands
-never download host PHP. Tests and Docs CI require runner PHP 8.5.14 or a later 8.5 patch; this does not raise
-the local host tooling requirement.
+Use Git, Docker with Compose v2 `!override` support, and normal dependency access. Build, quality, docs,
+native runtime and release tooling need host PHP CLI 8.5 or later with JSON, process support, `pcntl` and
+`posix`. The wrappers prefer compatible installed PHP. If it is unavailable, `./bin/host-php --setup`
+explicitly prepares the checksum-verified PHP 8.5.8 fallback; ordinary commands never download host PHP.
+Tests and Docs CI require runner PHP 8.5.14 or a later 8.5 patch. That is not the local host requirement, and
+the 8.5.8 fallback does not qualify as patched image evidence.
 
-`runtime check-consumers` and `runtime finish` use host PHP and native `lsof`. Guarded source removal also
-needs Worktrunk with `remove --foreground --format=json --yes`; delivered cleanup needs the authenticated
-GitHub CLI for read-only PR verification. Normal development commands do not require host Python. MkDocs and
-Python-Markdown run in the docs image. For optional [historical run inventory and recovery](#historical-run-evidence),
-`fight-run-cleanup` requires host Python 3.11+. The
-[explicit fallback for a retired database receipt without a locator](#fallback-for-a-retired-creator-without-a-locator)
-and [older 1.4 maintenance tooling](../maintenance-tooling.md) require host Python 3. Ordinary `down` and
-PHP direct recovery do not use Python.
+Start with [focused PHP setup](#select-the-checkout) or [offline planning](#offline-planning). See
+[Testing](standards/Testing.md#gate-boundaries) for when to run the full gate and
+[Delivery](standards/Delivery.md#worktree-and-resource-ownership) for checkout selection. Host Python is
+not needed for routine development; see the [Python inventory](PYTHON_INVENTORY.md) for exceptions.
+
+Use the on-demand sections only for their named jobs: [runtime and TLS qualification](#qualify-build-runtimes-and-tls-trust),
+[historical evidence](#historical-run-evidence), [legacy database recovery](#recover-a-historical-database-receipt),
+or [guarded retirement](#retire-docker-before-source).
 
 ## Worktree layout support
 
-New isolated source goes at `<main-parent>/.worktrees/<main-basename>/source/<slug>`. Resolve main using the
-Git common directory and registered worktrees, even when starting in a linked subdirectory. Work, Build and Sync
-reuse an explicit registration or the existing TASK/PR checkout before allocating. For a fresh Common checkout
-use the target's `.config/fight-worktree-layout` (`sibling-v1`) and an exact, vacant, unaliased source slot.
-Common's native `git worktree add` accepts that absolute path. Verify registration, branch and full revision
-before recording the checkout in the existing run. A failed allocation never falls back to main.
+After selection under [Delivery](standards/Delivery.md#worktree-and-resource-ownership), use the layout in
+`.config/fight-worktree-layout` (`sibling-v1`). New isolated source goes at
+`<main-parent>/.worktrees/<main-basename>/source/<slug>`. Resolve main from Git's common directory and
+registered worktrees. Native `git worktree add` accepts the exact, vacant, unaliased absolute path.
 
 Keep shared workflow records under the canonical main `.runs/` using the [shared evidence layout](../../planning/agents/shared-workflows.md#ignored-evidence).
 Use project, TASK, run and revision to find evidence across sessions; host paths stay in local receipts. Land uses
@@ -37,70 +34,8 @@ main or through their shared parent. Composer dependencies and other checkout-lo
 isolated source; main's paths and data are unchanged.
 
 Existing checkouts, locators and legacy `var/worktrees/<project>` and `.runs/compose/<project>` state stay where
-they are. An alias, competing runtime locations or a mismatched locator holds the affected action. To roll back
-new allocations, remove the declaration but keep both readers; do not move registrations, state or evidence.
-
-## Historical run evidence
-
-Inventory is optional maintenance, not part of Build, Land or normal library setup. If `fight-run-cleanup --help`
-is unavailable, follow the [Agent OS Harness installation or update instructions](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/README.md#install-the-global-workspace-command).
-An operator installs from a reviewed Agent OS checkout at a safe boundary after active work finishes, checks the
-installation with `./bin/install-harness --check`, and starts a new Pi process to load it. Do not update the Harness
-from an active Common run. The cleanup tool needs host Python 3.11+ and Git.
-
-### Inventory without changing evidence
-
-From a registered checkout, use the installed supplier for the canonical `.runs/` top level:
-
-```sh
-(
-  unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
-  fight-run-cleanup -C "$(git rev-parse --show-toplevel)" inventory
-)
-```
-
-Save exact paths and raw output in a private ignored TASK run, outside any candidate batch. If the tool is
-unavailable, record that limit. Use `git worktree list --porcelain` and `git rev-parse --git-common-dir` to
-identify and cross-check canonical main. There, use `ls -ld .runs` to check the root without following links;
-if it is a real readable directory, use `ls -lA .runs` for its immediate entries. A missing root is empty;
-a denied or partial listing, unknown registration or aliased root is unresolved, not empty. The fallback
-is for reporting only. Do not scan transcript bodies or recurse across `.runs/`.
-
-Distinguish loose TASK logs, direct TASK directories and the old Land tree by name and file type. Use known
-handoffs, owner records and exact historical citations to trace them; if needed, list only immediate children
-of the exact directory. Unclassified names and incomplete references stay in place. Report counts by
-disposition and who owns each hold. These Common retention decisions supplement the supplier's defaults;
-no inventory checks consumers or grants permission to move anything.
-
-| Disposition | Owner and rule |
-|---|---|
-| Keep | The coordinator owns Build and locks; TASK run owners and handoff authors own Work/Land and shared handoffs. Review and QA each own their reports. Keep the old Land tree, cited direct TASK paths, notes, archive links, release evidence, database receipts and surviving locators with their existing owners. Git checkout and runtime retirement stay with their existing lifecycle tools. |
-| Unresolved | The repository maintainer routes loose logs, uncited direct TASK directories, and other unknown entries to their actual owners. An active, shared, aliased, unowned or unreadable entry stays in place; age, branch state and a completed TASK are not evidence of inactivity. |
-| Relocate or retire | An owner proposes exact inactive paths, documents every reader and reference, and obtains separate authorization for that batch. Relocation supplies a verified new locator; retirement parks a reversible copy, never purges it. |
-
-### Find retained evidence from a fresh session
-
-Start in a surviving registered Common checkout. Use the TASK ID and saved run ID or exact historical
-citation to find the handoff under canonical main, not under retired source. Open only the known handoff or
-receipt locally; do not feed it to a model or publish it. Use the original local archive and release pointers.
-For MySQL and PostgreSQL, keep the original receipt and exact creator/locator and follow
-[database recovery](#recover-a-historical-database-receipt); use its explicit fallback only when no locator survives.
-Do not run recovery just to check that a reference resolves.
-
-### Qualify and recover a selected batch
-
-Record the installed revision and follow the [provider's batch procedure](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/RUN_CLEANUP.md).
-Review the exact owner rules and keep the private manifest outside the selected paths. A preview grants no
-permission to apply. Before apply or undo, the owner keeps the paths inactive and the supplier rechecks
-ownership, host and Docker readers, Git registrations, locks, destination vacancy and the recorded hashes and
-modes. For a peer's configured bind alias, require proof of separation from **both** endpoints. If proof is
-missing or changes, retain the hold; do not stop peers, bypass checks or move registered source.
-
-After interruption, retain the manifest and use `inspect`; retry the exact `apply` or `undo` only for the
-verified remaining work. Use `resolve` for exact original references and verify bytes and modes after undo.
-If the state cannot be qualified, stop and ask the owner; do not edit the manifest. Repeat inventory and
-record what moved, what stayed, pending owner decisions, and completed timings separately from held attempts.
-Without an authorized batch, stop at inventory and retention, and rehearse effects only on disposable data.
+they are. An alias, competing runtime locations or a mismatched locator holds the affected action. Do not move
+registrations, state or evidence.
 
 ## Select the checkout
 
@@ -124,46 +59,24 @@ renaming its resources. Worktree ports bind dynamically on loopback; inspect the
 `--` and everything after it go to Docker unchanged. Compose health is not proof of an application/browser journey. No shared
 ingress, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 
-From the selected isolated checkout prepare dependencies/runtime with:
+For focused PHP checks in a fresh isolated checkout, start its service and install dependencies:
 
 ```sh
-./bin/up --worktree "$PWD"
+./bin/up --worktree "$PWD"   # Use ./bin/up instead in canonical main
 ./bin/composer update --no-interaction --prefer-dist --no-progress
-./bin/build
-./bin/build --force                           # Deliberate fresh application gate
-./bin/exec php --version
-./bin/runtime inspect
 ```
 
-`bin/up --worktree PATH --build-only` builds service images without starting the stack. Use `./bin/build --force`
-to refresh stale service and docs images and run the full gate; both image builds pull the current PHP 8.5 base
-and reject anything older than 8.5.14. This repository's tooling
-service is `php`. On a cache miss, `./bin/build` runs the same `php scripts/quality.php` gate as
-`./bin/quality` in that service. Static checks run first and stop on failure. The test phase runs two
-lanes: Unit and exact coverage in one; Integration then Functional in the other. Only the second lane uses
-MySQL and PostgreSQL. The lanes have separate temporary directories and PHPUnit caches, and only Unit writes
-coverage. The build waits for both exits, reports each lane's result and fails if either fails or takes more
-than 20 minutes. The Linux supervisors in the PHP image adopt orphaned fixture processes, including those that
-change sessions. On a lane timeout or supervisor HUP, INT, or TERM, they stop and reap owned descendants before
-returning; the outer supervisor removes run scratch after all descendants exit.
-Run `./bin/quality` from the checkout you want to check. Its only option, `--serial`, runs the same PHP checks
-and suites without overlap for diagnosis. Neither form is a full build receipt. The full gate prepares the
-selected docs image, then uses it for the validators and strict MkDocs in one disposable container.
-Standalone `./bin/docs validate` prepares its own image and runs the same validation. The host PHP runtime
-selects the checkout and dispatches Docker. Inside the docs image, the identity tools and the README and
-site validators use PHP CLI with DOM (and zlib for identity). The README validator checks HTML from the
-installed Python-Markdown renderer. The site validator reads `site` after strict MkDocs and fails the command
-if it finds a defect. The Pages workflow validator uses the same patched PHP CLI and code from Debian's
-`php-symfony-yaml` package, without installing Debian's PHP executable. These checks need neither Composer nor a separate PHP service. MkDocs and the Markdown renderer
-run in the docs image. Offline planning and receipt verification run on the host.
+Then run `./bin/phpunit` or `./bin/phpstan` from that checkout. Both use the running `php` service without
+allocating a terminal; `--build-only` alone does not start it. `./bin/phpunit --fast` excludes the
+`server-database` group; the complete path uses this checkout's disposable databases. For the broader PHP
+gate, `./bin/quality --serial` runs the same checks as `./bin/quality` without overlap for diagnosis.
+Neither supplies a full-build receipt.
 
-For the host tooling migration ([TASK-00319](../../planning/tasks/archive/00319-TASK.md)), keep the docs handoff:
-`bin/docs --prepare-image` builds the selected docs image under the existing `docs-image` pending-marker
-protocol before runtime fingerprinting. `bin/docs --validate-prepared` runs validation with that image and
-no rebuild, through `--build-phase docs-validation` and `scripts/build-step.sh`, which preserves the exit
-and clears the marker after the container finishes. Keep the checkout mount and image override intact.
-The host owns preparation and locking; PHP, MkDocs and the Python-Markdown renderer run inside the docs image.
-See the [Python tooling inventory](PYTHON_INVENTORY.md) for the remaining host and docs helpers.
+For the canonical gate use `./bin/build`: on a miss it handles preparation itself, including Composer
+resolution. This library does not track a root lockfile. For docs alone, `./bin/docs validate` prepares the
+selected docs image and runs strict MkDocs and the validators there without Composer or a separate PHP
+service. See [Testing](standards/Testing.md#gate-boundaries) for verification scope and proof.
+
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
 
@@ -203,8 +116,7 @@ containers, hold the affected teardown instead of being treated as disposable.
 
 A normal `bin/build` first runs offline planning validation freshly and repeats it at the end of a full gate.
 Both checks use compatible installed PHP or the verified host bootstrap, without changing standalone planning's
-runtime order. The PHP migration changes the fingerprint
-format: the first build cannot reuse an old Python receipt. The checkout-local `var/build.json` identifies
+runtime order. The checkout-local `var/build.json` identifies
 a full-gate receipt and log under ignored `.runs/build/`. A pointer to a pending receipt cannot qualify for reuse:
 only replacing that receipt with its complete, digest-matching success record makes the pointer valid. Reuse
 requires identical source, installed dependencies/lockfile, governing instructions, environment, actual image/container/runtime
@@ -241,13 +153,15 @@ publish a success. Runtime recreation invalidates reuse even when image layers a
 planning separately from the named original application receipt. A cache hit is not independent Review or QA
 acceptance and does not authorize publication or merge.
 
-The selected runtime directory contains generated Compose configuration and a locator, not a second resource
-inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
-Keep evidence while consumed; record final results in the existing work record/PR before retiring exact owned
-scratch and generated output. Preserve unknown/unique data and unrelated sessions. No new TASK record is
-required for this explicitly authorized rollout.
+The selected runtime directory contains generated Compose configuration and a locator. Application boot does
+not depend on `.runs/`. Before authorized retirement, keep needed evidence in the canonical TASK run outside
+source and runtime output. Preserve unknown or unique data and unrelated sessions.
 
 ## Retire Docker before source
+
+This is maintenance, not contributor setup. `runtime check-consumers` and `runtime finish` need host PHP
+and native `lsof`. Guarded source removal also needs Worktrunk with `remove --foreground --format=json --yes`;
+delivered cleanup needs authenticated GitHub CLI for read-only PR verification.
 
 The `bin/runtime finish` command below first guards the outcome's location, then runs public
 `bin/down --worktree PATH` before inspecting source for removal. Repeating it uses native Docker inventories;
@@ -329,24 +243,100 @@ application or QA environments use the Docker-first path above.
 ## Local QA
 
 Use the isolated Docker environment and the focused or full project gate above for library QA.
-Common's PHP, MySQL and PostgreSQL stack has no browser application or ingress route.
-For a browser check, start the consuming application's isolated environment using its own runbook,
-confirm its ingress maps the worktree hostname to that environment, then open its reported HTTPS URL
-and exercise the intended action. Tear down the application's route and stack with its own tools.
-For Common alone, finish with `./bin/down --worktree "$PWD"` from the isolated checkout.
+Common's PHP, MySQL and PostgreSQL stack has no browser application or ingress route. For docs, browse
+the rendered site locally. For consumer application behavior, use that application's isolated environment,
+verify the worktree route and follow its own runbook. Keep TASK resources through assessment under
+[Delivery](standards/Delivery.md#worktree-and-resource-ownership).
+
+## Qualify build runtimes and TLS trust
+
+Use this only for image or trust maintenance. For a stale tooling checkout, `./bin/build --force` refreshes
+its images and runs a fresh gate; `./bin/exec php --version` reports the running PHP service's CLI version.
+Docs validation reports its container CLI version. Both images pull the current stable PHP 8.5 base and reject
+versions below 8.5.14. The local host fallback does not meet that floor. This does not change the library's
+support floor or Composer's simulated platform. A consumer operator must patch and restart affected serving PHP
+separately; see [PHP security guidance](https://www.php.net/archive/2026.php).
+
+`--pull` cannot advance the docs base digest. When updating that pin, verify the official Python 3.13 image
+manifest and change both version and digest in `etc/docker/python/Dockerfile`. Keep unrelated dependencies
+pinned. For the [emSign incident](https://discuss.python.org/t/information-for-python-users-regarding-emudhra-emsign-ca-certificate-security-incident/109576),
+require certifi 2026.10.19 or newer and pip 26.2.2 or newer. Verify the actual base's OS bundle and pip-vendored
+certifi before fetching packages; updating the installed certifi does not repair pip's separate bundle.
+
+From the selected checkout use dedicated, unused audit tags, not active checkout tags. Force package-install
+layers to run as well as pulling the bases:
+
+```bash
+set -euo pipefail
+docker build --pull --no-cache -t fight-common-tls-audit-php ./etc/docker/php/
+docker build --pull --no-cache -t fight-common-tls-audit-docs ./etc/docker/python/
+docker image inspect fight-common-tls-audit-php fight-common-tls-audit-docs \
+  --format '{{.RepoTags}} {{.Id}} {{json .RepoDigests}}'
+docker run --rm --pull=never --network=none --read-only fight-common-tls-audit-php php -v
+docker run --rm --pull=never --network=none --read-only fight-common-tls-audit-docs php -v
+```
+
+Inspect the stores separately. The affected `emSign ECC Root CA - G3` root must be absent. These diagnostics
+record OS package provenance and bundle identities without contacting an untrusted endpoint:
+
+```bash
+set -euo pipefail
+docker run --rm --pull=never --network=none --read-only fight-common-tls-audit-php \
+  dpkg-query -W ca-certificates
+docker run --rm --pull=never --network=none --read-only fight-common-tls-audit-php \
+  php /usr/local/share/fight-common/check-ca-bundle.php
+
+docker run --rm --pull=never --network=none --read-only fight-common-tls-audit-docs \
+  dpkg-query -W ca-certificates
+docker run --rm -i --pull=never --network=none --read-only fight-common-tls-audit-docs python3 - <<'PY'
+import hashlib
+import importlib.metadata
+import ssl
+import sys
+
+import certifi
+from pip._vendor import certifi as vendored_certifi
+
+print("python", sys.version.split()[0])
+print("pip", importlib.metadata.version("pip"))
+print("certifi", certifi.__version__)
+print("pip._vendor.certifi", vendored_certifi.__version__)
+paths = {
+    "os": "/etc/ssl/certs/ca-certificates.crt",
+    "certifi": certifi.where(),
+    "pip._vendor.certifi": vendored_certifi.where(),
+}
+for name, path in paths.items():
+    with open(path, "rb") as bundle:
+        print(name, path, hashlib.sha256(bundle.read()).hexdigest())
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cafile=path)
+    assert not any(value == "emSign ECC Root CA - G3"
+                   for cert in context.get_ca_certs()
+                   for rdn in cert["subject"]
+                   for key, value in rdn if key == "commonName"), name
+PY
+```
+
+Save image IDs, actual interpreter and bundle-tool versions, `ca-certificates` package provenance, bundle
+hashes, commands and exits with the TASK evidence. Do not remove the Dockerfile checks, disable TLS
+verification or reuse an old image after a failed refresh. Unavailable fixed inputs or uncertain vendor
+backports hold qualification. After the focused checks, run `./bin/docs validate` and the full `./bin/build`;
+retain exact results and warnings.
 
 ## Maintainer ownership
 
 `etc/local-tooling.json` binds the local service set, gate, artifact paths and runtime probes. Update it whenever
 those contracts change. `scripts/LocalTooling` owns host build, native runtime and guarded worktree removal.
-[TASK-00320](../../planning/tasks/archive/00320-TASK.md) ports the guarded removal checks originally adopted from
-Fight Agent OS `scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5`.
-`bin/release` uses the exported candidate's host PHP helper for workspace setup and guarded cleanup, and the
-original checkout's host PHP helper for handoff placement. See [release recovery](../../release/README.md#recover-from-incomplete-cleanup).
-No private-path dependency, symlink or automatic synchronization is installed.
+See the [release guide](../../release/README.md) for certification and release workspace recovery.
 Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
 
-Common starts its owned MySQL/PostgreSQL test services in the same project, with disposable tmpfs data and no host database ports. Cache qualification includes both actual database dumps. `bin/phpunit --fast` still excludes `server-database`; the complete path uses this worktree’s databases. Build preparation uses `composer update`, including the release certifier’s fresh build of the exported candidate. `FIGHT_COMMON_DOCS_PYTHON_IMAGE` remains an explicit docs-image override whose actual image identity is covered. Development PHP images are selected per project; certification uses its exported candidate's project for the full build. Historical per-run database receipts retain their original format and recorded creator when recovered in PHP.
+The PHP and docs images are selected per project. The gate verifies the actual docs image identity even when
+`FIGHT_COMMON_DOCS_PYTHON_IMAGE` overrides its tag. For the full gate, `bin/docs --prepare-image` uses the
+`docs-image` pending marker before fingerprinting; `bin/docs --validate-prepared` uses the prepared image
+and clears its `docs-validation` marker after validation exits. Keep the checkout mount and image override
+intact. The project's MySQL and PostgreSQL test data lives in disposable tmpfs, without host ports; cache
+qualification includes both actual database dumps.
 
 Local development builds set native `BUILDX_NO_DEFAULT_ATTESTATIONS=1` for the build command so cached executable layers retain a stable immutable image identity instead of a timestamped attestation index. Release/publication commands retain their own policy. Layers and actual image IDs remain verified; this does not permit publishing local images.
 
@@ -355,7 +345,69 @@ The installed CodeIgniter dependency’s native `vendor/codeigniter4/framework/w
 The PHP image installs `local.ini` with explicit readable permissions. A restrictive checkout umask must not
 prevent the non-root gate user from loading its coverage mode and 512 MiB PHP memory limit.
 
-### Recover a historical database receipt
+## Historical run evidence
+
+Inventory is optional maintenance, not part of Build, Land or normal library setup. If `fight-run-cleanup --help`
+is unavailable, follow the [Agent OS Harness installation or update instructions](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/README.md#install-or-update-from-a-checkout).
+An operator installs from a reviewed Agent OS checkout at a safe boundary after active work finishes, checks the
+installation with `./bin/install-harness --check`, and starts a new Pi process to load it. Do not update the Harness
+from an active Common run. The cleanup tool needs host Python 3.11+ and Git.
+
+### Inventory without changing evidence
+
+From a registered checkout, use the installed supplier for the canonical `.runs/` top level:
+
+```sh
+(
+  unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
+  fight-run-cleanup -C "$(git rev-parse --show-toplevel)" inventory
+)
+```
+
+Save exact paths and raw output in a private ignored TASK run, outside any candidate batch. If the tool is
+unavailable, record that limit. Use `git worktree list --porcelain` and `git rev-parse --git-common-dir` to
+identify and cross-check canonical main. There, use `ls -ld .runs` to check the root without following links;
+if it is a real readable directory, use `ls -lA .runs` for its immediate entries. A missing root is empty;
+a denied or partial listing, unknown registration or aliased root is unresolved, not empty. The fallback
+is for reporting only. Do not scan transcript bodies or recurse across `.runs/`.
+
+Distinguish loose TASK logs, direct TASK directories and the old Land tree by name and file type. Use known
+handoffs, owner records and exact historical citations to trace them; if needed, list only immediate children
+of the exact directory. Unclassified names and incomplete references stay in place. Report counts by
+disposition and who owns each hold. These Common retention decisions supplement the supplier's defaults;
+no inventory checks consumers or grants permission to move anything.
+
+| Disposition | Owner and rule |
+|---|---|
+| Keep | The coordinator owns Build and locks; TASK run owners and handoff authors own Work/Land and shared handoffs. Review and QA each own their reports. Keep the old Land tree, cited direct TASK paths, notes, archive links, release evidence, database receipts and surviving locators with their existing owners. Git checkout and runtime retirement stay with their existing lifecycle tools. |
+| Unresolved | The repository maintainer routes loose logs, uncited direct TASK directories, and other unknown entries to their actual owners. An active, shared, aliased, unowned or unreadable entry stays in place; age, branch state and a completed TASK are not evidence of inactivity. |
+| Relocate or retire | An owner proposes exact inactive paths, documents every reader and reference, and obtains separate authorization for that batch. Relocation supplies a verified new locator; retirement parks a reversible copy, never purges it. |
+
+### Find retained evidence from a fresh session
+
+Start in a surviving registered Common checkout. Use the TASK ID and saved run ID or exact historical
+citation to find the handoff under canonical main, not under retired source. Open only the known handoff or
+receipt locally; do not feed it to a model or publish it. Use the original local archive and release pointers.
+For MySQL and PostgreSQL, keep the original receipt and exact creator/locator and follow
+[database recovery](#recover-a-historical-database-receipt); use its explicit fallback only when no locator survives.
+Do not run recovery just to check that a reference resolves.
+
+### Qualify and recover a selected batch
+
+Record the installed revision and follow the [provider's batch procedure](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/RUN_CLEANUP.md).
+Review the exact owner rules and keep the private manifest outside the selected paths. A preview grants no
+permission to apply. Before apply or undo, the owner keeps the paths inactive and the supplier rechecks
+ownership, host and Docker readers, Git registrations, locks, destination vacancy and the recorded hashes and
+modes. For a peer's configured bind alias, require proof of separation from **both** endpoints. If proof is
+missing or changes, retain the hold; do not stop peers, bypass checks or move registered source.
+
+After interruption, retain the manifest and use `inspect`; retry the exact `apply` or `undo` only for the
+verified remaining work. Use `resolve` for exact original references and verify bytes and modes after undo.
+If the state cannot be qualified, stop and ask the owner; do not edit the manifest. Repeat inventory and
+record what moved, what stayed, pending owner decisions, and completed timings separately from held attempts.
+Without an authorized batch, stop at inventory and retention, and rehearse effects only on disposable data.
+
+## Recover a historical database receipt
 
 `./bin/down` looks in the canonical checkout's ignored `.runs/database-runs/` directory. It handles
 receipts in filename order, only for the exact selected creator checkout, and stops historical recovery
@@ -381,7 +433,7 @@ consumers and uncertain allocation all hold affected cleanup. Missing mount evid
 while the exact recorded creator still exists. Resolve those holds and retry with the same receipt. Never
 replay creation or discard the receipt to bypass a hold. Preserve receipts through review and delivery.
 
-#### Fallback for a retired creator without a locator
+### Fallback for a retired creator without a locator
 
 PHP handles direct recovery for registered checkouts and retired checkouts with an exact locator. If the
 original checkout is gone, no longer registered, and never had a locator or none survives, run the retained
