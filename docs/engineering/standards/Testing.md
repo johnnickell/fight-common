@@ -50,32 +50,23 @@ mutants can be equivalent code or missing assertions and are not a test-deletion
 
 Use focused checks while iterating. Implementation and changes to build inputs require the complete canonical product gate before commit/PR: tests, exact coverage, style, static analysis, architecture checks, docs/planning validation, and frontend build/type checking as applicable. For documentation-only follow-ups, apply the evidence-reuse rule below. Hooks must succeed; never bypass them to claim a completed gate.
 
-**Parser repairs:** Run the parser's own Unit tests with coverage. For `RulesParser`, use the selected checkout's
-[prepared PHP tooling](../LOCAL_TOOLING.md#select-the-checkout). Change `rules-parser-focus` in both options for
-each rerun so you inspect a fresh report:
+**Parser repairs:** Use [prepared PHP tooling](../LOCAL_TOOLING.md#select-the-checkout) and a fresh report path
+for each focused run, for example:
 
 ```sh
-./bin/phpunit tests/Application/Validation/RulesParserTest.php \
-  --coverage-html var/reports/rules-parser-focus/html \
-  --coverage-clover var/reports/rules-parser-focus/clover.xml
+./bin/phpunit tests/Application/Validation/RulesParserTest.php --coverage-html var/reports/rules-parser-focus/html
 ```
 
-Open `html/Application/Validation/RulesParser.php.html` in that report directory. In a sibling worktree, look under
-`output/reports/rules-parser-focus/` in the runtime directory reported by `./bin/runtime inspect`. Inspect the
-changed executable lines and confirm a direct test calls the parser, declares `#[CoversClass(RulesParser::class)]`,
-and asserts the changed behavior. For example, a validator test can pass with a padded label while the parser's
-trim statement is still marked uncovered in the focused report. Add a parser test that passes a padded label and
-asserts that the resulting error uses the trimmed label, then confirm the new report credits that test on the trim line.
+Open `Application/Validation/RulesParser.php.html` under that HTML directory (worktree reports live in
+`output/reports/` under the runtime directory from `./bin/runtime inspect`). A direct test with
+`#[CoversClass(RulesParser::class)]` should assert the changed result: for a trim fix, a padded label produces an
+error with the trimmed label and the report credits the trim line. A passing indirect test is not that proof.
+Report missing, stale or inconclusive focused proof. Run the final `./bin/build` regardless; a focused report
+replaces neither exact direct Unit statement coverage nor the required Unit-only line metric.
 
-A passing test run alone is not coverage evidence. If the report is missing, stale, unreadable, or cannot show
-whether the direct test exercised the change, report that focused coverage could not be established and use
-`./bin/build`. Run `./bin/build` on the final parser candidate even when the focused check succeeds: the report
-only covers the selected tests and does not replace the exact direct Unit statement gate or the required
-Unit-only line metric.
-
-**Workflow:** `work` implements and establishes local verification; independent `review` assesses that content and evidence; independent [QA](QA.md) challenges the accepted behavior; authorized `land` records completion and publishes the PR. TASK `done` requires independent acceptance and satisfied required QA (or justified overall N/A), not a builder's successful gate alone. Work/review/QA do not require publication to obtain ordinary acceptance evidence. Commit, push and PR creation remain distinct permissions; work does not publish merely because it can commit locally.
-
-**Implementation scope:** the builder must establish local pre-submit evidence: run the full gate for implementation/build-input changes, or retain a verified earlier full pass plus the targeted checks permitted below. Retain and report actual results. Hosted CI is not a builder or pre-publication review gate in either public or private repositories. Label it “not run before land” rather than implying a pass; do not scan runs, poll checks or fetch hosted logs merely to complete work or review. Reviewers first validate the builder's saved full-gate result against the reviewed content; a trustworthy receipt remains usable. Do not rerun gates merely to accumulate receipts. If evidence is missing, stale or contradictory, identify the exact gap and request the needed proof or run the canonical gate when necessary to establish acceptance. Focused checks to investigate a finding remain appropriate; review never applies repairs.
+Reviewers first match the saved full-gate result to the current content. Reuse trustworthy evidence rather than
+rerunning for a new receipt. If it is missing, stale or contradictory, name the gap and get the needed proof or
+run the canonical gate when necessary. Use focused checks to investigate findings without repairing source.
 
 Preserve existing release tests and certification probes/checks; do not add new tests of packaging or the release process, whether in product suites, a separate release suite, or a renamed harness. Do not recreate a removed suite. The actual retained inventory is in the [project profile](../../../planning/agents/project-profile.md#retained-release-verification). Release qualification remains separate from product coverage/default builds and requires separate authority to run its owning command. Do not add tests for Markdown, wrapper/config text, generated files, or planning validators to product suites; validate them directly. A feature does not inherit a fake-SSH or long deployment rehearsal suite.
 
@@ -89,13 +80,15 @@ The builder must save a durable local gate receipt beside its complete build log
 
 **Local verification and sufficient acceptance evidence support independent acceptance regardless of repository visibility.** An absent PR or hosted run does not make a review criterion Unverified or require draft publication before acceptance. Workflow files, previous CI usage and hosting configuration do not create pre-land acceptance prerequisites. Do not query repository visibility solely to decide whether local review may accept.
 
-Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge. A demonstrated product defect returns to Work.
-
-Common's [publication closeout](../../../planning/CONVENTIONS.md#publication-closeout) removes the tracked delivery
-mechanism and recurring post-merge planning chore, not verification: full/focused gate evidence, independent
-Review/QA and direct exact owned-PR/default/base/head live checks before publication and at final handoff remain
-required. A successful offline planning check proves no live PR state. Validate workflow prose/links directly,
-not with new product text tests.
+Report hosted CI as not checked before Land; do not scan runs or publish a draft merely for Work, Review or QA.
+Common's 2026-09-28 local-first decision and 2026-10-09 correction mean Tests and Deploy Docs are advisory by
+default. Land inspects available results on the published head and discloses missing, skipped or failing jobs
+and their cause when known. With current local acceptance and satisfied QA, optional CI does not prevent a
+ready-for-human handoff or human merge. A specific accepted TASK requirement or actual host-enforced rule gates
+its named effect; verify it without inventing or bypassing checks. The main-only Docs deploy job is not a
+feature-PR check. Hosted success cannot replace required local proof. A demonstrated product defect returns to Work.
+[Delivery](Delivery.md#acceptance-and-administrative-closeout) owns publication and closeout; this discretion
+supplies no review, merge, release or deployment authority.
 
 A future exception requiring hosted proof before technical acceptance needs a new explicit human decision, a named
 requirement and a publication plan. Historical workflow/ADR wording does not by itself establish a current hosted
