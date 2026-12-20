@@ -18,7 +18,7 @@ executable, unfinished work may still need a decision, more information, triage,
 | Needs Info | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](00342-TASK.md) |
-| Ready Frontier | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
+| Active Work | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | in-progress | — |
 <!-- /planning:next -->
 
 <!-- planning:board -->
@@ -26,7 +26,7 @@ executable, unfinished work may still need a decision, more information, triage,
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
@@ -34,7 +34,6 @@ executable, unfinished work may still need a decision, more information, triage,
 |---|---|---|---|---|---|---|
 | — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 

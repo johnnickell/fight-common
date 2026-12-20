@@ -4,8 +4,6 @@ atlas_article: true
 title: Collections
 atlas_article_heading_id: collections
 atlas_component_group: Model the Domain
-atlas_component_owner: Domain
-atlas_component_dependencies: PHP 8.5+, Domain Utility hashing and validation, Domain Type comparators
 atlas_article_context: Domain
 atlas_article_lead: Choose a typed collection by its access and ordering semantics, not by a framework container.
 atlas_article_requires: PHP 8.5+
@@ -35,12 +33,24 @@ atlas_local_contents:
     href: "#contract-architecture"
   - label: ArrayList
     href: "#arraylist"
-  - label: Sets and tables
+  - label: HashSet
     href: "#hashset"
-  - label: Stacks, queues, and deque
+  - label: HashTable
+    href: "#hashtable"
+  - label: SortedSet
+    href: "#sortedset"
+  - label: SortedTable
+    href: "#sortedtable"
+  - label: Stacks
     href: "#stacks"
+  - label: Queues
+    href: "#queues"
+  - label: LinkedDeque
+    href: "#linkeddeque"
   - label: Comparators
     href: "#comparators"
+  - label: Internal data structures
+    href: "#internal-data-structures"
 ---
 
 Collections give a Domain model explicit list, set, map, ordering, and queue semantics without

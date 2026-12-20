@@ -4,7 +4,6 @@ atlas_article: true
 title: Validation
 atlas_article_heading_id: validation
 atlas_component_group: Coordinate Application Behavior
-atlas_component_owner: Application and Adapter
 atlas_component_dependencies: PHP 8.5+, Domain validation utilities, optional Symfony HTTP Kernel and Event Dispatcher
 atlas_article_context: Application · Adapter
 atlas_article_lead: Validate named application input with portable rules, then optionally apply that contract at a Symfony HTTP boundary.
@@ -31,14 +30,22 @@ atlas_next_steps:
 atlas_local_contents:
   - label: Overview
     href: "#overview"
+  - label: Sequential reuse and cleanup
+    href: "#sequential-reuse-and-failure-cleanup"
   - label: Symfony subscriber
     href: "#wiring-up-the-subscriber"
   - label: Validation attribute
     href: "#the-validation-attribute"
   - label: Rules
     href: "#defining-rules"
+  - label: Custom error messages
+    href: "#custom-error-messages"
   - label: Failure handling
     href: "#handling-validation-errors"
+  - label: Symfony exception presentation
+    href: "#symfony-exception-presentation"
+  - label: Laravel exception presentation
+    href: "#laravel-exception-presentation"
   - label: Complete example
     href: "#complete-example"
 ---
