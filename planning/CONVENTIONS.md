@@ -2,7 +2,7 @@
 
 ## Lightweight work routing
 
-For “What's next?”, `next`, or an unqualified `/ask-matt`, use the routing entry in root AGENTS.md.
+For “What's next?”, `next`, or an unqualified `/ask-matt`, start at the [TASK Board](tasks/BOARD.md).
 This read-only path precedes general orientation; full implementation, review, QA and delivery requirements
 still apply when the selected workflow is invoked.
 
@@ -11,10 +11,13 @@ still apply when the selected workflow is invoked.
    merge actions, historical PR scans or recurring post-merge planning work. An explicitly requested delivery
    observation is read-only and exact-subject-specific under the workflow binding. Without a validator,
    disclose that limitation and check selected metadata against the authored Board; do not claim generated freshness.
-2. Read only the Board's current human decision, active work, and (if no active work) first ready entry.
-   Use local section names and authoritative order. Return all active TASKs, not a new winner. Inspect selected
-   TASK metadata and its current handoff, plus blocker metadata only as needed. An unresolved contradiction
-   is a named input gap, not permission to audit every record or infer acceptance from `done`.
+2. Surface current decisions and missing inputs from Human Action and Needs Info. Report all Active Work;
+   if none is active, use the first executable TASK in Ready Frontier in Board order, not ID order alone.
+   If nothing is executable, say so. For a non-executable next action, point to the current human decision or,
+   if none, the first Needs Info entry, then the first Needs Triage entry, in Board order. If only Waiting work
+   remains, name its unmet blockers. Say “no unfinished TASKs” only when every TASK is terminal or the
+   portfolio is empty. Verify selected TASK metadata and its current handoff, plus blocker metadata only as
+   needed. Treat contradictions as named input gaps, not permission to scan all records or infer acceptance.
 3. Read the Wayfinder index's map-status/frontier inventory. Closed or decision-complete maps need no historical
    reread. For active/open maps, read only current frontier and decision/dependency status or explicit external
    prerequisite evidence needed for availability. Unknown state or an absent frontier needs its owner's input.
@@ -33,10 +36,12 @@ a deeper audit. Do not read append-only task histories, other worktrees' entire 
 or all receiving skills to produce a recommendation. Return TASK, WAYFINDER, and relevant PLANNING/HUMAN INPUT;
 stop without invoking a workflow or changing files. Missing indexes are reported, not fabricated.
 
+### Authored routing boundary
+
 During authorized planning updates, keep current planning/decomposition handoffs source-linked and concise:
-target, phase, pending decision/owner. Current TASK selection belongs only in the generated Board `next` and
-Roadmap `execution` blocks; do not duplicate mutable TASK status, blockers or merge claims in authored routing
-prose. TASK records own stage/evidence details. Land closes accepted TASKs/current docs during delivery;
+target, phase, pending decision/owner. The generator owns the Board `next` and Roadmap `execution` summaries.
+Do not copy current TASK status, blockers or merge claims into authored routing prose. TASK records own
+stage and evidence details. Land closes accepted TASKs/current docs during delivery;
 no tracked delivery table, persistent merge queue or recurring post-merge planning chore remains.
 Keep Wayfinder inventory/frontier pointers current. These are navigation aids, not another backlog or proof of
 delivery. Preserve historical decisions in their owning records and label historical strategy/dependency prose.
@@ -153,14 +158,11 @@ not assert review, merge, release, or deployment, and completion never archives 
 Closed. Every section shows Order, TASK ID, Title, Parent TICKET, Status, Blocked by, and PR. Parent cells show ID
 and title. Artifact and blocker IDs are visible links. Archives have separate indexes.
 
-For "What's next?" or `/ask-matt`, return the current human decision/question and active TASK; otherwise return
-the first executable TASK in Ready Frontier. Do not start a second TASK merely because its ID is lower. If there
-is no executable work, say so. Execution priority is authored in record metadata rather than generated rows.
-
 The Board's `next` block and Roadmap's `execution` block share the Board's record-derived classification and
 ordering. Both surface Human Action and Needs Info, then all Active Work or the first Ready Frontier row. If neither
-exists they state no TASK is executable and show the first Needs Triage and Waiting rows when present. They do not
-select a workflow stage, infer independent acceptance or query PR state. The complete Board remains authoritative.
+exists they state no TASK is executable and show the first Needs Triage and Waiting rows when present. These
+are generated summaries, not the [interactive routing procedure](#lightweight-work-routing). They do not select
+workflow stages, infer independent acceptance or query PR state.
 
 `ROADMAP.md` retains historical strategy and milestone narrative; its EPIC status table and separate Planning frontier are
 generated. The frontier shows non-terminal EPICs without TICKETs and TICKETs without TASKs for decomposition,

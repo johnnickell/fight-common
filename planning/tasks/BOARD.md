@@ -2,21 +2,15 @@
 
 ## Routing index
 
-Read only current human decisions and active work below; otherwise the first ready TASK.
-Use [lightweight routing](../CONVENTIONS.md#lightweight-work-routing) for validation and evidence limits.
-[Wayfinder status and frontiers](../wayfinder/README.md) answer the decision-routing question.
-Use the [Roadmap](../ROADMAP.md) and current handoffs for planning phases; do not infer full decomposition from closed maps.
-Read the referenced current section, not the full historical record. Missing handoff/phase needs owner input.
-
-Execution view for Fight Common. TASK records own status, dependencies, priority (`order`), and PR links.
-Refresh generated rows with `./bin/planning-check --write`. A PR link does not assert merge or deployment.
-[Shared handoffs](../agents/shared-workflows.md#handoffs) select the next stage from actual evidence. Implemented
-TASKs awaiting independent Review/QA remain active, not done; historical terminal records retain their old meaning.
+Start here for “What's next?” Follow [lightweight work routing](../CONVENTIONS.md#lightweight-work-routing)
+to validate and select current work. Use the [Roadmap](../ROADMAP.md#planning-frontier) for decomposition and
+[Wayfinder](../wayfinder/README.md) for map decisions.
 
 ## What's next?
 
-For `/ask-matt` or an unqualified "What's next?", report the current Human Action or Needs Info decision and the
-active TASK. Otherwise return the first executable TASK in Ready Frontier. Do not select by ID alone.
+This generated summary is a starting point, not an interactive recommendation or evidence of acceptance or delivery.
+It shares its source with the [Roadmap execution summary](../ROADMAP.md#current-task-handoff). When nothing is
+executable, unfinished work may still need a decision, more information, triage, or a blocker resolved.
 
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
@@ -26,11 +20,6 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](00342-TASK.md) |
 | Ready Frontier | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
 <!-- /planning:next -->
-
-This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
-records as the sections below. Inspect each selected TASK's current handoff and independent evidence to choose
-its workflow stage; metadata alone does not establish Review, QA or delivery. Do not add competing current-status
-prose here. Historical completion and delivery evidence remain in the owning TASK records.
 
 <!-- planning:board -->
 ## Active Work

@@ -23,6 +23,6 @@ Link accepted decisions and their consequences, including security and validatio
 ## Progress
 
 Record durable outcomes and remaining decisions. Grilling writes this EPIC; TICKET/TASK decomposition follows
-separately, and the table above will reflect the resulting records. The Roadmap planning frontier exposes missing
-decomposition and all-terminal-child closeout work, counting archived children. Review parent acceptance explicitly;
-terminal children never close this EPIC automatically.
+separately. Use the [Roadmap planning frontier](../ROADMAP.md#planning-frontier) to find missing decomposition.
+Eligible EPICs close through [automatic parent completion](../CONVENTIONS.md#automatic-parent-completion),
+not through a separate parent assessment. Child acceptance and evidence stay with the child records.
