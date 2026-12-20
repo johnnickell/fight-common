@@ -90,10 +90,12 @@ After commit/push/PR creation, record the actual resulting commit, PR, publicati
 ### Acceptance and administrative closeout
 
 Land records `done` after candidate A has independent acceptance and satisfied required QA, preserving their
-identities separately from administrative closeout B. B may update only truthful completion/review/QA/PR metadata
-and generated planning views; verify the administrative-only difference and run applicable current checks under
-[Testing](Testing.md). Close eligible parents in the same operation. Instructions, requirements, code or other
-behavioral changes are not administrative closeout and need fresh applicable acceptance evidence.
+identities separately from administrative closeout B. B may update only truthful completion/review/QA/PR metadata,
+generated planning views and applicable current documents under [Planning Conventions](../../../planning/CONVENTIONS.md#publication-closeout)
+when the changes only record or synchronize the accepted outcome (for example, clearing a stale current handoff).
+Verify the administrative-only difference and run applicable current checks under [Testing](Testing.md). Close
+eligible parents in the same operation. Changes to instructions, requirements, code or other behavior are not
+administrative closeout and need fresh applicable acceptance evidence.
 
 Publish the subject PR ready for human review, converting the existing draft rather than replacing it. Verify
 published head and readiness; in the same Land session, follow hosted-check policy and retire eligible resources.

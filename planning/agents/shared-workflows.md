@@ -52,17 +52,19 @@ These live checks supplement offline planning and local acceptance for every Lan
 markers, tables and intake/retirement scans. Offline planning does not prove live PR identity or merge state.
 
 1. At intake run offline `./bin/planning-check`. At intake, immediately before publication and at final handoff,
-   bind the live default branch to Common's `develop` policy and the exact subject. Use the installed provider's
-   `bin/bind-land-target --root <selected-Common-checkout> --policy develop`; for an existing PR supply `--pr`
-   with its exact URL and `--head` with its intended branch. Retain the observations; never use stale `origin/HEAD`,
-   silently retarget on conflict, or delete an open PR's remote head.
+   bind the live repository and default branch with the installed provider's
+   `bin/bind-land-target --root <selected-Common-checkout> --policy develop`. Use that repository-only form even
+   for an existing PR: `--pr` makes a separate PR lookup without the title. Never use stale `origin/HEAD`, silently
+   retarget on conflict, or delete an open PR's remote head.
 2. Resolve unique ownership at intake and immediately before creation/publication under
-   [Delivery](../../docs/engineering/standards/Delivery.md#git-and-pr-identity). For an existing PR, use a bounded
-   exact lookup such as `gh pr view <actual-PR-URL> --repo johnnickell/fight-common --json url,number,state,title,headRefName,headRefOid,baseRefName,mergedAt,mergeCommit`.
-   Check repository, URL/number, exact TASK/title, branch, base and full remote head against the intended candidate
-   and its provenance. Use at most one 15-second lookup per relevant PR per checkpoint; no history scan or retry
-   loop. Before first creation prove no uniquely matching PR exists. After creation, before any metadata push,
-   and after final publication/metadata delivery, verify the exact owned PR and its expected full head again.
+   [Delivery](../../docs/engineering/standards/Delivery.md#git-and-pr-identity). Before first creation, prove no
+   matching PR exists; ambiguity is not absence. For an existing or newly created PR, bind the exact subject with
+   one lookup per checkpoint, bounded to 15 seconds, such as
+   `gh pr view <actual-PR-URL> --repo github.com/johnnickell/fight-common --json url,number,state,isDraft,title,headRefName,headRefOid,headRepository,headRepositoryOwner,baseRefName,mergedAt,mergeCommit`.
+   Check repository, exact URL/number and TASK/title, state and readiness, head branch and source repository, base against the
+   bound default, and full remote head against the expected OID for that checkpoint and its provenance. Repeat
+   these exact checks after creation, before any metadata push, and after final publication/metadata delivery;
+   reuse the observation when checkpoints coincide. No second PR lookup for missing fields, history scan or retry loop.
 3. Apply [administrative closeout](../../docs/engineering/standards/Delivery.md#acceptance-and-administrative-closeout),
    including applicable current docs, verified PR history, `./bin/planning-check --write`, a read-only recheck,
    and inspection of the administrative diff. Save live commands, results and observation times in the ignored

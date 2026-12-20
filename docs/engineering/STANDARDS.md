@@ -231,9 +231,9 @@ or rewriting any earlier approval, digest or receipt. The source-policy baseline
 |---|---|
 | `AGENTS.md` | `51dfcddcf5c19f1f12ebb0d84030d56774c001c7aef62f743ccef53a4ffa5784` |
 | `standards/Architecture.md` | `6e50ae259931c6e2bd609e4dba857c7c950d7601803f35bfc75cd29e31b23823` |
-| `standards/Delivery.md` | `786f62b1fac32a6d854544e262488c896818675ac4a096fcee4288cac685edd8` |
+| `standards/Delivery.md` | `34c846abc4e27a46037f5992a2f1284d92d09f828900af42f175dfb2cf7f7c7a` |
 | `standards/Governance.md` | `b13b8ab7785aab9d0299d4c1338cbfc72437fe433b5dd7ea2d088e066f664395` |
 | `standards/Naming.md` | `8b64f9fc8c094ab1730aee2ae8af06d005511e7a632b7812cfb9566fd1ecdd8e` |
 | `standards/Review.md` | `58b567e280d9aa9c491d6286bbed12a971617f05ddc7fac2cfa32e71bf798337` |
 | `standards/Testing.md` | `edc2ad0e068aae7ade1e8d52a81bba04d768290f61ddae937332b19890e704d1` |
-| `planning/agents/shared-workflows.md` | `8f3bb6b7e6f316a1ef70e681221239c54e421d4e211bf9fd33d8fbe2fd9de6e5` |
+| `planning/agents/shared-workflows.md` | `99c4c0b28779094000df05bb08b41d2e22550b5334be95f2434ce740111b4d13` |
