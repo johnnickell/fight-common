@@ -1699,14 +1699,6 @@ html .atlas-footer .md-footer-meta.md-typeset .atlas-footer__links a.focus-visib
   }
 }
 
-@media screen and (width > 76.1875em) and (min-height: 56.25em) {
-  /* Keep the inline list when the rail is hidden or too tall to fit, and in GitHub. */
-  .atlas-article-content:has(> :is(#validation, #collections)[data-atlas-article-start])
-    > :is(hr:has(+ #table-of-contents), #table-of-contents, #table-of-contents + ol) {
-    display: none;
-  }
-}
-
 @media screen and (max-width: 76.1875em) {
   .atlas-article-shell {
     display: block;
