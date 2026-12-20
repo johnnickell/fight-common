@@ -37,18 +37,12 @@ The framework-neutral JSend response format is unchanged. Use the typed response
 response and unsafe exception presenters have been removed. See the
 [Validation guide](https://johnnickell.github.io/fight-common/components/validation/) for response behavior.
 
-## MCP foundation imports
+## Upgrade to 2.0
 
-If you use the Model Context Protocol (MCP), start with the
-[removal inventory](docs/maintenance/v2-removal-inventory.md#mcp-foundation-declaration-moves) for canonical
-imports and what to do before upgrading saved PHP objects or changing container registrations. `McpResponder`
-and `McpDiagnostics` stay in the root MCP namespace. The [v1.5 foundation map](docs/maintenance/mcp-foundation-namespaces.md)
-records the old aliases, and the [aggregate namespace map](docs/mcp-namespaces.md#approved-aggregate-alignment-target)
-covers the separate aggregate alignment.
-
-See [execution observations](docs/execution-observations.md#typed-activity-execution-facts) for optional activity
-records and their limits, and [durable Tasks](docs/durable-tasks.md#explicit-composition) for the separate
-storage, transaction and read interfaces.
+Start with the [upgrade guide](UPGRADE.md) and [removal inventory](docs/maintenance/v2-removal-inventory.md).
+For MCP, [migrate foundation imports, literal service IDs and trusted saved PHP objects](docs/maintenance/v2-removal-inventory.md#mcp-foundation-declaration-moves).
+`McpResponder` and `McpDiagnostics` stay at root. See the [v1.5 alias map](docs/maintenance/mcp-foundation-namespaces.md)
+and the separate [aggregate namespace map](docs/mcp-namespaces.md#approved-aggregate-alignment-target).
 
 ## Project routes
 

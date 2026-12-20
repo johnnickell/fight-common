@@ -5,10 +5,9 @@
 
 ## Released-operation inventory
 
-TASK-00181 inspected every root declaration against local tags before selecting bridges. All 19 appear in
-both `v1.3.0` and `v1.4.0`; none appears in an earlier tag. The compatibility manifest classifies each as public.
-`C` below means public construction (including named arguments or named factories), `R` public calls, and
-`I` consumer implementation. None promises consumer class inheritance. Paths omit `Fight\Common\Application\Mcp\`.
+TASK-00181 traced these 19 public declarations to `v1.3.0` and `v1.4.0`; none appears in an earlier tag.
+`C` means public construction (including named arguments or factories), `R` public calls, and `I` consumer
+implementation. None promises consumer class inheritance. Paths omit `Fight\Common\Application\Mcp\`.
 
 | Released root name | Canonical name | Promised operations and important shape |
 | --- | --- | --- |
@@ -40,34 +39,20 @@ deprecation; this migration map does not authorize removal or the unrelated lega
 
 ## Bridge and runtime identity
 
-Each canonical entry point is a PHP class/interface alias of its released declaration. This direction is
-deliberate: retaining the released runtime declaration preserves exact concrete factory identity, finality,
-reflection names, private serialized property scopes and backward reads without custom rehydration or duplicated
-value implementations. Canonical names are the preferred imports; the root files are retained compatibility
-implementations, not an additional consumer extension API. The unchanged root responder and existing legacy
-HTTP handler retain their released reflected dependency spellings, so legacy registration IDs still wire them.
-Deprecation belongs to the old **spelling**, not the shared runtime type, so no class-wide `@deprecated` annotation marks the canonical alias deprecated by reflection.
+In v1.5, the preferred canonical imports are Composer-registered aliases of the released root declarations.
+Both spellings share factory and reflected identity, parameter and return types, constants and final/readonly
+flags. Capability, mirror, policy and Tool progress implementations work with callers using either spelling;
+exceptions remain catchable through either spelling. The old spelling is deprecated, not the shared type.
+Released concrete classes remain final; the bridge adds no extension API.
 
-For the interfaces, aliases preserve exact parameter and return identity in both directions. A legacy capability
-can accept a legacy Request and return a legacy Result while Common uses canonical names; canonical implementations
-also satisfy legacy callers. The same applies to request mirrors, policies and Tool progress signatures. A child
-interface or a subclass alone would only prove one direction. All released concrete classes remain final; no
-compatibility parent is opened for consumer inheritance. Exception aliases preserve catches in either direction.
+The responder and legacy HTTP handler still reflect their released dependency spellings. `::class` is the
+literal spelling written by the caller, so register the ID your container requests (or explicitly bind both).
+PHP type equivalence does not make literal container IDs interchangeable.
 
-Composer eagerly registers the canonical aliases once. This is necessary because `instanceof` and exception
-catch matching do not reliably autoload an unknown alias. Ordinary PSR-4 lookup also locates every canonical
-entry point. Reflection of either spelling reports the retained root runtime name and the same constructor,
-methods, constants and final/readonly flags. `::class` remains the literal spelling written by the caller.
-Containers keyed by literal strings must register the spelling they request (or explicitly bind both); Common
-cannot make unrelated consumer container IDs equivalent merely by adding PHP aliases. Reflection construction,
-typed injection and existing framework references remain functional.
-
-Native PHP serialization continues to write the released root class identity and property scopes even when
-constructed through a canonical alias. `McpResult` explicitly restores a missing later optional response budget
-to null when reading tagged frames; its native writes and public result representation are unchanged.
-Tagged standalone value frames remain readable, including metadata, requests, results, responses, mirrors, limits, server identity and protocol errors. Existing public array/JSON
-representations are unchanged. This is not permission to unserialize untrusted input, a new durable-storage
-schema or a promise to serialize live capabilities/services and their external collaborators.
+Native PHP frames still write the root class name and private property scopes through either import. Tagged
+standalone value frames remain readable (metadata, requests, results, responses, mirrors, limits, server identity
+and protocol errors); a missing optional result budget reads as null. Explicit array/JSON representations are
+unchanged. Use only trusted saved data: this is neither a durable schema nor a promise to serialize live services.
 
 The untagged `Protocol\McpTraceContextGrammar`, `Protocol\McpImplementationInfoGrammar` and
 `Composition\McpCompositionValidator` remain internal, with no root aliases or deprecations. Internal methods on
