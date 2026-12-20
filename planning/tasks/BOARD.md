@@ -74,7 +74,7 @@ executable, unfinished work may still need a decision, more information, triage,
 | — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | done | — | [PR #497](https://github.com/johnnickell/fight-common/pull/497) |
 | — | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | — (standalone chore) | done | — | [PR #499](https://github.com/johnnickell/fight-common/pull/499) |
 | — | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | — (standalone chore) | done | — | [PR #500](https://github.com/johnnickell/fight-common/pull/500) |
-| — | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | — (standalone chore) | done | — | — |
+| — | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | — (standalone chore) | done | — | [PR #502](https://github.com/johnnickell/fight-common/pull/502) |
 <!-- /planning:board -->
 
 ## Wayfinder
