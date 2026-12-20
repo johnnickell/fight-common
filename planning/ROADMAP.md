@@ -34,7 +34,7 @@ execution order, select a workflow stage, or establish acceptance or delivery.
 | Needs Info | [TASK-00342](tasks/00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](tasks/00342-TASK.md) |
-| Active Work | [TASK-00349](tasks/00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | in-progress | — |
+| Ready Frontier | [TASK-00344](tasks/00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## Approved planning history
