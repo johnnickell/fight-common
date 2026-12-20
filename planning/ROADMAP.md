@@ -28,7 +28,7 @@ closes eligible parents during the child-completion operation. Execution remains
 | Needs Info | [TASK-00342](tasks/00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](tasks/00342-TASK.md) |
-| Active Work | [TASK-00346](tasks/00346-TASK.md) | Shorten agent guidance and clarify checkout selection | in-progress | — |
+| Ready Frontier | [TASK-00344](tasks/00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
