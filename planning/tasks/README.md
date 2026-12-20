@@ -16,7 +16,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | done | — |
 | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
 | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | ready-for-agent | — |
+| [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | in-progress | — |
 | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | ready-for-agent | — |
 | [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | ready-for-agent | — |
 | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | ready-for-agent | — |

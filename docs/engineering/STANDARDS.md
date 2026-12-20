@@ -2,7 +2,9 @@
 
 Adopted 2026-09-14 as the first Fight engineering baseline. This is a reviewed local copy, not a published skill-package release. It requires no private tooling or external checkout. Updates are explicit repository changes; local configuration and documented project exceptions remain visible in the [project profile](../../planning/agents/project-profile.md).
 
-The root [AGENTS.md](../../AGENTS.md) contains the shared policy with project-relative links and a project binding. Its baseline hash below describes the source policy before those link/binding substitutions. Standard document hashes and the installed AGENTS hash describe the exact installed bytes. The original source-policy hash remains historical provenance.
+The root [AGENTS.md](../../AGENTS.md) routes to local policy. The source-policy hash and previously recorded
+installed hashes are historical provenance, not claims about today's bytes. For current installed digests use the
+[reconciliation below](#installed-digest-reconciliation--task-00346).
 
 ## Standards
 
@@ -19,7 +21,7 @@ The root [AGENTS.md](../../AGENTS.md) contains the shared policy with project-re
 - [Testing](standards/Testing.md)
 - [Shared workflow binding](../../planning/agents/shared-workflows.md)
 
-## Baseline identity
+## Baseline identity and previously recorded digests
 
 | Document | SHA-256 |
 |---|---|
@@ -62,8 +64,8 @@ The profile owns the exact limits and removal conditions.
 
 During TASK-00109's hosted-only review follow-up, John explicitly confirmed that work and independent review
 complete using local evidence before land pushes and creates a PR, and requested standards alignment. The
-[project profile](../../planning/agents/project-profile.md#local-first-acceptance-and-publication) owns the
-approved Fight Common decision and retained post-publication delivery checks. This supersedes the former
+[project profile](../../planning/agents/project-profile.md#local-first-acceptance-and-publication) recorded the
+approved Fight Common decision; [Testing](standards/Testing.md#local-acceptance-and-hosted-delivery) now owns the policy. This supersedes the former
 public-repository hosted-review exception and clarifies ADR 0008 without claiming any missing run passed.
 
 At that checkpoint the local Testing, Review and Delivery standards, root instructions and contributor guidance
@@ -211,3 +213,27 @@ tautologies, focused mutation analysis and suite balance. The local Testing stan
 discloses current enforcement limits. Root instructions add plain-language output guidance. Existing statement
 gates, product contracts and build/cache reuse rules remain in force. Installed hashes reflect these local
 edits; source/baseline hashes and historical acceptance remain provenance, not a claim of earlier adoption.
+
+## Installed digest reconciliation — TASK-00346
+
+[TASK-00346](../../planning/tasks/00346-TASK.md) makes AGENTS.md a routing entry and puts checkout selection and
+authorization in Delivery, gate evidence and hosted-check discretion in Testing, tracked state in Planning
+Conventions, and Common substitutions and live Land checkpoints in the binding. The `CLAUDE.md` bridge and local
+exceptions remain. The three legacy cards had no remaining tracked reader or active Pi discovery rule; their
+planning rules already have an owner, and the profile retains the explicit event application convention.
+
+The rows below supersede the recorded installed digest **only for identifying current bytes at this checkpoint**.
+Other installed rows in the previous table still match. Architecture, Governance, Naming and Review already
+had mismatching recorded digests at intake; these rows correct identification without changing those documents
+or rewriting any earlier approval, digest or receipt. The source-policy baseline is unchanged.
+
+| Current installed document | SHA-256 |
+|---|---|
+| `AGENTS.md` | `51dfcddcf5c19f1f12ebb0d84030d56774c001c7aef62f743ccef53a4ffa5784` |
+| `standards/Architecture.md` | `6e50ae259931c6e2bd609e4dba857c7c950d7601803f35bfc75cd29e31b23823` |
+| `standards/Delivery.md` | `786f62b1fac32a6d854544e262488c896818675ac4a096fcee4288cac685edd8` |
+| `standards/Governance.md` | `b13b8ab7785aab9d0299d4c1338cbfc72437fe433b5dd7ea2d088e066f664395` |
+| `standards/Naming.md` | `8b64f9fc8c094ab1730aee2ae8af06d005511e7a632b7812cfb9566fd1ecdd8e` |
+| `standards/Review.md` | `58b567e280d9aa9c491d6286bbed12a971617f05ddc7fac2cfa32e71bf798337` |
+| `standards/Testing.md` | `edc2ad0e068aae7ade1e8d52a81bba04d768290f61ddae937332b19890e704d1` |
+| `planning/agents/shared-workflows.md` | `8f3bb6b7e6f316a1ef70e681221239c54e421d4e211bf9fd33d8fbe2fd9de6e5` |

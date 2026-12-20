@@ -24,7 +24,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 | Needs Info | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](00342-TASK.md) |
-| Ready Frontier | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
+| Active Work | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -37,14 +37,13 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | — (standalone chore) | ready-for-agent | — | — |
