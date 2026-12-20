@@ -2,21 +2,15 @@
 
 ## Routing index
 
-Read only current human decisions and active work below; otherwise the first ready TASK.
-Use [lightweight routing](../CONVENTIONS.md#lightweight-work-routing) for validation and evidence limits.
-[Wayfinder status and frontiers](../wayfinder/README.md) answer the decision-routing question.
-Use the [Roadmap](../ROADMAP.md) and current handoffs for planning phases; do not infer full decomposition from closed maps.
-Read the referenced current section, not the full historical record. Missing handoff/phase needs owner input.
-
-Execution view for Fight Common. TASK records own status, dependencies, priority (`order`), and PR links.
-Refresh generated rows with `./bin/planning-check --write`. A PR link does not assert merge or deployment.
-[Shared handoffs](../agents/shared-workflows.md#handoffs) select the next stage from actual evidence. Implemented
-TASKs awaiting independent Review/QA remain active, not done; historical terminal records retain their old meaning.
+Start here for “What's next?” Follow [lightweight work routing](../CONVENTIONS.md#lightweight-work-routing)
+to validate and select current work. Use the [Roadmap](../ROADMAP.md#planning-frontier) for decomposition and
+[Wayfinder](../wayfinder/README.md) for map decisions.
 
 ## What's next?
 
-For `/ask-matt` or an unqualified "What's next?", report the current Human Action or Needs Info decision and the
-active TASK. Otherwise return the first executable TASK in Ready Frontier. Do not select by ID alone.
+This generated summary is a starting point, not an interactive recommendation or evidence of acceptance or delivery.
+It shares its source with the [Roadmap execution summary](../ROADMAP.md#current-task-handoff). When nothing is
+executable, unfinished work may still need a decision, more information, triage, or a blocker resolved.
 
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
@@ -26,11 +20,6 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](00342-TASK.md) |
 | Ready Frontier | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
 <!-- /planning:next -->
-
-This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
-records as the sections below. Inspect each selected TASK's current handoff and independent evidence to choose
-its workflow stage; metadata alone does not establish Review, QA or delivery. Do not add competing current-status
-prose here. Historical completion and delivery evidence remain in the owning TASK records.
 
 <!-- planning:board -->
 ## Active Work
@@ -44,7 +33,6 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | — (standalone chore) | ready-for-agent | — | — |
 
@@ -86,6 +74,7 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 | — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | done | — | [PR #483](https://github.com/johnnickell/fight-common/pull/483) |
 | — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | done | — | [PR #497](https://github.com/johnnickell/fight-common/pull/497) |
 | — | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | — (standalone chore) | done | — | [PR #499](https://github.com/johnnickell/fight-common/pull/499) |
+| — | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | — (standalone chore) | done | — | [PR #500](https://github.com/johnnickell/fight-common/pull/500) |
 <!-- /planning:board -->
 
 ## Wayfinder

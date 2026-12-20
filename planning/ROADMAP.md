@@ -1,5 +1,8 @@
 # Roadmap
 
+Use this page for strategy and [decomposition](#planning-frontier). For “What's next?”, start at the
+[TASK Board](tasks/BOARD.md) and follow [lightweight work routing](CONVENTIONS.md#lightweight-work-routing).
+
 ## Current EPICs
 
 <!-- planning:epics -->
@@ -22,6 +25,9 @@ closes eligible parents during the child-completion operation. Execution remains
 
 ## Current TASK handoff
 
+This generated summary mirrors the [Board summary](tasks/BOARD.md#whats-next). It does not set a second
+execution order, select a workflow stage, or establish acceptance or delivery.
+
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
@@ -30,11 +36,6 @@ closes eligible parents during the child-completion operation. Execution remains
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](tasks/00342-TASK.md) |
 | Ready Frontier | [TASK-00344](tasks/00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
 <!-- /planning:execution -->
-
-This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
-or proof of acceptance/delivery. Inspect the selected TASK's handoff for its next stage. Land owns
-[publication closeout](CONVENTIONS.md#publication-closeout) during delivery; no tracked merge queue or recurring
-post-merge planning chore remains. Historical PR references below are not live actions.
 
 ## Approved planning history
 

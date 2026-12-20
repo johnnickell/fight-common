@@ -34,7 +34,8 @@ installed hashes are historical provenance, not claims about today's bytes. For 
 | `standards/HTTP.md` | `456f7161f08bdd23063bab934ba9a26fb178f0e1ad35e0d898255dd9702626c9` |
 | `standards/Naming.md` | `4cbe58984d4a5b207c6680cafe293d522896841891ea46e3d5f49345f6a3fad5` |
 | `standards/PHP.md` | `b102071e4939424796e4edc20d0b46373210634189c8f024038214e0e18cf623` |
-| `standards/Planning.md` | `3977009d18e64afe804a80fa3f6dcef5ff062ea9694f890717a3b8b84bc22c66` |
+| `standards/Planning.md` (before TASK-00347) | `3977009d18e64afe804a80fa3f6dcef5ff062ea9694f890717a3b8b84bc22c66` |
+| `standards/Planning.md` (installed by TASK-00347) | `2b08fa9c2658e0f8bcb9c6a2e9641996cd91375e5fc74e8ab1052f43e3e49307` |
 | `standards/Review.md` | `cd86ecfa4f1a9b7a73394ff14c97dbf12def59ebb3bdea084f18253be5f21277` |
 | `standards/Testing.md` | `0bfd7227dc763ec3ae08d24151f32b6db723696eacf4c19c6893c0cc68fc35dd` |
 | `standards/QA.md` | `715aa0bb9caf81c03f5949cca0c4d2cecad1cc1b82b30c1b55cd38fe111c3258` |
