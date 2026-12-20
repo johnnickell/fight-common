@@ -10,7 +10,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | done | — |
 | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | done | — |
-| [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | in-progress | — |
+| [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | done | — |
 | [TASK-00341](00341-TASK.md) | Let Common finish beside a missing unrelated Docker bind | done | — |
 | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | done | — |
