@@ -18,6 +18,6 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
 | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | done | — |
 | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | done | — |
-| [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | ready-for-agent | — |
+| [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | done | — |
 | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | ready-for-agent | — |
 <!-- /planning:records -->
