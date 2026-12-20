@@ -24,7 +24,7 @@ active TASK. Otherwise return the first executable TASK in Ready Frontier. Do no
 | Needs Info | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | [TASK-00342](00342-TASK.md) |
-| Ready Frontier | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | ready-for-agent | — |
+| Active Work | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | in-progress | — |
 <!-- /planning:next -->
 
 This summary and the [Roadmap execution handoff](../ROADMAP.md#current-task-handoff) derive from the same TASK
@@ -37,13 +37,12 @@ prose here. Historical completion and delivery evidence remain in the owning TAS
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting

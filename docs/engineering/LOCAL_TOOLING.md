@@ -48,22 +48,59 @@ An operator installs from a reviewed Agent OS checkout at a safe boundary after 
 installation with `./bin/install-harness --check`, and starts a new Pi process to load it. Do not update the Harness
 from an active Common run. The cleanup tool needs host Python 3.11+ and Git.
 
-For a read-only inventory, unset the four Git pathspec overrides listed in the [provider runbook](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/RUN_CLEANUP.md#start-with-inventory), then run:
+### Inventory without changing evidence
+
+From a registered checkout, use the installed supplier for the canonical `.runs/` top level:
 
 ```sh
-fight-run-cleanup -C "$(git rev-parse --show-toplevel)"
+(
+  unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
+  fight-run-cleanup -C "$(git rev-parse --show-toplevel)" inventory
+)
 ```
 
-From main or a linked checkout, the command lists only the canonical `.runs/` top level. Save output privately.
-Inventory does not check live consumers or select anything for a move. Keep shared coordination and locks, task
-runs, independent reports, archived references, release evidence and `.runs/database-runs/` where they are. Keep
-the old `.runs/land/` tree and direct TASK paths with historical references. Unclassified logs and directories
-stay put; age or a completed TASK does not establish ownership or inactivity.
+Save exact paths and raw output in a private ignored TASK run, outside any candidate batch. If the tool is
+unavailable, record that limit. Use `git worktree list --porcelain` and `git rev-parse --git-common-dir` to
+identify and cross-check canonical main. There, use `ls -ld .runs` to check the root without following links;
+if it is a real readable directory, use `ls -lA .runs` for its immediate entries. A missing root is empty;
+a denied or partial listing, unknown registration or aliased root is unresolved, not empty. The fallback
+is for reporting only. Do not scan transcript bodies or recurse across `.runs/`.
 
-An actual relocation or retirement needs a separately authorized exact batch, committed owner rules in canonical
-main, and current consumer and ownership checks. Follow the [provider's batch and recovery procedure](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/RUN_CLEANUP.md)
-with its manifest and verified lookup. A hold leaves the affected evidence in place. Do not stop a shared service
-to get past a hold, move a registration, or use a historical batch to retire a TASK's source or runtime.
+Distinguish loose TASK logs, direct TASK directories and the old Land tree by name and file type. Use known
+handoffs, owner records and exact historical citations to trace them; if needed, list only immediate children
+of the exact directory. Unclassified names and incomplete references stay in place. Report counts by
+disposition and who owns each hold. These Common retention decisions supplement the supplier's defaults;
+no inventory checks consumers or grants permission to move anything.
+
+| Disposition | Owner and rule |
+|---|---|
+| Keep | The coordinator owns Build and locks; TASK run owners and handoff authors own Work/Land and shared handoffs. Review and QA each own their reports. Keep the old Land tree, cited direct TASK paths, notes, archive links, release evidence, database receipts and surviving locators with their existing owners. Git checkout and runtime retirement stay with their existing lifecycle tools. |
+| Unresolved | The repository maintainer routes loose logs, uncited direct TASK directories, and other unknown entries to their actual owners. An active, shared, aliased, unowned or unreadable entry stays in place; age, branch state and a completed TASK are not evidence of inactivity. |
+| Relocate or retire | An owner proposes exact inactive paths, documents every reader and reference, and obtains separate authorization for that batch. Relocation supplies a verified new locator; retirement parks a reversible copy, never purges it. |
+
+### Find retained evidence from a fresh session
+
+Start in a surviving registered Common checkout. Use the TASK ID and saved run ID or exact historical
+citation to find the handoff under canonical main, not under retired source. Open only the known handoff or
+receipt locally; do not feed it to a model or publish it. Use the original local archive and release pointers.
+For MySQL and PostgreSQL, keep the original receipt and exact creator/locator and follow
+[database recovery](#recover-a-historical-database-receipt); use its explicit fallback only when no locator survives.
+Do not run recovery just to check that a reference resolves.
+
+### Qualify and recover a selected batch
+
+Record the installed revision and follow the [provider's batch procedure](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/RUN_CLEANUP.md).
+Review the exact owner rules and keep the private manifest outside the selected paths. A preview grants no
+permission to apply. Before apply or undo, the owner keeps the paths inactive and the supplier rechecks
+ownership, host and Docker readers, Git registrations, locks, destination vacancy and the recorded hashes and
+modes. For a peer's configured bind alias, require proof of separation from **both** endpoints. If proof is
+missing or changes, retain the hold; do not stop peers, bypass checks or move registered source.
+
+After interruption, retain the manifest and use `inspect`; retry the exact `apply` or `undo` only for the
+verified remaining work. Use `resolve` for exact original references and verify bytes and modes after undo.
+If the state cannot be qualified, stop and ask the owner; do not edit the manifest. Repeat inventory and
+record what moved, what stayed, pending owner decisions, and completed timings separately from held attempts.
+Without an authorized batch, stop at inventory and retention, and rehearse effects only on disposable data.
 
 ## Select the checkout
 
