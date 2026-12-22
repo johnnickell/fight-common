@@ -1,5 +1,6 @@
 {
   "project": "fight-common",
+  "project_lifecycle": "fight-project",
   "running": [
     "php",
     "mysql",
