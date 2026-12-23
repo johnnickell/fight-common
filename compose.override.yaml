@@ -1,0 +1,30 @@
+# The managed project command selects this layer. Standalone wrappers select compose.yaml explicitly.
+services:
+  php:
+    volumes:
+      - type: bind
+        source: "${FIGHT_COMMON_CHECKOUT:?Select the checkout with fight-project}"
+        target: /app
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${FIGHT_COMMON_CHECKOUT}/.git"
+        target: /app/.git
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${FIGHT_COMMON_GIT_COMMON:?Select the Git metadata with fight-project}"
+        target: "${FIGHT_COMMON_GIT_COMMON}"
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${FIGHT_COMMON_RUNTIME_OUTPUT:?Select the output with fight-project}/cache/composer"
+        target: /app/var/cache/composer
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${FIGHT_COMMON_RUNTIME_OUTPUT}/reports"
+        target: /app/var/reports
+        bind: {create_host_path: false}
+  # The docs wrapper runs on demand; shared down owns its default image tag.
+  docs:
+    profiles: [docs]
+    build: ./etc/docker/python

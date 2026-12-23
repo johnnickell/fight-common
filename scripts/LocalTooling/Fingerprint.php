@@ -104,18 +104,42 @@ final class Fingerprint
     public static function runtime(string $root, array $config): array
     {
         $checkout = Checkout::resolve($root, null);
-        [$command, $environment] = $checkout->compose($root);
         $runtime = new Runtime($checkout);
-        $runtime->guard();
-
+        $engine = $checkout->managedEngine();
+        if ($engine === null) {
+            [$command, $environment] = $checkout->compose($root);
+            $runtime->guard();
+            $inspect = $runtime->containers(...);
+            $nativeModel = Native::run([...$command, 'config', '--format=json'], $root, $environment, capture: true);
+            $model = Native::decode($nativeModel);
+            Native::require(
+                isset($model['services']) && is_array($model['services']),
+                'Runtime service model unavailable'
+            );
+            $probeCommand = static fn (array $args): array => [...$command, ...$args];
+        } else {
+            $inspect = static fn (): array => $runtime->managedContainers($engine);
+            $environment = Checkout::environment();
+            $model = null;
+        }
+        $containers = $inspect();
         $running = $config['running'] ?? [];
-        $identities = self::identities($runtime, $checkout->project, $running);
-        $nativeModel = Native::run([...$command, 'config', '--format=json'], $root, $environment, capture: true);
-        $model = Native::decode($nativeModel);
+        $identities = self::identities($containers, $checkout->project, $running);
         $images = [];
-        Native::require(isset($model['services']) && is_array($model['services']), 'Runtime service model unavailable');
-        foreach ($model['services'] as $name => $service) {
-            $images[$name] = self::imageId($root, $service['image']);
+        if ($model === null) {
+            $probeCommand = static fn (array $args): array => [
+                ...$runtime->managedExec($containers, $args[2]), ...array_slice($args, 3)
+            ];
+            foreach ($containers as $container) {
+                $service = $container['Config']['Labels']['com.docker.compose.service'] ?? null;
+                if (in_array($service, $running, true)) {
+                    $images[$service] = self::imageId($root, $container['Config']['Image']);
+                }
+            }
+        } else {
+            foreach ($model['services'] as $name => $service) {
+                $images[$name] = self::imageId($root, $service['image']);
+            }
         }
         foreach ($config['extra_images'] ?? [] as $role) {
             $variable = $config['extra_image_environment'][$role] ?? '';
@@ -124,11 +148,11 @@ final class Fingerprint
         }
         $probes = [];
         foreach ($config['runtime_probes'] ?? [] as $probe) {
-            $probes[] = Native::run([...$command, ...$probe], $root, $environment, capture: true);
+            $probes[] = Native::run($probeCommand($probe), $root, $environment, capture: true);
         }
         $data = [];
         foreach ($config['data_probes'] ?? [] as $probe) {
-            $data[] = Native::run([...$command, ...$probe], $root, $environment, capture: true);
+            $data[] = Native::run($probeCommand($probe), $root, $environment, capture: true);
         }
         $tools = ['php' => self::tree(PHP_BINARY)];
         foreach (['docker', 'git'] as $tool) {
@@ -142,7 +166,7 @@ final class Fingerprint
             'Docker daemon identity unavailable'
         );
         $observation = [
-            'model'       => json_decode($nativeModel, flags: JSON_THROW_ON_ERROR),
+            'model'       => $model,
             'images'      => $images,
             'containers'  => $identities,
             'probes'      => $probes,
@@ -153,7 +177,7 @@ final class Fingerprint
             'environment' => getenv()
         ];
         Native::require(
-            self::digest($identities) === self::digest(self::identities($runtime, $checkout->project, $running)),
+            self::digest($identities) === self::digest(self::identities($inspect(), $checkout->project, $running)),
             'Runtime changed during evidence collection'
         );
 
@@ -191,15 +215,16 @@ final class Fingerprint
     /**
      * Returns complete identities after verifying the required services are running
      *
+     * @phpstan-param list<array<mixed>> $containers
      * @phpstan-param list<string> $running
      *
      * @return array<string, array<mixed>>
      */
-    private static function identities(Runtime $runtime, string $project, array $running): array
+    private static function identities(array $containers, string $project, array $running): array
     {
         $identities = [];
         $services = [];
-        foreach ($runtime->containers() as $container) {
+        foreach ($containers as $container) {
             $labels = $container['Config']['Labels'] ?? [];
             if (($labels['com.docker.compose.project'] ?? null) !== $project) {
                 continue;

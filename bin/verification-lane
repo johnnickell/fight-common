@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+set -eu
+CDPATH= cd -P -- "$(dirname "$0")/.."
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_PREFIX
+
+store=${FIGHT_TOOLING_STORE:-"${HOME:?Set HOME or FIGHT_TOOLING_STORE}/.fight-php-tooling"}
+launcher=${FIGHT_TOOLING_LAUNCHER:-"$store/fight-tooling"}
+case "$launcher" in /*) ;; *) printf '%s\n' 'Use an absolute Fight tooling launcher path.' >&2; exit 1 ;; esac
+if [ ! -x "$launcher" ]; then
+    printf '%s\n' 'Install verified Agent OS host tooling with API 1 verification-selection; see docs/engineering/LOCAL_TOOLING.md.' >&2
+    exit 1
+fi
+pair=${FIGHT_TOOLING_PAIR:-}
+if [ -z "$pair" ]; then
+    selection=$("$launcher" discover active 1 verification-selection) || {
+        printf '%s\n' 'Select a verified Agent OS pair with API 1 verification-selection.' >&2
+        exit 1
+    }
+    selection=${selection#\{\"pair\":\"}
+    pair=${selection%%\"*}
+    case "$pair" in ''|*[!0123456789abcdef]*) exit 1 ;; esac
+    [ "${#pair}" -eq 64 ] || exit 1
+fi
+exec "$launcher" run "$pair" 1 verification-selection scripts/verification-lane.php "$@"

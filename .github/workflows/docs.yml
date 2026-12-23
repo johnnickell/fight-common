@@ -16,8 +16,14 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: scope
+        uses: ./.github/actions/verification-lane
 
       - name: Prepare host PHP for checkout runtime
+        if: steps.scope.outputs.lane == 'full'
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
@@ -26,11 +32,13 @@ jobs:
           tools: none
 
       - name: Build and validate documentation
+        if: steps.scope.outputs.lane == 'full'
         run: |-
           ./bin/host-php --local-tooling scripts/check-tooling-php.php
           ./bin/docs validate
 
       - name: Upload GitHub Pages artifact
+        if: steps.scope.outputs.lane == 'full'
         uses: actions/upload-pages-artifact@v5
         with:
           path: site

@@ -162,14 +162,6 @@ final readonly class Checkout
     }
 
     /**
-     * Checks for a full Git object identifier without accepting a revision expression
-     */
-    public static function isFullOid(string $oid): bool
-    {
-        return preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/', $oid) === 1;
-    }
-
-    /**
      * Lists image roles that Compose can build without creating runtime state
      *
      * @return list<string>
@@ -305,6 +297,25 @@ final readonly class Checkout
     }
 
     /**
+     * Returns the engine recorded by the shared Compose allocation, if present
+     */
+    public function managedEngine(): ?string
+    {
+        $locator = $this->locator();
+        if (!array_key_exists('compose_daemon', $locator ?? [])) {
+            return null;
+        }
+        $engine = $locator['compose_daemon'];
+        Native::require(
+            is_string($engine) && $engine !== '' && ($locator['main'] ?? null) === $this->safe
+            && $this->registration !== null && ($locator['branch'] ?? null) === $this->registration['branch'],
+            'Managed runtime does not match this checkout; use the original fight-project assignment'
+        );
+
+        return $engine;
+    }
+
+    /**
      * Composes explicit project options and writes the native override and locator
      *
      * @return array{non-empty-list<string>, array<string, string>}
@@ -313,7 +324,7 @@ final readonly class Checkout
     {
         Native::require(is_dir($this->path), 'Selected source is absent');
         $this->guardMutableTrees();
-        $this->locator();
+        Native::require($this->managedEngine() === null, 'Use fight-project to manage this checkout');
         $config = self::configurationObject(Native::read($root.'/etc/local-tooling.json'));
         [$command, $environment, $mountGit] = self::composeInput(
             $this->path,
@@ -466,6 +477,7 @@ final readonly class Checkout
         $environment['FIGHT_PROJECT'] = $project;
         $environment['FIGHT_UID'] = $uid;
         $environment['FIGHT_GID'] = $gid;
+        $environment['FIGHT_AGENT_OS_DEFAULT_USER'] = $uid.':'.$gid;
         $dotEnv = $path.'/.env';
         $command = [
             'docker', 'compose', '--project-directory', $path, '--project-name', $project,

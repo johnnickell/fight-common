@@ -1,0 +1,33 @@
+<?php
+
+namespace Fight\Tooling;
+
+// API 1 signatures used by Common. The host launcher supplies the implementation.
+final class VerificationSelection
+{
+    public static function commit(string $ref): ?string {}
+
+    /** @param list<string> $arguments */
+    public static function git(array $arguments): ?string {}
+
+    /** @return list<string>|null */
+    public static function records(?string $output): ?array {}
+
+    /**
+     * @param list<string> $passes
+     * @param callable(string, bool): list<string> $owners
+     * @param callable(string): bool $planning
+     * @param (callable(list<string>): list<string>)|null $localInputs
+     * @return array{planning_only: bool, comparison_base: ?string, candidate: ?string, fallback: ?string}
+     */
+    public static function report(
+        string $baseRef,
+        ?string $headRef,
+        array $passes,
+        callable $owners,
+        callable $planning,
+        ?callable $localInputs = null
+    ): array {}
+
+    public static function whitespace(string $base, string $head, bool $pending): bool {}
+}

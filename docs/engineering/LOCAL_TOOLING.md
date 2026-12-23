@@ -13,8 +13,7 @@ Start with [focused PHP setup](#select-the-checkout) or [offline planning](#offl
 not needed for routine development; see the [Python inventory](PYTHON_INVENTORY.md) for exceptions.
 
 Use the on-demand sections only for their named jobs: [runtime and TLS qualification](#qualify-build-runtimes-and-tls-trust),
-[historical evidence](#historical-run-evidence), [legacy database recovery](#recover-a-historical-database-receipt),
-or [guarded retirement](#retire-docker-before-source).
+[historical evidence](#historical-run-evidence), or [guarded retirement](#retire-docker-before-source).
 
 ## Worktree layout support
 
@@ -27,17 +26,39 @@ Keep shared workflow records under the canonical main `.runs/` using the [shared
 Use project, TASK, run and revision to find evidence across sessions; host paths stay in local receipts. Land uses
 the registered path or exact surviving locator for teardown, not the allocation default.
 
-Each sibling checkout has a private `runtime/<compose-project>/` directory beside `source/`, with its locator,
-Compose files and disposable Composer cache and gate reports under `output/`. Read its exact path with
-`./bin/runtime inspect --worktree /absolute/checkout`. This directory and the source are never mounted through
-main or through their shared parent. Composer dependencies and other checkout-local gate artifacts stay in the
-isolated source; main's paths and data are unchanged.
+Each sibling checkout has a private `runtime/<compose-project>/` directory beside `source/`, with its locator
+and disposable Composer cache and gate reports under `output/`. Use the bound `fight_project status` for
+managed TASK identity or `./bin/runtime inspect --worktree /absolute/checkout` for standalone work.
+Dependencies and other checkout-local gate artifacts stay in the isolated source; main's paths and data
+are unchanged.
 
 Existing checkouts, locators and legacy `var/worktrees/<project>` and `.runs/compose/<project>` state stay where
 they are. An alias, competing runtime locations or a mismatched locator holds the affected action. Do not move
 registrations, state or evidence.
 
 ## Select the checkout
+
+### Managed TASKs
+
+Use the saved installation's [project runbook](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/PROJECT_ENVIRONMENTS.md).
+The installed command must support the Pi lifecycle opt-in, selected Compose environment (`checkout`,
+`git_common` and `runtime_output`), startup hooks and published retirement. In Pi, start the exact assigned
+checkout with `fight_project up`; use `status`, `logs` and `stop` on that same binding. No hostname or
+running Agent OS service is needed. If the installed command cannot perform an action, keep the assignment
+and report that missing capability; don't start the standalone runtime as a fallback.
+
+After `up`, run `./bin/build` or focused wrappers from the selected checkout. Common uses the shared
+allocation's engine pin and exact running services; its gate does not start or refresh those services.
+Use stock `up` to apply Compose service settings, but it does not force a rebuild of an existing PHP image.
+If a first build fails because the local `php:8.5-cli` base is stale, pull it with `docker pull php:8.5-cli`
+and repeat the same bound `up`. Pulling the base does not refresh an already-built checkout image.
+If changed PHP build inputs or an updated base require rebuilding an existing image, keep the selected
+allocation and hold verification that needs the new image. Report the missing managed rebuild capability
+to the tooling owner. Do not use standalone startup or bypass the PHP patch check. The gate still resolves
+Composer dependencies and prepares the on-demand docs image. Its managed docs profile reserves the
+default image tag for shared teardown; it starts no docs service during `up`.
+
+### Standalone and CI
 
 `bin/up` and `bin/down` without a selector always operate on the canonical main checkout. From an isolated
 registered worktree, explicitly select it for lifecycle commands. Tooling, Composer and focused wrappers inside
@@ -54,7 +75,8 @@ choose a target; the wrapper selects files, project and environment explicitly.
 Git registrations resolve paths, branches and unambiguous short names. Ambiguity fails before effects. Each
 worktree's project hashes the canonical repository and exact checkout path, so branches may change without
 renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
-`./bin/runtime docker compose ps`. To select a checkout explicitly, put `--worktree SELECTOR` before or after
+`./bin/runtime docker compose ps`. To include plain-run tool previews, use `./bin/runtime docker ps`.
+To select a checkout explicitly, put `--worktree SELECTOR` before or after
 `compose ps`. Put `--` before the native command to stop parsing wrapper options. Inside the native command,
 `--` and everything after it go to Docker unchanged. Compose health is not proof of an application/browser journey. No shared
 ingress, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
@@ -72,7 +94,7 @@ allocating a terminal; `--build-only` alone does not start it. `./bin/phpunit --
 gate, `./bin/quality --serial` runs the same checks as `./bin/quality` without overlap for diagnosis.
 Neither supplies a full-build receipt.
 
-For the canonical gate use `./bin/build`: on a miss it handles preparation itself, including Composer
+For the standalone canonical gate use `./bin/build`: on a miss it handles preparation itself, including Composer
 resolution. This library does not track a root lockfile. For docs alone, `./bin/docs validate` prepares the
 selected docs image and runs strict MkDocs and the validators there without Composer or a separate PHP
 service. See [Testing](standards/Testing.md#gate-boundaries) for verification scope and proof.
@@ -86,7 +108,22 @@ directory is mounted read-only so linked-worktree locators function without a me
 to close eligible parents and refresh views after validation. `./bin/archive-planning` previews eligible moves by default; inspect the preview before
 explicitly requesting `--apply`. Both commands work without Python or Composer dependencies.
 
-The shared selector prefers host PHP CLI 8.5 or later with `proc_open` and `proc_close`; with that PHP and Git, no
+For a planning-only change, run `./bin/build --select`. The shared selector compares the checkout with
+`origin/develop`, including staged and pending changes. If only recognized planning records and views
+changed, it runs planning validation and Git whitespace checks without Docker, Composer or ingress. Any
+other change or an uncertain comparison keeps the full gate. `./bin/build` without `--select` remains
+the complete gate. The Tests and Docs PR jobs use the same selector on the event merge when both parents
+match. Main pushes still run the full jobs, including the Pages artifact build.
+
+`--select` uses the workstation's verified Agent OS tooling pair with API 1 `verification-selection`.
+If it is unavailable, select or install a compatible pair using the
+[Agent OS setup and recovery guide](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/LOCAL_TOOLING.md).
+A compatible update to the active pair needs no Common edit. This private CLI does not select the
+application PHP or replace Common's contributor setup. CI uses independent selection at each attempt
+with the qualified `tooling-pilot-acccd92` override. Only linked work restores an original saved selection;
+never substitute a new pair for an interrupted operation.
+
+The standalone planning wrappers prefer host PHP CLI 8.5 or later with `proc_open` and `proc_close`; with that PHP and Git, no
 Docker access is needed. Otherwise it uses the running PHP service with the exact checkout mounted, or a
 network-disabled disposable container from that checkout's prepared local PHP image. The disposable checkout
 mount is read-only unless `--write` or `--apply` is requested. Linked worktrees also need their Git metadata mounted read-only.
@@ -159,86 +196,22 @@ source and runtime output. Preserve unknown or unique data and unrelated session
 
 ## Retire Docker before source
 
-This is maintenance, not contributor setup. `runtime check-consumers` and `runtime finish` need host PHP
-and native `lsof`. Guarded source removal also needs Worktrunk with `remove --foreground --format=json --yes`;
-delivered cleanup needs authenticated GitHub CLI for read-only PR verification.
+For a managed TASK, Land saves the verified outcome outside the disposable checkout and calls bound
+`fight_project down`. The shared command takes down only the selected Compose project before removing
+its clean disposable checkout and local branch, once it verifies the exact published work on its PR.
+Main, unpublished work, unrelated resources, external storage and the remote branch are retained. The
+shared published path does not inspect unrelated containers, mounts or readers. Save any needed ignored
+output before retirement. Pause with `stop`, not `down`; tmpfs database contents may be lost on pause.
 
-The `bin/runtime finish` command below first guards the outcome's location, then runs public
-`bin/down --worktree PATH` before inspecting source for removal. Repeating it uses native Docker inventories;
-unavailable inventory is an error. Preserve the locator until source retirement.
-Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
+If interrupted, resume the original Build with its saved Pi profile, binary, installation, checkout identity
+and surviving outcome; repeat the outstanding shared action. A saved session alone does not select its
+harness. Do not recreate removed source, replay a failed operation with standalone tools, or replace the
+saved selection. Rollback uses a verified previous installation and matching revision for new work only.
 
-From a checkout outside the target, check for consumers before disposing of known ignored output:
-
-```sh
-./bin/runtime check-consumers --worktree /absolute/registered/path
-```
-
-Run the command after isolated teardown. Exit zero and `consumers_absent: true` identify the checkout
-that was inspected. The guard inventories mounts, including stopped containers, before probing processes.
-A missing unrelated bind does not hold removal if the guard can prove an absent component under a readable
-ancestor and verify separation from source and runtime by path and filesystem identity. A dangling link,
-unreadable ancestor or unresolved overlap still holds. For source and runtime alike, a direct bind holds disposal;
-a parent bind qualifies only when the relative path is verified and its live container has complete process
-visibility and no consumer. Host checks remain required. Keep the shared stack running. A pass is a point-in-time
-observation. Run `finish` to recheck consumers and retire the delivered checkout with all ignored contents.
-
-After required independent acceptance, exact publication verification and durable outcome recording, run from
-the canonical safe checkout:
-
-```sh
-./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
-```
-
-Save the outcome outside the disposable source, runtime (including `output/`) and legacy Compose scratch.
-Pass the file's canonical absolute path, with no symlink components. A link into or through disposable output
-can stop working during retirement, even if the file itself survives. After down, finish checks the exact live PR,
-ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
-All ignored files inside the delivered task checkout are disposable, including dependency installs and
-build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective
-pre/post-remove hooks in both canonical and target contexts. Only absent hooks or the exact repository hook
-in `.config/wt.toml` are admitted; unknown/user/changed hooks retain source without suppressing Docker down.
-Native per-invocation consent never persists trust or skips a hook. A canonical checkout missing the supported
-`bin/down` must adopt it through normal delivery before removal; do not patch an active main checkout to
-circumvent that hold.
-
-If teardown or source removal is interrupted, confirm the original command and its children have stopped.
-Keep the surviving outcome, exact checkout path, ref, published OID, PR URL and runtime locator. Before retrying,
-inspect the Git registration and source, and check the recorded project against current Docker containers (including
-stopped ones), networks, volumes and task image tags. Confirm what remains; a timeout or exit code alone does
-not establish retirement. Use the last progress line to distinguish teardown, consumer checks and Worktrunk removal.
-On macOS the guard inspects file and directory ACLs in batches. Run the same `finish` command from the canonical
-checkout with the original arguments. If a hold names missing or changed identity, keep the remaining resources
-and evidence; do not recreate deleted source or stop a peer to get past the hold.
-
-An interruption before the first sibling locator is published can leave a private `.<project>.locator.json.*`
-file beside the project runtime directory. It is not a locator. If Git still registers the exact checkout,
-retry with the original path; teardown rechecks native project ownership before writing a locator. Leave any
-staging file whose ownership is uncertain alone. Unknown contents inside an unlocated runtime directory still
-hold teardown.
-
-An open PR qualifies once it is ready for review and its exact head is published. Check status
-does not affect cleanup. A verified merged PR also qualifies.
-Finish uses Worktrunk's ordinary source and branch removal checks, without force. The remote PR branch survives.
-Verify source, registration, local ref, runtime and generated config separately. If Worktrunk reports
-`retained_unmerged`, the exact unchanged local ref remains pending integration; source and runtime can still
-retire. If interrupted after Git removes source, finish again from main with the same arguments and surviving
-locator. If an interruption leaves only the exact empty runtime directory after locator removal, finish can
-remove it after checking native absence, the filesystem and consumers. It will not delete nonempty unlocated
-state or unknown legacy Compose scratch. After successful retirement, repeat using the original absolute path;
-do not redirect through a surviving ref.
-
-## Runtime-free qualification fixtures
-
-Qualification code can call `Fight\Common\Tooling\LocalTooling\WorktreeRemoval::removeFixture($root, $path, $oid)`
-from `scripts/LocalTooling/WorktreeRemoval.php` with the fixture's canonical primary, exact absolute linked
-checkout path and full expected commit OID. This is a PHP helper, not a `finish` option. It is only for
-generated local Git fixtures, and the caller must establish ownership. Load the `Native`, `Checkout`,
-`Runtime`, `SourceProtection` and `WorktreeRemoval` classes from `scripts/LocalTooling`; Composer is not needed.
-The guard requires absent remotes, application declarations, runtime settings and project Docker resources,
-successful native inventories and absent effective removal hooks. The existing source, ancestry, consumer
-and protection checks still apply. Retry only with the original absolute path. Published delivery and
-application or QA environments use the Docker-first path above.
+Standalone `bin/down` still shuts down its selected stack without removing the checkout. Saved native
+source retirement runs retain their original checkout, harness and
+[recovery procedure](https://github.com/johnnickell/fight-common/blob/1febbb4855ba34b03e4d87d3eb1389fa2d97dac2/docs/engineering/LOCAL_TOOLING.md#retire-docker-before-source).
+The current revision does not provide `runtime finish` or `runtime check-consumers`.
 
 ## Local QA
 
@@ -250,12 +223,14 @@ verify the worktree route and follow its own runbook. Keep TASK resources throug
 
 ## Qualify build runtimes and TLS trust
 
-Use this only for image or trust maintenance. For a stale tooling checkout, `./bin/build --force` refreshes
-its images and runs a fresh gate; `./bin/exec php --version` reports the running PHP service's CLI version.
-Docs validation reports its container CLI version. Both images pull the current stable PHP 8.5 base and reject
-versions below 8.5.14. The local host fallback does not meet that floor. This does not change the library's
-support floor or Composer's simulated platform. A consumer operator must patch and restart affected serving PHP
-separately; see [PHP security guidance](https://www.php.net/archive/2026.php).
+Use this only for image or trust maintenance. `./bin/build --force` runs a fresh gate; it does not rebuild
+the PHP image in a managed checkout. If the image needs a rebuild, follow the
+[managed TASK guidance](#managed-tasks) and do not count a gate against the old image as proof of refresh.
+Standalone build preparation refreshes its images itself. `./bin/exec php --version` reports the running
+PHP service's CLI version. Docs validation reports its container CLI version. Both image builds use the
+PHP 8.5 base and reject versions below 8.5.14. The local host fallback does not meet that floor.
+This does not change the library's support floor or Composer's simulated platform. Consumer operators still
+need to patch and restart serving PHP; see [PHP security guidance](https://www.php.net/archive/2026.php).
 
 `--pull` cannot advance the docs base digest. When updating that pin, verify the official Python 3.13 image
 manifest and change both version and digest in `etc/docker/python/Dockerfile`. Keep unrelated dependencies
@@ -327,7 +302,8 @@ retain exact results and warnings.
 ## Maintainer ownership
 
 `etc/local-tooling.json` binds the local service set, gate, artifact paths and runtime probes. Update it whenever
-those contracts change. `scripts/LocalTooling` owns host build, native runtime and guarded worktree removal.
+those contracts change. `scripts/LocalTooling` owns the host build, runtime transport and standalone stack commands;
+`fight-project` owns managed checkout retirement.
 See the [release guide](../../release/README.md) for certification and release workspace recovery.
 Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
 
@@ -335,8 +311,10 @@ The PHP and docs images are selected per project. The gate verifies the actual d
 `FIGHT_COMMON_DOCS_PYTHON_IMAGE` overrides its tag. For the full gate, `bin/docs --prepare-image` uses the
 `docs-image` pending marker before fingerprinting; `bin/docs --validate-prepared` uses the prepared image
 and clears its `docs-validation` marker after validation exits. Keep the checkout mount and image override
-intact. The project's MySQL and PostgreSQL test data lives in disposable tmpfs, without host ports; cache
-qualification includes both actual database dumps.
+intact. The project's MySQL and PostgreSQL test data lives in disposable tmpfs, without host ports.
+Stopping or restarting the selected test databases can discard their contents. Do not stop peer services
+or remove unknown or durable volumes. While the databases are running, gate cache qualification still
+includes both actual database dumps.
 
 Local development builds set native `BUILDX_NO_DEFAULT_ATTESTATIONS=1` for the build command so cached executable layers retain a stable immutable image identity instead of a timestamped attestation index. Release/publication commands retain their own policy. Layers and actual image IDs remain verified; this does not permit publishing local images.
 
@@ -388,9 +366,9 @@ no inventory checks consumers or grants permission to move anything.
 Start in a surviving registered Common checkout. Use the TASK ID and saved run ID or exact historical
 citation to find the handoff under canonical main, not under retired source. Open only the known handoff or
 receipt locally; do not feed it to a model or publish it. Use the original local archive and release pointers.
-For MySQL and PostgreSQL, keep the original receipt and exact creator/locator and follow
-[database recovery](#recover-a-historical-database-receipt); use its explicit fallback only when no locator survives.
-Do not run recovery just to check that a reference resolves.
+Keep legacy disposable database receipts as historical evidence. Current `bin/down` neither reads nor
+modifies them. Saved operations that predate the cutover stay on their original checkout, installation and
+evidence; do not replay them through a different tool.
 
 ### Qualify and recover a selected batch
 
@@ -406,54 +384,3 @@ verified remaining work. Use `resolve` for exact original references and verify 
 If the state cannot be qualified, stop and ask the owner; do not edit the manifest. Repeat inventory and
 record what moved, what stayed, pending owner decisions, and completed timings separately from held attempts.
 Without an authorized batch, stop at inventory and retention, and rehearse effects only on disposable data.
-
-## Recover a historical database receipt
-
-`./bin/down` looks in the canonical checkout's ignored `.runs/database-runs/` directory. It handles
-receipts in filename order, only for the exact selected creator checkout, and stops historical recovery
-at the first hold. A historical hold cannot suppress independently qualified native Compose teardown.
-The public `down` command still returns nonzero and names the receipt that held.
-
-To resume a known receipt without scanning other receipts or running Compose teardown:
-
-```sh
-./bin/recover-database --receipt /absolute/path/to/receipt.json
-```
-
-Run this from its recorded creator checkout, or add `--worktree /absolute/path/to/creator` from a checkout
-with the PHP tool. For a retired checkout, direct recovery requires a non-symlink runtime locator matching
-its exact checkout path and project; a missing or mismatched locator stops recovery before the receipt is
-changed. The receipt must be a private regular file owned by the caller. Its parent directory may be
-aliased, but the receipt itself must not be a link. Use `--docker` only for an executable that addresses
-the original qualified Docker endpoint. The receipt's `source` still names the historical Python script;
-do not edit it to match the PHP command.
-
-Inspect the latest `attempts` entry for specific holds. Changed identity, failed inspection, shared or stopped
-consumers and uncertain allocation all hold affected cleanup. Missing mount evidence can be completed only
-while the exact recorded creator still exists. Resolve those holds and retry with the same receipt. Never
-replay creation or discard the receipt to bypass a hold. Preserve receipts through review and delivery.
-
-### Fallback for a retired creator without a locator
-
-PHP handles direct recovery for registered checkouts and retired checkouts with an exact locator. If the
-original checkout is gone, no longer registered, and never had a locator or none survives, run the retained
-Python 3 reader explicitly from a surviving registered checkout of this repository:
-
-```sh
-python3 -B bin/.disposable-database-lifecycle.py cleanup \
-  --worktree /absolute/physical/path/to/retired-creator \
-  --receipt /absolute/path/to/receipt.json
-```
-
-Use only a known, owned receipt and the original Docker endpoint. The existing receipt must be a private
-regular file owned by you, and its `source` must exactly name `bin/.disposable-database-lifecycle.py` under
-that retired checkout. Use the physical path recorded at creation; do not substitute another checkout,
-edit the receipt, or manufacture a locator. If a locator exists, use PHP with a matching locator; if the
-locator is contradictory or a link, stop and resolve the evidence rather than using the fallback.
-
-This command uses the original cleanup and journal logic under the same receipt lock. It handles one
-receipt, cannot start the old databases, and neither scans receipts nor runs Compose. `down` and PHP direct
-recovery never call it automatically. A hold still returns nonzero; preserve the receipt and resolve the
-original ownership or consumer evidence before retrying.
-
-Use `./bin/runtime docker ps` to list all selected-checkout containers and their published ports, including plain-run tool previews. `docker compose ps` lists Compose services only.

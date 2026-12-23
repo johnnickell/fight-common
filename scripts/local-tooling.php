@@ -4,21 +4,13 @@ declare(strict_types=1);
 
 use Fight\Common\Tooling\LocalTooling\Admission;
 use Fight\Common\Tooling\LocalTooling\Build;
-use Fight\Common\Tooling\LocalTooling\LegacyDatabaseReceipt;
 use Fight\Common\Tooling\LocalTooling\Native;
 use Fight\Common\Tooling\LocalTooling\RuntimeCommand;
 
 require __DIR__.'/LocalTooling/Native.php';
 require __DIR__.'/LocalTooling/Admission.php';
 require __DIR__.'/LocalTooling/Checkout.php';
-require __DIR__.'/LocalTooling/LegacyDatabaseIdentity.php';
-require __DIR__.'/LocalTooling/LegacyDatabaseReceipt.php';
-require __DIR__.'/LocalTooling/LegacyDatabaseRecovery.php';
-require __DIR__.'/LocalTooling/LegacyDatabaseWriteFailure.php';
 require __DIR__.'/LocalTooling/Runtime.php';
-require __DIR__.'/LocalTooling/SourceProtection.php';
-require __DIR__.'/LocalTooling/Publication.php';
-require __DIR__.'/LocalTooling/WorktreeRemoval.php';
 require __DIR__.'/LocalTooling/RuntimeCommand.php';
 require __DIR__.'/LocalTooling/Fingerprint.php';
 require __DIR__.'/LocalTooling/Build.php';
@@ -50,18 +42,10 @@ try {
     if ($action === 'runtime') {
         exit(RuntimeCommand::run($root, $arguments));
     }
-    if ($action === 'recover-database') {
-        LegacyDatabaseReceipt::recoverOne($root, $arguments);
-        exit(0);
-    }
-    Native::require($action === 'build', 'Expected build, quality, docs-image, runtime or recover-database');
+    Native::require($action === 'build', 'Expected build, quality, docs-image or runtime');
     exit(Build::run($root, $arguments));
 } catch (RuntimeException | JsonException | TypeError | ValueError $exception) {
-    $prefix = match ($action) {
-        'runtime'          => 'Runtime incomplete: ',
-        'recover-database' => 'Historical cleanup held: ',
-        default            => 'Build incomplete: '
-    };
+    $prefix = $action === 'runtime' ? 'Runtime incomplete: ' : 'Build incomplete: ';
     fwrite(STDERR, $prefix.$exception->getMessage().PHP_EOL);
     exit(1);
 }

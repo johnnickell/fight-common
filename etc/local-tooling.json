@@ -1,6 +1,12 @@
 {
   "project": "fight-common",
   "project_lifecycle": "fight-project",
+  "environment": {
+    "FIGHT_COMMON_CHECKOUT": "{checkout}",
+    "FIGHT_COMMON_GIT_COMMON": "{git_common}",
+    "FIGHT_COMMON_RUNTIME_OUTPUT": "{runtime_output}"
+  },
+  "startup": ["sh", "scripts/prepare-managed-output.sh"],
   "running": [
     "php",
     "mysql",

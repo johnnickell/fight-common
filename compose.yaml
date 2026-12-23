@@ -4,7 +4,7 @@ services:
     init: true
     command: ["sleep", "infinity"]
     working_dir: /app
-    user: "${FIGHT_UID}:${FIGHT_GID}"
+    user: "${FIGHT_AGENT_OS_DEFAULT_USER:?Select the host user through the project runtime}"
     volumes: [".:/app"]
     environment:
       HOME: /tmp
