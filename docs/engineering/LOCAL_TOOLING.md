@@ -49,11 +49,14 @@ and report that missing capability; don't start the standalone runtime as a fall
 
 After `up`, run `./bin/build` or focused wrappers from the selected checkout. Common uses the shared
 allocation's engine pin and exact running services; its gate does not start or refresh those services.
-After changing Compose or PHP service inputs, update the selected environment through stock `up` before
-testing. If startup rejects a stale local `php:8.5-cli` base, refresh it with `docker pull php:8.5-cli`
-and repeat the same bound `up`. Do not bypass the application's patch check. The gate still resolves
-Composer dependencies and prepares the on-demand docs image. Its managed
-docs profile reserves the default image tag for shared teardown; it starts no docs service during `up`.
+Use stock `up` to apply Compose service settings, but it does not force a rebuild of an existing PHP image.
+If a first build fails because the local `php:8.5-cli` base is stale, pull it with `docker pull php:8.5-cli`
+and repeat the same bound `up`. Pulling the base does not refresh an already-built checkout image.
+If changed PHP build inputs or an updated base require rebuilding an existing image, keep the selected
+allocation and hold verification that needs the new image. Report the missing managed rebuild capability
+to the tooling owner. Do not use standalone startup or bypass the PHP patch check. The gate still resolves
+Composer dependencies and prepares the on-demand docs image. Its managed docs profile reserves the
+default image tag for shared teardown; it starts no docs service during `up`.
 
 ### Standalone and CI
 
@@ -220,13 +223,14 @@ verify the worktree route and follow its own runbook. Keep TASK resources throug
 
 ## Qualify build runtimes and TLS trust
 
-Use this only for image or trust maintenance. `./bin/build --force` runs a fresh gate; for a managed
-checkout, prepare the PHP runtime with the shared command first. Standalone build preparation refreshes
-its images itself. `./bin/exec php --version` reports the running PHP service's CLI version.
-Docs validation reports its container CLI version. Both images pull the current stable PHP 8.5 base and reject
-versions below 8.5.14. The local host fallback does not meet that floor. This does not change the library's
-support floor or Composer's simulated platform. A consumer operator must patch and restart affected serving PHP
-separately; see [PHP security guidance](https://www.php.net/archive/2026.php).
+Use this only for image or trust maintenance. `./bin/build --force` runs a fresh gate; it does not rebuild
+the PHP image in a managed checkout. If the image needs a rebuild, follow the
+[managed TASK guidance](#managed-tasks) and do not count a gate against the old image as proof of refresh.
+Standalone build preparation refreshes its images itself. `./bin/exec php --version` reports the running
+PHP service's CLI version. Docs validation reports its container CLI version. Both image builds use the
+PHP 8.5 base and reject versions below 8.5.14. The local host fallback does not meet that floor.
+This does not change the library's support floor or Composer's simulated platform. Consumer operators still
+need to patch and restart serving PHP; see [PHP security guidance](https://www.php.net/archive/2026.php).
 
 `--pull` cannot advance the docs base digest. When updating that pin, verify the official Python 3.13 image
 manifest and change both version and digest in `etc/docker/python/Dockerfile`. Keep unrelated dependencies

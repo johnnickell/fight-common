@@ -107,10 +107,11 @@ separate; preserve open-PR remote heads. No tracked marker/table, live planning-
 recurring Work/planning intake scan or routine post-merge planning chore remains. This complete-removal amendment
 under central Agent OS TASK-00542 supersedes the former retained-legacy mechanism, not its historical evidence.
 
-Land also retires eligible owned local worktrees/refs and disposable Docker/storage with durable creation/mount
-provenance, fresh identity/all-consumer checks and verified postconditions. Unknown/shared/durable/excluded or
-unavailable inspection holds the affected effect without force/prune, shared shutdown or alternate deletion.
-Resume only missing authorized effects; no watcher or execution after stopping is promised.
+For managed publication, Land follows the [shared retirement binding](agents/shared-workflows.md#integrated-delivery-and-resource-retirement).
+The stock command takes down the selected Docker resources before removing the eligible checkout and local
+branch. Preserve unpublished work, main, unrelated resources, external storage and evidence. Do not add
+consumer, reader or unrelated-mount checks. Standalone teardown and historical recovery keep their original
+commands and policies. Resume only missing authorized effects on the saved assignment; do not switch executors.
 
 `./bin/planning-check` and `--write` stay offline: validation/view freshness and authorized parent rollup/view
 refresh only. Routing, Review and QA remain read-only and do not query historical PRs. Preserve exact historical
