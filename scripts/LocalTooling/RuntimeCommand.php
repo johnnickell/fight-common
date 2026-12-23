@@ -26,16 +26,14 @@ final class RuntimeCommand
         [$action, $selector, $buildOnly, $argv] = self::arguments($arguments);
         if ($action === 'help') {
             echo 'Usage: ./bin/runtime ACTION [--worktree SELECTOR] [ARGS ...]'.PHP_EOL;
-            echo 'Actions: up, down, docker, inspect, image-name, check-consumers, finish'.PHP_EOL;
+            echo 'Actions: up, down, docker, inspect, image-name'.PHP_EOL;
+            echo 'For managed published checkout retirement, use fight-project down.'.PHP_EOL;
 
             return 0;
         }
         if ($phase !== null) {
             self::guardPhase($root, $phase, $action, $selector, $argv);
             $selector = $root;
-        }
-        if ($action === 'check-consumers' || $action === 'finish') {
-            return self::removal($root, $action, $selector, $buildOnly, $argv);
         }
         if ($action === 'docker' && !in_array($argv[0] ?? null, ['compose', 'run', 'ps'], true)) {
             if ($selector !== null) {
@@ -67,13 +65,13 @@ final class RuntimeCommand
 
             return 0;
         }
-        if ($action === 'docker' && $argv[0] !== 'compose') {
-            $runtime->guard();
-
-            return self::plainDocker($root, $checkout, $argv, $phase);
-        }
+        $engine = $checkout->managedEngine();
         if ($action === 'inspect') {
-            $runtime->guard();
+            if ($engine === null) {
+                $runtime->guard();
+            } else {
+                $runtime->managedContainers($engine);
+            }
             $resources = [];
             foreach (['containers', 'networks', 'volumes'] as $kind) {
                 $resources[$kind] = $runtime->ids($kind);
@@ -87,6 +85,14 @@ final class RuntimeCommand
 
             return 0;
         }
+        if ($engine !== null) {
+            return self::managed($checkout, $runtime, $engine, $action, $argv, $phase);
+        }
+        if ($action === 'docker' && $argv[0] !== 'compose') {
+            $runtime->guard();
+
+            return self::plainDocker($root, $checkout, $argv, $phase);
+        }
         [$command, $environment] = $checkout->compose($root);
         $runtime->guard();
         if ($action === 'up') {
@@ -96,10 +102,50 @@ final class RuntimeCommand
             return 0;
         }
         if ($phase === 'composer' || $phase === 'quality') {
-            return self::containerPhase($checkout, $phase, $command, $environment, $argv);
+            $ps = [...$command, 'ps', '--status', 'running', '--quiet', 'php'];
+            $running = Native::run($ps, $checkout->path, $environment, capture: true);
+            Native::require($running !== '', 'service "php" is not running; use ./bin/build to prepare this checkout');
+            $exec = [...$command, ...array_slice($argv, 1, 3)];
+
+            return self::containerPhase($checkout, $phase, $exec, $environment, $argv);
         }
 
         return Native::status([...$command, ...array_slice($argv, 1)], $checkout->path, $environment);
+    }
+
+    /**
+     * Dispatches application tooling without preparing or regenerating the managed runtime
+     *
+     * @phpstan-param list<string> $argv
+     */
+    private static function managed(
+        Checkout $checkout,
+        Runtime $runtime,
+        string $engine,
+        string $action,
+        array $argv,
+        ?string $phase
+    ): int {
+        if ($action === 'up' && $phase === 'services') {
+            $runtime->managedExec($runtime->managedContainers($engine), 'php');
+
+            return 0;
+        }
+        Native::require($action === 'docker', 'Use fight-project for managed lifecycle and status');
+        $containers = $runtime->managedContainers($engine);
+        if ($argv[0] !== 'compose') {
+            return self::plainDocker($checkout->path, $checkout, $argv, $phase, managed: true);
+        }
+        Native::require(
+            array_slice($argv, 0, 3) === ['compose', 'exec', '-T'] && isset($argv[4]),
+            'Use fight-project for managed lifecycle and status; wrappers support non-interactive exec'
+        );
+        $exec = $runtime->managedExec($containers, $argv[3]);
+        if ($phase === 'composer' || $phase === 'quality') {
+            return self::containerPhase($checkout, $phase, $exec, Checkout::environment(), $argv);
+        }
+
+        return Native::status([...$exec, ...array_slice($argv, 4)], $checkout->path);
     }
 
     /**
@@ -144,15 +190,11 @@ final class RuntimeCommand
                 Native::require(
                     in_array(
                         $action,
-                        ['up', 'down', 'inspect', 'docker', 'image-name', 'check-consumers', 'finish'],
+                        ['up', 'down', 'inspect', 'docker', 'image-name'],
                         true
                     ),
-                    'Expected runtime action: up, down, inspect, docker, image-name, check-consumers or finish'
+                    'Expected runtime action: up, down, inspect, docker or image-name; see ./bin/runtime --help'
                 );
-                if ($action === 'check-consumers' || $action === 'finish') {
-                    $argv = array_slice($arguments, $index + 1);
-                    break;
-                }
             } else {
                 $argv[] = $argument;
             }
@@ -160,83 +202,6 @@ final class RuntimeCommand
         Native::require($action !== '', 'Expected a runtime action; see ./bin/runtime --help');
 
         return [$action, $selector, $buildOnly, $argv];
-    }
-
-    /**
-     * Dispatches guarded checkout actions without forwarding their options to Docker
-     *
-     * @phpstan-param list<string> $arguments
-     */
-    private static function removal(
-        string $root,
-        string $action,
-        ?string $selector,
-        bool $buildOnly,
-        array $arguments
-    ): int {
-        $options = ['--worktree' => $selector, '--outcome' => null, '--published-oid' => null, '--pr' => null];
-        $unexpected = false;
-        for ($index = 0; $index < count($arguments); $index++) {
-            $argument = $arguments[$index];
-            if ($argument === '--') {
-                $unexpected = true;
-                break;
-            }
-            if ($argument === '--help' || $argument === '-h') {
-                echo 'Usage: ./bin/runtime check-consumers --worktree PATH'.PHP_EOL;
-                $finish = './bin/runtime finish --worktree PATH --outcome PATH --published-oid FULL_OID --pr URL';
-                echo '       '.$finish.PHP_EOL;
-
-                return 0;
-            }
-            if ($argument === '--build-only') {
-                $buildOnly = true;
-                continue;
-            }
-            [$name, $value] = array_pad(explode('=', $argument, 2), 2, null);
-            if (!array_key_exists($name, $options)) {
-                $unexpected = true;
-                continue;
-            }
-            if ($value === null) {
-                $value = $arguments[++$index] ?? null;
-                if ($value === null || ($value !== '-' && str_starts_with($value, '-'))) {
-                    fwrite(STDERR, 'Expected a value for '.$name.PHP_EOL);
-
-                    return 2;
-                }
-            }
-            $options[$name] = $value;
-        }
-        $path = $options['--worktree'];
-        $outcome = $options['--outcome'];
-        $oid = $options['--published-oid'];
-        $pr = $options['--pr'];
-        if ($action === 'check-consumers') {
-            Native::require(
-                !$unexpected && !$buildOnly && $path !== null && $path !== ''
-                && ($outcome ?? '') === '' && ($oid ?? '') === '' && ($pr ?? '') === '',
-                'check-consumers requires only --worktree PATH'
-            );
-            $checkout = Checkout::resolve($root, $path);
-            Native::require(
-                $checkout->path === $path,
-                'Expected the absolute path of a live registered linked worktree'
-            );
-            $checkout->verifyLinked();
-            new SourceProtection($checkout)->checkConsumers();
-            echo Native::encode(['checkout' => $path, 'consumers_absent' => true]).PHP_EOL;
-
-            return 0;
-        }
-        Native::require(
-            !$unexpected && $path !== null && $path !== '' && $outcome !== null && $outcome !== ''
-            && $oid !== null && $oid !== '' && $pr !== null && $pr !== '',
-            'finish requires --worktree, --outcome, --published-oid and --pr'
-        );
-        WorktreeRemoval::finish($root, $path, $oid, $outcome, $pr);
-
-        return 0;
     }
 
     /**
@@ -272,8 +237,13 @@ final class RuntimeCommand
      *
      * @phpstan-param list<string> $argv
      */
-    private static function plainDocker(string $root, Checkout $checkout, array $argv, ?string $phase): int
-    {
+    private static function plainDocker(
+        string $root,
+        Checkout $checkout,
+        array $argv,
+        ?string $phase,
+        bool $managed = false
+    ): int {
         if ($argv[0] === 'ps') {
             return Native::status([
                 'docker', 'ps', '--filter', 'label=com.docker.compose.project='.$checkout->project,
@@ -287,6 +257,9 @@ final class RuntimeCommand
             'com.docker.compose.project='.$checkout->project,
             '--label', 'io.fight.checkout='.$checkout->path
         ];
+        if ($managed) {
+            array_push($command, '--label', 'com.docker.compose.project.working_dir='.$checkout->path);
+        }
         if ((Checkout::configuration($root)['mount_git'] ?? true) && is_file($checkout->path.'/.git')) {
             $common = $checkout->gitCommon();
             $command = [...$command, '--mount', 'type=bind,source='.$common.',target='.$common.',readonly'];
@@ -356,21 +329,17 @@ final class RuntimeCommand
     /**
      * Verifies the PHP supervisor before arming a container writer
      *
-     * @phpstan-param non-empty-list<string> $command
+     * @phpstan-param non-empty-list<string> $exec
      * @phpstan-param array<string, string> $environment
      * @phpstan-param list<string> $argv
      */
     private static function containerPhase(
         Checkout $checkout,
         string $phase,
-        array $command,
+        array $exec,
         array $environment,
         array $argv
     ): int {
-        $ps = [...$command, 'ps', '--status', 'running', '--quiet', 'php'];
-        $running = Native::run($ps, $checkout->path, $environment, capture: true);
-        Native::require($running !== '', 'service "php" is not running; use ./bin/build to prepare this checkout');
-        $exec = [...$command, ...array_slice($argv, 1, 3)];
         Native::run(
             [...$exec, '/bin/sh', '-c', 'test -x "$(command -v quality-supervisor)"'],
             $checkout->path,

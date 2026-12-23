@@ -16,6 +16,7 @@ final class Validator
 {
     private const string DEPLOY_CONDITION = "github.event_name == 'push' && github.ref == 'refs/heads/main'";
     private const string DEPLOY_URL = '${{ steps.deployment.outputs.page_url }}';
+    private const string FULL_LANE = "steps.scope.outputs.lane == 'full'";
     private const string PR_GROUP = "format('pages-pr-{0}', github.event.pull_request.number)";
 
     /**
@@ -151,14 +152,23 @@ final class Validator
         }
 
         $steps = $this->steps($build['steps'] ?? null, 'build');
-        if (count($steps) !== 4) {
+        if (count($steps) !== 5) {
             throw new RuntimeException(
-                'build job must contain only checkout, host PHP setup, docs validation, and artifact upload'
+                'build job must contain only checkout, lane selection, host PHP setup, docs validation, and upload'
             );
         }
-        [$checkout, $phpSetup, $validation, $upload] = $steps;
-        if (($checkout['uses'] ?? null) !== 'actions/checkout@v4') {
-            throw new RuntimeException('build job must check out with actions/checkout@v4');
+        [$checkout, $selection, $phpSetup, $validation, $upload] = $steps;
+        if (
+            ($checkout['uses'] ?? null) !== 'actions/checkout@v4'
+            || !$this->matchesMapping($checkout['with'] ?? null, ['fetch-depth' => 0])
+            || array_key_exists('if', $checkout)
+            || $this->allowsFailure($checkout)
+        ) {
+            throw new RuntimeException('build job must check out full history before verification selection');
+        }
+        $expectedSelection = ['id' => 'scope', 'uses' => './.github/actions/verification-lane'];
+        if (!$this->matchesMapping((object) $selection, $expectedSelection)) {
+            throw new RuntimeException('build job must run the Common verification lane action without overrides');
         }
         $expectedPhpSetup = [
             'php-version' => '8.5',
@@ -169,7 +179,7 @@ final class Validator
         if (
             ($phpSetup['uses'] ?? null) !== 'shivammathur/setup-php@v2'
             || !$this->matchesMapping($phpSetup['with'] ?? null, $expectedPhpSetup)
-            || array_key_exists('if', $phpSetup)
+            || ($phpSetup['if'] ?? null) !== self::FULL_LANE
             || $this->allowsFailure($phpSetup)
         ) {
             throw new RuntimeException(
@@ -180,8 +190,8 @@ final class Validator
         if (($upload['uses'] ?? null) !== 'actions/upload-pages-artifact@v5') {
             throw new RuntimeException('build job must upload with actions/upload-pages-artifact@v5');
         }
-        if (array_key_exists('if', $upload)) {
-            throw new RuntimeException('artifact upload step must use the default success condition (omit if)');
+        if (($upload['if'] ?? null) !== self::FULL_LANE) {
+            throw new RuntimeException('artifact upload step must run only on success in the full verification lane');
         }
         if (!$this->matchesMapping($upload['with'] ?? null, ['path' => 'site'])) {
             throw new RuntimeException('upload-pages-artifact must upload exactly site/');
@@ -201,8 +211,8 @@ final class Validator
         if (($validation['run'] ?? null) !== $expectedCommand) {
             throw new RuntimeException('build job must check host PHP before running ./bin/docs validate');
         }
-        if (array_key_exists('if', $validation)) {
-            throw new RuntimeException('docs validation step must use the default success condition (omit if)');
+        if (($validation['if'] ?? null) !== self::FULL_LANE) {
+            throw new RuntimeException('docs validation step must run only on success in the full verification lane');
         }
         if ($this->allowsFailure($validation)) {
             throw new RuntimeException(
@@ -280,7 +290,7 @@ final class Validator
     /**
      * Matches an exact mapping regardless of key order without coercing values
      *
-     * @phpstan-param array<string, bool|string> $expected
+     * @phpstan-param array<string, bool|int|string> $expected
      */
     private function matchesMapping(mixed $value, array $expected): bool
     {

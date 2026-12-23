@@ -73,6 +73,58 @@ final readonly class Runtime
     }
 
     /**
+     * Reads only containers in the shared allocation on its original engine
+     *
+     * @return list<array<mixed>>
+     */
+    public function managedContainers(string $engine): array
+    {
+        $root = $this->checkout->path;
+        Native::require(
+            Native::run(['docker', 'info', '--format', '{{.ID}}'], $root, capture: true) === $engine,
+            'Original Docker engine does not match the managed checkout'
+        );
+        $ids = $this->ids('containers');
+        if ($ids === []) {
+            return [];
+        }
+        $containers = Native::query(['docker', 'container', 'inspect', ...$ids], $root);
+        Native::require(count($containers) === count($ids), 'Incomplete selected container inventory');
+        foreach ($containers as $container) {
+            $labels = $container['Config']['Labels'] ?? [];
+            Native::require(
+                ($labels['com.docker.compose.project'] ?? null) === $this->checkout->project
+                && ($labels['com.docker.compose.project.working_dir'] ?? null) === $root,
+                'Managed container does not match this checkout'
+            );
+        }
+
+        return $containers;
+    }
+
+    /**
+     * Returns the exact running managed service command for non-interactive exec
+     *
+     * @phpstan-param list<array<mixed>> $containers
+     * @return non-empty-list<string>
+     */
+    public function managedExec(array $containers, string $service): array
+    {
+        $matches = array_values(array_filter(
+            $containers,
+            static fn (array $container): bool => ($container['State']['Running'] ?? false) === true
+                && ($container['Config']['Labels']['com.docker.compose.service'] ?? null) === $service
+        ));
+        $id = $matches[0]['Id'] ?? null;
+        Native::require(
+            count($matches) === 1 && is_string($id),
+            'Expected one running managed service; check fight-project status: '.$service
+        );
+
+        return ['docker', 'exec', '-i', $id];
+    }
+
+    /**
      * Finds only the reserved task image tags that exist
      *
      * @phpstan-param non-empty-list<string>|null $roles
@@ -148,13 +200,7 @@ final readonly class Runtime
     {
         $checkout = $this->checkout;
         $safe = $checkout->safe;
-        $legacyFailure = null;
-        try {
-            LegacyDatabaseReceipt::recoverCheckout($checkout);
-        } catch (RuntimeException $runtimeException) {
-            $legacyFailure = $runtimeException->getMessage();
-            fwrite(STDERR, 'Historical cleanup held: '.$legacyFailure.PHP_EOL);
-        }
+        Native::require($checkout->managedEngine() === null, 'Use fight-project to manage this checkout');
         $this->guard();
         $state = $checkout->state();
         if (
@@ -162,7 +208,6 @@ final readonly class Runtime
             && (!$checkout->isolated() || $this->imageTags($root) === [])
         ) {
             echo 'Runtime already absent; shared images and caches retained'.PHP_EOL;
-            Native::require($legacyFailure === null, 'Historical cleanup held; native runtime absent: '.$legacyFailure);
 
             return;
         }
@@ -199,7 +244,6 @@ final readonly class Runtime
         }
         Native::require($checkout->locatedRegistration() === $locator, 'Runtime locator changed during teardown');
         echo 'Runtime retired; shared images and build caches retained'.PHP_EOL;
-        Native::require($legacyFailure === null, 'Historical cleanup held; native runtime retired: '.$legacyFailure);
     }
 
     /**

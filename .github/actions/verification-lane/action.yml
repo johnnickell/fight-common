@@ -1,0 +1,35 @@
+name: Select Common verification lane
+description: Run offline planning checks for a planning-only PR, or keep the complete checks
+outputs:
+  lane:
+    description: The verified planning or full lane
+    value: ${{ steps.scope.outputs.lane }}
+runs:
+  using: composite
+  steps:
+    - name: Select verified Agent OS host tooling
+      if: github.event_name == 'pull_request'
+      uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@bbdded6ab15ce83e05d46fd991ff2db0378a72cc
+      with:
+        api: '1'
+        capabilities: verification-selection
+        kit: '{"tag":"tooling-pilot-acccd92","commit":"acccd921c871eff302fa0afadd72c5264aee2aa4","manifest_sha256":"079a88d487d5f493a2ad16797104335e4b316207d99ec35201c60568c52525dc"}'
+    - id: scope
+      name: Verify the comparison and select checks
+      shell: bash
+      env:
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+      run: |
+        lane=full
+        if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+          parents=$(git --no-replace-objects rev-list --parents -n 1 HEAD)
+          if [[ "$parents" == "$GITHUB_SHA $PR_BASE $PR_HEAD" && "$PR_BASE" =~ ^[0-9a-f]{40}$ && "$PR_HEAD" =~ ^[0-9a-f]{40}$ ]]; then
+            lane=$(./bin/verification-lane "$PR_BASE" "$GITHUB_SHA")
+          else
+            echo 'Event comparison unavailable; keeping all checks.'
+          fi
+        fi
+        case "$lane" in planning|full) ;; *) echo 'Invalid verification lane.' >&2; exit 1 ;; esac
+        printf 'Verification lane: %s\n' "$lane"
+        printf 'lane=%s\n' "$lane" >> "$GITHUB_OUTPUT"

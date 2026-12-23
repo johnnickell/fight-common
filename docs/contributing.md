@@ -26,7 +26,9 @@ PHPStan's wrapper sets 512 MiB per process, including workers. It is not a conta
 
 Run the canonical `./bin/build` gate as required by [Testing](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/standards/Testing.md#gate-boundaries).
 It checks planning freshly even when it reuses a verified application receipt. On a miss it prepares the
-checkout, resolves dependencies with `composer update` and runs the full gate. Use `./bin/build --force`
+checkout, resolves dependencies with `composer update` and runs the full gate. For a managed Pi TASK,
+[start its shared runtime first](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md#managed-tasks).
+Use `./bin/build --force`
 only when you deliberately need a fresh application run. Report fresh, reused and focused results separately.
 
 Keep task evidence in the [canonical ignored run directory](https://github.com/johnnickell/fight-common/blob/develop/planning/agents/shared-workflows.md#ignored-evidence)
@@ -53,8 +55,6 @@ for prerequisites, evidence and the separate publication decision.
   when updating the images or investigating their trust inputs.
 - [Find or recover historical run evidence](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md#historical-run-evidence)
   when a saved reference points into older ignored run paths.
-- [Recover a historical database receipt](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md#recover-a-historical-database-receipt)
-  when you have a known receipt from the old database tooling.
 - [Retire Docker before source](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md#retire-docker-before-source)
   for separately authorized checkout retirement.
 

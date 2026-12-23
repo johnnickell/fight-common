@@ -76,17 +76,16 @@ markers, tables and intake/retirement scans. Offline planning does not prove liv
 ## Integrated delivery and resource retirement
 
 For authority see [Delivery](../../docs/engineering/standards/Delivery.md#worktree-and-resource-ownership); use
-[local tooling](../../docs/engineering/LOCAL_TOOLING.md#retire-docker-before-source) for Common operations and the
-installed provider's `docs/engineering/LANDING.md` for cleanup-only intake, inventory, all-consumer qualification,
-retirement and resume. Publication, document synchronization and eligible retirement are separate obligations; a
-hold is incomplete cleanup. Verified merged cleanup-only needs no metadata PR or repeated product gate.
+[local tooling](../../docs/engineering/LOCAL_TOOLING.md#retire-docker-before-source) and the saved
+installation's `docs/engineering/PROJECT_ENVIRONMENTS.md` for managed retirement and resume.
+After verifying the exact published PR and saving the outcome outside source, Land uses the bound
+`fight_project` tool for `down`. The shared command brings down the selected Docker resources
+before removing the eligible disposable worktree. It does not inspect unrelated mounts or readers.
+Preserve unpublished work, main, external storage, unrelated resources and surviving evidence.
 
-Discover orphan stacks independently of worktrees and corroborate paths, topology and source/data ownership, not
-names or labels alone. Preserve active, dirty, shared or durable resources, credentials and evidence. A qualified
-read-only Docker VM share needs all-container (even stopped), parent-mount, host cwd/writer and stable manifest
-checks; ambiguous readers hold cleanup, never stop the shared VM. If the owned worker has exited, resume only
-missing effects from a verified safe checkout under the original ledger/model/scope; preserve active coordinators
-and verify postconditions. No background cleanup after stopping.
+Publication, document synchronization and retirement are separate obligations; a hold is incomplete
+cleanup. Resume only missing effects on the saved assignment. Older runs retain their original
+executor and recovery policy. Verified merged cleanup-only needs no metadata PR or repeated product gate.
 
 ## Ignored evidence
 

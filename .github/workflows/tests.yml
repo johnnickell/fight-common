@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, develop, '1.*', 'release/*']
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Complete pre-submit gate
@@ -16,7 +19,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - id: scope
+        uses: ./.github/actions/verification-lane
+
       - name: Prepare host PHP for build and checkout runtime
+        if: steps.scope.outputs.lane == 'full'
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
@@ -25,6 +32,7 @@ jobs:
           tools: none
 
       - name: Run complete pre-submit gate
+        if: steps.scope.outputs.lane == 'full'
         run: |-
           ./bin/host-php --local-tooling scripts/check-tooling-php.php
           ./bin/build
