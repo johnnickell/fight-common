@@ -33,7 +33,7 @@ execution order, select a workflow stage, or establish acceptance or delivery.
 |---|---|---|---|---|
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Ready Frontier | [TASK-00350](tasks/00350-TASK.md) | Extract the shared form validation exporter for all five starters | ready-for-agent | — |
+| Ready Frontier | [TASK-00344](tasks/00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## Approved planning history

@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace Fight\Common\Application\Validation;
 
+use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Value\Basic\StringObject;
 
 /**
  * Class RulesParser
+ *
+ * @phpstan-import-type ValidationRule from Validation
  */
 final class RulesParser
 {
     /**
      * Parses validation rules
      *
-     * @param array<int, array{field: string, label: string, rules: string, errors?: array<string, string>}> $rules
+     * @param array<int, ValidationRule> $rules
      *
      * @return array<string, array<int, array{type: string, args: string[], error: string}>>
      *
@@ -26,7 +29,7 @@ final class RulesParser
         $output = [];
 
         /**
-         * @var array{field: string, label: string, rules: string, errors?: array<string, string>} $rule
+         * @var ValidationRule $rule
          */
         foreach ($rules as $rule) {
             // @phpstan-ignore isset.offset
@@ -176,10 +179,8 @@ final class RulesParser
      /**
       * Retrieves the error message for a rule
       *
-      * @param array{field: string, label: string, rules: string, errors?: array<string, string>} $rule
-      * @param string $ruleName
-      * @param string $label
-      * @param string[] $ruleArguments
+      * @phpstan-param ValidationRule $rule
+      * @phpstan-param string[] $ruleArguments
       *
       * @throws DomainException When rules are formatted incorrectly
       */

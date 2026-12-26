@@ -8,6 +8,10 @@ use Attribute;
 
 /**
  * Class Validation
+ *
+ * @phpstan-type ValidationRule array{
+ *     field: string, label: string, rules: string, errors?: array<string, string>, serverOnly?: bool
+ * }
  */
 #[Attribute(Attribute::TARGET_METHOD)]
 final readonly class Validation
@@ -16,7 +20,7 @@ final readonly class Validation
       * Constructs Validation
       *
       * @param string|null $formName
-      * @param array<int, array{field: string, label: string, rules: string}> $rules
+      * @param array<int, ValidationRule> $rules
       */
     public function __construct(
         private ?string $formName = null,
@@ -35,7 +39,7 @@ final readonly class Validation
     /**
      * Retrieves the rules
      *
-     * @return array<int, array{field: string, label: string, rules: string}>
+     * @return array<int, ValidationRule>
      */
     public function rules(): array
     {
