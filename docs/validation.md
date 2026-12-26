@@ -14,10 +14,10 @@ authorize input; it only establishes that the declared rules passed.
 4. [Defining Rules](#defining-rules)
 5. [Custom Error Messages](#custom-error-messages)
 6. [Handling Validation Errors](#handling-validation-errors)
-7. [Exporting Form Metadata](#exporting-form-metadata)
     - [Symfony exception presentation](#symfony-exception-presentation)
     - [Laravel exception presentation](#laravel-exception-presentation)
 7. [Complete Example](#complete-example)
+8. [Exporting Form Metadata](#exporting-form-metadata)
 
 ---
 
@@ -457,7 +457,7 @@ The controller body never runs.
 
 Name the receiving Action's validation once. Use the same rules for server validation and the
 browser metadata. For example, a login Action can publish its string rules and keep email format
-and the remember flag on the server:
+and the remember flag on the server.
 
 ```php
 use Fight\Common\Application\Attribute\Validation;
@@ -476,7 +476,7 @@ public function handle(): void
 
 The host supplies its existing set of Action class names. Once the host wires that set in, naming
 a validation attribute on any Action includes it in the next build. For a CLI run from the project
-root, use these calls for the export and check steps:
+root, use these calls for the export and check steps.
 
 ```php
 use Fight\Common\Adapter\Validation\ValidationExporter;
