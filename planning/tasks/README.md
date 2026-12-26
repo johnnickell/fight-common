@@ -20,5 +20,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | done | — |
 | [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | done | — |
 | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | done | — |
-| [TASK-00350](00350-TASK.md) | Extract the shared form validation exporter for all five starters | ready-for-agent | — |
+| [TASK-00350](00350-TASK.md) | Extract the shared form validation exporter for all five starters | in-progress | — |
 <!-- /planning:records -->
