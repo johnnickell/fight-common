@@ -17,7 +17,7 @@ executable, unfinished work may still need a decision, more information, triage,
 |---|---|---|---|---|
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Ready Frontier | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
+| Ready Frontier | [TASK-00350](00350-TASK.md) | Extract the shared form validation exporter for all five starters | ready-for-agent | — |
 <!-- /planning:next -->
 
 <!-- planning:board -->
@@ -31,6 +31,7 @@ executable, unfinished work may still need a decision, more information, triage,
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00350](00350-TASK.md) | Extract the shared form validation exporter for all five starters | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
