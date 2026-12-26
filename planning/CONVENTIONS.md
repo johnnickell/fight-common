@@ -2,7 +2,7 @@
 
 ## Lightweight work routing
 
-For “What's next?”, `next`, or an unqualified `/ask-matt`, use the routing entry in root AGENTS.md.
+For “What's next?”, `next`, or an unqualified `/ask-matt`, start at the [TASK Board](tasks/BOARD.md).
 This read-only path precedes general orientation; full implementation, review, QA and delivery requirements
 still apply when the selected workflow is invoked.
 
@@ -11,10 +11,13 @@ still apply when the selected workflow is invoked.
    merge actions, historical PR scans or recurring post-merge planning work. An explicitly requested delivery
    observation is read-only and exact-subject-specific under the workflow binding. Without a validator,
    disclose that limitation and check selected metadata against the authored Board; do not claim generated freshness.
-2. Read only the Board's current human decision, active work, and (if no active work) first ready entry.
-   Use local section names and authoritative order. Return all active TASKs, not a new winner. Inspect selected
-   TASK metadata and its current handoff, plus blocker metadata only as needed. An unresolved contradiction
-   is a named input gap, not permission to audit every record or infer acceptance from `done`.
+2. Surface current decisions and missing inputs from Human Action and Needs Info. Report all Active Work;
+   if none is active, use the first executable TASK in Ready Frontier in Board order, not ID order alone.
+   If nothing is executable, say so. For a non-executable next action, point to the current human decision or,
+   if none, the first Needs Info entry, then the first Needs Triage entry, in Board order. If only Waiting work
+   remains, name its unmet blockers. Say “no unfinished TASKs” only when every TASK is terminal or the
+   portfolio is empty. Verify selected TASK metadata and its current handoff, plus blocker metadata only as
+   needed. Treat contradictions as named input gaps, not permission to scan all records or infer acceptance.
 3. Read the Wayfinder index's map-status/frontier inventory. Closed or decision-complete maps need no historical
    reread. For active/open maps, read only current frontier and decision/dependency status or explicit external
    prerequisite evidence needed for availability. Unknown state or an absent frontier needs its owner's input.
@@ -33,10 +36,12 @@ a deeper audit. Do not read append-only task histories, other worktrees' entire 
 or all receiving skills to produce a recommendation. Return TASK, WAYFINDER, and relevant PLANNING/HUMAN INPUT;
 stop without invoking a workflow or changing files. Missing indexes are reported, not fabricated.
 
+### Authored routing boundary
+
 During authorized planning updates, keep current planning/decomposition handoffs source-linked and concise:
-target, phase, pending decision/owner. Current TASK selection belongs only in the generated Board `next` and
-Roadmap `execution` blocks; do not duplicate mutable TASK status, blockers or merge claims in authored routing
-prose. TASK records own stage/evidence details. Land closes accepted TASKs/current docs during delivery;
+target, phase, pending decision/owner. The generator owns the Board `next` and Roadmap `execution` summaries.
+Do not copy current TASK status, blockers or merge claims into authored routing prose. TASK records own
+stage and evidence details. Land closes accepted TASKs/current docs during delivery;
 no tracked delivery table, persistent merge queue or recurring post-merge planning chore remains.
 Keep Wayfinder inventory/frontier pointers current. These are navigation aids, not another backlog or proof of
 delivery. Preserve historical decisions in their owning records and label historical strategy/dependency prose.
@@ -102,10 +107,11 @@ separate; preserve open-PR remote heads. No tracked marker/table, live planning-
 recurring Work/planning intake scan or routine post-merge planning chore remains. This complete-removal amendment
 under central Agent OS TASK-00542 supersedes the former retained-legacy mechanism, not its historical evidence.
 
-Land also retires eligible owned local worktrees/refs and disposable Docker/storage with durable creation/mount
-provenance, fresh identity/all-consumer checks and verified postconditions. Unknown/shared/durable/excluded or
-unavailable inspection holds the affected effect without force/prune, shared shutdown or alternate deletion.
-Resume only missing authorized effects; no watcher or execution after stopping is promised.
+For managed publication, Land follows the [shared retirement binding](agents/shared-workflows.md#integrated-delivery-and-resource-retirement).
+The stock command takes down the selected Docker resources before removing the eligible checkout and local
+branch. Preserve unpublished work, main, unrelated resources, external storage and evidence. Do not add
+consumer, reader or unrelated-mount checks. Standalone teardown and historical recovery keep their original
+commands and policies. Resume only missing authorized effects on the saved assignment; do not switch executors.
 
 `./bin/planning-check` and `--write` stay offline: validation/view freshness and authorized parent rollup/view
 refresh only. Routing, Review and QA remain read-only and do not query historical PRs. Preserve exact historical
@@ -153,14 +159,11 @@ not assert review, merge, release, or deployment, and completion never archives 
 Closed. Every section shows Order, TASK ID, Title, Parent TICKET, Status, Blocked by, and PR. Parent cells show ID
 and title. Artifact and blocker IDs are visible links. Archives have separate indexes.
 
-For "What's next?" or `/ask-matt`, return the current human decision/question and active TASK; otherwise return
-the first executable TASK in Ready Frontier. Do not start a second TASK merely because its ID is lower. If there
-is no executable work, say so. Execution priority is authored in record metadata rather than generated rows.
-
 The Board's `next` block and Roadmap's `execution` block share the Board's record-derived classification and
 ordering. Both surface Human Action and Needs Info, then all Active Work or the first Ready Frontier row. If neither
-exists they state no TASK is executable and show the first Needs Triage and Waiting rows when present. They do not
-select a workflow stage, infer independent acceptance or query PR state. The complete Board remains authoritative.
+exists they state no TASK is executable and show the first Needs Triage and Waiting rows when present. These
+are generated summaries, not the [interactive routing procedure](#lightweight-work-routing). They do not select
+workflow stages, infer independent acceptance or query PR state.
 
 `ROADMAP.md` retains historical strategy and milestone narrative; its EPIC status table and separate Planning frontier are
 generated. The frontier shows non-terminal EPICs without TICKETs and TICKETs without TASKs for decomposition,
@@ -237,7 +240,7 @@ terminal. A Wayfinder map must be Closed with all decisions Closed, no frontier,
 handoff. Apply checks the resulting planning tree before moving files, then rebases affected destinations in
 tracked and unignored Markdown and refreshes affected views in the same PHP process. It preserves fragments
 and uses the same text replacement as the Python command: matching examples in code or comments can change,
-and titled links are not supported. See the [accepted matching rules](tasks/00317-TASK.md#accepted-decision-markdown-replacement-follows-the-python-baseline).
+and titled links are not supported. See the [accepted matching rules](tasks/archive/00317-TASK.md#accepted-decision-markdown-replacement-follows-the-python-baseline).
 Apply refuses writes to ignored untracked files or unrelated views. If a parent needs completion or an unrelated
 view is stale, handle that separately with `./bin/planning-check --write`.
 
@@ -245,9 +248,9 @@ view is stale, handle that separately with `./bin/planning-check --write`.
 
 New TASK branches use `feature/task-NNNNN-<slug>` from `develop`, and PR titles use
 `TASK-NNNNN — <TASK title>`. Preserve established branch/PR identities without retrospective renaming; release and
-patch conventions remain unchanged. Never commit directly to `develop` or `main`. Choose the main checkout or an
-isolated worktree with the user. Create new source worktrees at `<repo_path>/.runs/worktrees/<slug>/`, where
-`repo_path` is the canonical base checkout resolved through Git metadata; preserve existing registered paths.
+patch conventions remain unchanged. Never commit directly to `develop` or `main`. Select and verify the checkout
+under [Delivery's checkout rule](../docs/engineering/standards/Delivery.md#worktree-and-resource-ownership).
+Use the canonical base resolved through Git metadata and preserve existing registrations.
 Ignored `.runs/notes/`, `.runs/handoffs/`, `.runs/reviews/`, and `.runs/archive/` hold local execution evidence. Use the prospective [evidence layout](agents/shared-workflows.md#ignored-evidence)
 for Build coordination, task runs and canonical QA reports; do not migrate historical evidence implicitly.
 [Review](../docs/engineering/standards/Review.md) and [QA](../docs/engineering/standards/QA.md) own their independent

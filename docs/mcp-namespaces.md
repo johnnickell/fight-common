@@ -18,7 +18,7 @@ It does not turn a Task into a job executor, an observation into Workflow author
 ## Approved aggregate alignment target
 
 The [Architecture standard](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/standards/Architecture.md#aggregate-ownership-and-namespaces) owns the
-placement rules and exceptions. John's [TASK-00183](https://github.com/johnnickell/fight-common/blob/develop/planning/tasks/00183-TASK.md) correction retains the MCP
+placement rules and exceptions. John's [TASK-00183](https://github.com/johnnickell/fight-common/blob/develop/planning/tasks/archive/00183-TASK.md) correction retains the MCP
 umbrella while specializing the earlier [ADR 0023](https://github.com/johnnickell/fight-common/blob/develop/planning/adr/0023-service-container-and-framework-adapter-namespaces.md).
 TASK-00191 implements the following canonical map. Earlier TASK-00177 acceptance remains historical;
 there is no second forwarding workflow at the old Application Tool locations.
@@ -41,13 +41,9 @@ there is no second forwarding workflow at the old Application Tool locations.
 | `Adapter\Mcp\{Task,Notice}\Dbal` | Complete DBAL subtrees under `Adapter\Mcp\Persistence\{Task,Notice}\Dbal` |
 | `Adapter\Mcp\Subscription\{DbalSubscriptionSchema,DbalSubscriptionStore,DbalSubscriberReader}` | `Adapter\Mcp\Persistence\Subscription\Dbal` |
 
-The map covers 79 declarations. Inspection of every actual local release tag (`v1.0.0`, `1.1.0`, `v1.1.0`,
-`v1.2.0`, `v1.3.0`, `v1.4.0`), including pre-Mcp paths by declaration short name, finds none of them released.
-They move directly: no alias, subclass, deprecation or development-snapshot migration is supported or needed.
-Public/internal classification and each callable/constructible/extensible/implementable promise remain unchanged;
-12 concrete presentation declarations move from Application to Adapter. The manifest binds their canonical
-subjects/paths while preserving immutable historical Git-object evidence locators. Construction, reflection,
-QueryBus dispatch, safe output and real database/guarded-HTTP journeys qualify the canonical imports.
+None of these 79 declarations shipped in the inspected releases through `v1.4.0`. They moved directly, without
+aliases or a development-snapshot migration. Public/internal classification and callable, constructible,
+extensible and implementable contracts did not change.
 
 TASK-00184 implements execution's direct `TransactionalUnitOfWork` injection and reusable
 `Adapter\Persistence\Doctrine\DbalTransactionalUnitOfWork`. The provisional execution transaction subtype is
@@ -88,13 +84,7 @@ messages, events, repositories, policies, handlers, projections, exceptions and 
 | `Adapter\Notice` | `Adapter\Mcp\Notice` |
 | `Adapter\Task` | `Adapter\Mcp\Task` |
 
-Existing `Application\Mcp` branches remain in place. The moved execution/notices/Task Application classes merge
-with their existing MCP Tool branches, rather than adding forwarding services around their use cases.
-`Application\Mcp\Subscription` and the then-current `Adapter\Mcp\Subscription` were already grouped beneath Mcp.
-Their Domain selection/Queries joined the same subsystem; TASK-00191 subsequently specializes the DBAL homes above. Adapter tests and capability-specific test fixtures move with their
-subjects; existing suite membership and independent-process worker behavior are retained.
-
-For example, the caller changes its import, not the use case or bus pipeline:
+Use the canonical import with the same use case and bus pipeline:
 
 ```php
 use Fight\Common\Domain\Mcp\Session\Query\GetExecution;
@@ -176,10 +166,5 @@ revive the webhook feature.
 
 Messaging, validation, value primitives, generic authentication/signing, OAuth resource protection, HTTP clients,
 Socket/Mercure publishing and other general infrastructure keep their established namespaces. They are dependencies
-of the agent subsystem, not agent-owned implementations. Only the explicit released compatibility declarations
-remain as agent/MCP entry points outside `Mcp`; all canonical agent/MCP implementations are grouped inside it.
-The old names are supported bridges, not competing owners or copies of the tracking model.
-
-This organization changes neither optional dependency floors nor the layer matrix. Namespace/promise inventory,
-existing product suites, real database/concurrency journeys and live HTTP/native-response behavior verify the move.
-Package release certification and deployed consumer qualification remain separate authorized work.
+of the agent subsystem, not agent-owned implementations. Canonical agent/MCP implementations live under `Mcp`.
+The namespace alignment changes neither optional dependency floors nor the layer matrix.

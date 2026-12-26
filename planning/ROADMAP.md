@@ -1,11 +1,14 @@
 # Roadmap
 
+Use this page for strategy and [decomposition](#planning-frontier). For “What's next?”, start at the
+[TASK Board](tasks/BOARD.md) and follow [lightweight work routing](CONVENTIONS.md#lightweight-work-routing).
+
 ## Current EPICs
 
 <!-- planning:epics -->
 | EPIC ID | Title | Target | Status |
 |---|---|---|---|
-| [EPIC-00015](epics/00015-EPIC.md) | Migrate Fight Common tooling from Python to PHP | unassigned | done |
+| None | — | — | — |
 <!-- /planning:epics -->
 
 ## Planning frontier
@@ -22,18 +25,16 @@ closes eligible parents during the child-completion operation. Execution remains
 
 ## Current TASK handoff
 
+This generated summary mirrors the [Board summary](tasks/BOARD.md#whats-next). It does not set a second
+execution order, select a workflow stage, or establish acceptance or delivery.
+
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
-| None | — | — | — | — |
-
-No TASK is currently executable; unresolved work may remain.
+| Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
+| Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
+| Ready Frontier | [TASK-00344](tasks/00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
 <!-- /planning:execution -->
-
-This is the [Board](tasks/BOARD.md#whats-next) selection derived from TASK records, not a second execution priority
-or proof of acceptance/delivery. Inspect the selected TASK's handoff for its next stage. Land owns
-[publication closeout](CONVENTIONS.md#publication-closeout) during delivery; no tracked merge queue or recurring
-post-merge planning chore remains. Historical PR references below are not live actions.
 
 ## Approved planning history
 

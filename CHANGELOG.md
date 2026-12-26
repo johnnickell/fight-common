@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-26
+
+### Added
+
+- `ValidationExporter` generates and checks deterministic per-form JSON for React Foundation's Formik adapter.
+  A named `#[Validation]` declaration opts an Action method in. The exporter includes supported browser rules
+  and omits server-only rules and fields. Existing server validation continues to enforce the full declaration.
+  See [Exporting Form Metadata](docs/validation.md#exporting-form-metadata).
+
 ## [2.0.0] - 2026-12-12
 
 For the cutover, rollback and public API changes, see the [v1.5.3 to v2.0 upgrade guide](UPGRADE.md).
@@ -553,7 +562,8 @@ for exact limits and composition requirements.
 - PHP 8.5+ required
 - PSR-3, PSR-6, PSR-7, PSR-11, PSR-17, PSR-18 interface compliance
 
-[Unreleased]: https://github.com/johnnickell/fight-common/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/johnnickell/fight-common/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/johnnickell/fight-common/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/johnnickell/fight-common/compare/v1.5.3...v2.0.0
 [1.5.3]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.3
 [1.5.2]: https://github.com/johnnickell/fight-common/releases/tag/v1.5.2

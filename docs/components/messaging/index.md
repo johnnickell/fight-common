@@ -4,8 +4,6 @@ atlas_article: true
 title: Messaging (CQRS)
 atlas_article_heading_id: messaging-cqrs
 atlas_component_group: Coordinate Application Behavior
-atlas_component_owner: Domain, Application, and Adapter
-atlas_component_dependencies: PHP 8.5+, optional Symfony Messenger, Laravel Queue, CodeIgniter Queue, and Symfony DependencyInjection
 atlas_article_context: Domain · Application · Adapter
 atlas_article_lead: Coordinate commands, queries, and events through portable envelopes and ports, then choose synchronous or supported asynchronous adapters at the boundary.
 atlas_article_requires: PHP 8.5+

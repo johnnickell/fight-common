@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Common\Application\Validation;
 
+use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Validation\Data\ApplicationData;
 use Fight\Common\Application\Validation\Data\InputData;
 use Fight\Common\Application\Validation\Exception\ValidationException;
@@ -13,6 +14,8 @@ use Fight\Common\Domain\Utility\VarPrinter;
 
 /**
  * Class ValidationService
+ *
+ * @phpstan-import-type ValidationRule from Validation
  */
 final readonly class ValidationService
 {
@@ -30,7 +33,7 @@ final readonly class ValidationService
      * Performs validation and clears queued validators even when preparation fails
      *
      * @param array<string, mixed> $input
-     * @param array<int, array{field: string, label: string, rules: string}> $rules
+     * @param array<int, ValidationRule> $rules
      *
      * @throws ValidationException When validation fails
      */
@@ -64,7 +67,7 @@ final readonly class ValidationService
     /**
      * Adds validators to the validation coordinator
      *
-     * @param array<int, array{field: string, label: string, rules: string}> $rules
+     * @param array<int, ValidationRule> $rules
      *
      * @throws DomainException When rules are formatted incorrectly
      */
@@ -90,7 +93,7 @@ final readonly class ValidationService
     /**
      * Validates validation rules
      *
-     * @param array<int, array{field: string, label: string, rules: string}> $rules
+     * @param array<int, ValidationRule> $rules
      *
      * @throws DomainException When rules are formatted incorrectly
      */

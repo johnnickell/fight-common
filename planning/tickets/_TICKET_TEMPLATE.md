@@ -36,6 +36,7 @@ Define observable outcomes and evidence TASKs must provide.
 
 ## Decisions and progress
 
-Link accepted ADRs, Wayfinder decisions, and durable outcomes. Child status is generated above. The Roadmap
-planning frontier exposes missing decomposition and all-terminal-child closeout work, counting archived children.
-Review parent acceptance explicitly; terminal TASKs never close this TICKET automatically.
+Link accepted ADRs, Wayfinder decisions, and durable outcomes. Use the
+[Roadmap planning frontier](../ROADMAP.md#planning-frontier) to find missing decomposition. Eligible TICKETs
+close through [automatic parent completion](../CONVENTIONS.md#automatic-parent-completion), not through a
+separate parent assessment. Child acceptance and evidence stay with the TASKs.

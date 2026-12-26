@@ -19,6 +19,10 @@ Every planned use case names actor, trigger, outcome, commands, queries, events,
 
 Adopted statuses: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `in-progress`, `done`, and `wontfix`. Ready-for-agent means decisions are complete; executability also requires blockers to be terminal. Ready-for-human identifies an actual next human decision. TASK done requires implementation acceptance, required verification, independent Review acceptance and satisfied required QA (including justified overall N/A). Implementation awaiting Review/QA stays in-progress with its next stage explicit; a green build alone is insufficient. Authorized Land normally records administrative closeout. Record publication, merge, release and deployment separately; done grants none of those authorities. Preserve historical outcomes under their original completion policy rather than mass-reopening them.
 
+For new TASKs, use [compact completion notes](../../../planning/tasks/_TASK_TEMPLATE.md#completion-notes):
+record criterion outcomes, the tested revision and actual evidence, independent verdict references, and any
+pending action and owner. Leave completed and archived records intact, including their checklist outcomes.
+
 Use `blocked_by` for TASK dependencies; preserve edges after completion and derive unfinished blockers. Use deliberate priority (`order`, lower first), then stable IDs only as display tie-breakers. Record PR URLs without treating them as evidence of live merge state. An external blocker belongs in an explicit decision/evidence requirement rather than a fake TASK ID.
 
 Under Common's [publication closeout](../../../planning/CONVENTIONS.md#publication-closeout), Land closes accepted
@@ -30,9 +34,14 @@ and qualified Land resource cleanup remain separate requirements; human merge st
 
 ## Generated navigation
 
-The Board uses consistent columns: **Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR**. Parent and blocker links show actual IDs; parents also show titles. Include active work, ready frontier, waiting, missing information, human action, triage, and recently closed sections. For next work, first surface current human decisions and the active TASK, otherwise the first executable ready TASK.
+The Board uses consistent columns: **Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR**.
+Parent and blocker links show actual IDs; parents also show titles. Include active work, ready frontier, waiting,
+missing information, human action, triage, and recently closed sections.
 
-If none of those applies, surface the first `needs-info` TASK, then the first `needs-triage` TASK, using the established priority order within each state. Label that work non-executable and identify the information or triage needed. If only dependency-blocked unfinished work remains, report waiting and its unmet blockers. Unfinished work, executable work, and work needing attention are distinct: claim that no unfinished TASK exists only when every TASK is terminal or the portfolio is empty. Next-action guidance must agree with the Board's state sections and the authoritative records.
+For interactive selection, start at the [TASK Board](../../../planning/tasks/BOARD.md) and follow the
+[lightweight work routing procedure](../../../planning/CONVENTIONS.md#lightweight-work-routing). Generated
+summaries reflect record state; they do not replace that procedure. Distinguish no executable TASK from no
+unfinished TASK: work can still be blocked or need attention.
 
 Roadmap strategy remains authored; its live EPIC status table and separate planning frontier are generated. The frontier shows non-terminal EPICs without TICKETs and TICKETs without TASKs as decomposition work, counting live and archived children so archiving cannot make a parent appear undecomposed. Close eligible parents in the same child-completion operation under [Automatic parent completion](../../../planning/CONVENTIONS.md#automatic-parent-completion), without a separate parent assessment or review. These are planning actions, not executable TASK Board rows; parent readiness and missing decisions still govern decomposition. EPIC/TICKET child status tables and indexes derive from records. For Wayfinder maps, show every owned decision, including closed items, with **Decision ID | Title | Type | Mode | Status | Depends on**. Keep decision identity distinct from implementation TICKET/TASK identity. One authored frontier states the next uncertainty to resolve; it must agree with recorded state.
 

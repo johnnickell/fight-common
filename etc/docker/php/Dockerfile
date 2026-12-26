@@ -1,7 +1,12 @@
+FROM php:8.5-cli AS php-base
+
+# Both stages must use the same patched interpreter. The wrappers pull the current 8.5 patch.
+RUN php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 5 && version_compare(PHP_VERSION, "8.5.14", ">=") ? 0 : 1);'
+
 # Git 2.56.1 fixes the November 2026 Git security advisories. Debian's older
 # packages are still affected; build the verified upstream release on the same
 # base as the runtime so its HTTPS helper uses compatible shared libraries.
-FROM php:8.5-cli AS git-build
+FROM php-base AS git-build
 RUN apt-get update \
     && apt-get install --no-install-recommends --yes \
         build-essential ca-certificates curl libcurl4-openssl-dev libexpat1-dev \
@@ -16,10 +21,7 @@ RUN apt-get update \
         NO_RUST=YesPlease NO_GETTEXT=YesPlease NO_TCLTK=YesPlease USE_LIBPCRE2=YesPlease \
         DESTDIR=/opt/git install
 
-FROM php:8.5-cli
-
-# Fail closed if an upstream tag or local override supplies an affected interpreter.
-RUN php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 5 && version_compare(PHP_VERSION, "8.5.12", ">=") ? 0 : 1);'
+FROM php-base
 
 COPY --from=composer:2.8.12 /usr/bin/composer /usr/local/bin/composer
 

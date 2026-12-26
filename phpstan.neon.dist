@@ -10,6 +10,8 @@ parameters:
         - release/consumer
         - scripts
         - etc/docker/php
+    scanFiles:
+        - etc/phpstan/VerificationSelection.stub
     bootstrapFiles:
         - vendor/squizlabs/php_codesniffer/autoload.php
         - vendor/squizlabs/php_codesniffer/src/Util/Tokens.php

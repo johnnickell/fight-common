@@ -67,6 +67,7 @@ case "${mode}" in
         ;;
     validate|--validate-prepared)
         run_docs "${PYTHON_IMAGE}" sh -exc '
+            php scripts/check-tooling-php.php
             php scripts/generate_identity_assets.php --check
             php scripts/validate_identity_assets.php docs/assets/identity
             php scripts/validate_readme.php .

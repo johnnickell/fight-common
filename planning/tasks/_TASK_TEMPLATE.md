@@ -37,24 +37,22 @@ the shared security process.
 
 ## Verification and evidence
 
-Name focused checks, before/after evidence, and the canonical gate. For a bug, reproduce it and add one failing
-regression test before fixing it. Tests cover production code and meaningful behavior; verify documentation
-and tooling directly without adding tooling tests to the product suite.
+Name the TASK-specific checks and evidence needed to prove the criteria. Follow the
+[Testing standard](../../docs/engineering/standards/Testing.md#gate-boundaries) for verification requirements.
 
 ## Coordination
 
-Hand off dependency-ordered SUBTASKs under `.runs/`. Record deliberately separate SUBTASK PRs and their order.
-The parent TASK retains responsibility for the complete outcome. For new work use `feature/task-NNNNN-<slug>`
-and PR title `TASK-NNNNN — <TASK title>`; preserve established identities and release/patch conventions.
+If needed, record SUBTASK dependencies, integration order and ownership. Use the
+[shared handoff rules](../agents/shared-workflows.md#handoffs).
 
 ## Completion notes
 
-At the implementation checkpoint, account for every acceptance criterion and required local verification.
-Record actual counts, warnings, limitations, files changed and remaining risks. Keep the TASK non-terminal while
-independent Review or required QA is pending; name the current handoff. A successful build alone is not done.
+At the recorded checkpoint, summarize the outcome for each acceptance criterion and what remains open.
 
-Link the ignored builder receipt, canonical [Review](../../docs/engineering/standards/Review.md) report and
-[QA](../../docs/engineering/standards/QA.md) report or justified applicability decision. Independent owners supply
-verdicts; builders cannot approve themselves. Mark `done` only after independent acceptance and required QA are
-satisfied, normally during authorized Land closeout. Record publication, merge, release and deployment separately.
-Refresh views and roll up eligible parents in the same completion operation. Preserve historical evidence.
+- **Verification:** Tested revision or content snapshot, actual checks and results, and relevant warnings or limits.
+  Reference the run evidence; distinguish fresh checks from reused or unrun checks.
+- **Independent assessment:** Reference the [Review verdict](../../docs/engineering/standards/Review.md#canonical-durable-handoff)
+  and [QA disposition](../../docs/engineering/standards/QA.md#canonical-report) when available. Say what is still pending.
+- **Next:** Name the next action and owner if work, assessment or a decision remains.
+
+Follow [Planning Conventions](../CONVENTIONS.md#metadata-and-lifecycle) for status and closeout.
