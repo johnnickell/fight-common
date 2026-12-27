@@ -33,7 +33,7 @@ execution order, select a workflow stage, or establish acceptance or delivery.
 |---|---|---|---|---|
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Ready Frontier | [TASK-00351](tasks/00351-TASK.md) | Share JSON object decoding and declared-field validation across starters | ready-for-agent | — |
+| Active Work | [TASK-00351](tasks/00351-TASK.md) | Share JSON object decoding and declared-field validation across starters | in-progress | — |
 <!-- /planning:execution -->
 
 ## Approved planning history
