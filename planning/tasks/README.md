@@ -21,5 +21,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | done | — |
 | [TASK-00349](00349-TASK.md) | Shorten consumer migration guidance and pilot simpler Atlas navigation | done | — |
 | [TASK-00350](00350-TASK.md) | Extract the shared form validation exporter for all five starters | done | — |
-| [TASK-00351](00351-TASK.md) | Share JSON object decoding and declared-field validation across starters | in-progress | — |
+| [TASK-00351](00351-TASK.md) | Share JSON object decoding and declared-field validation across starters | done | — |
 <!-- /planning:records -->
