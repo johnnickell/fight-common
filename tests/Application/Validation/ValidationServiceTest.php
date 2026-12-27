@@ -6,6 +6,8 @@ namespace Fight\Test\Common\Application\Validation;
 
 use ArgumentCountError;
 use Error;
+use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Validation\Data\ApplicationData;
 use Fight\Common\Application\Validation\Data\InputData;
 use Fight\Common\Application\Validation\Exception\ValidationException;
@@ -25,6 +27,62 @@ use Throwable;
 #[CoversClass(ValidationService::class)]
 class ValidationServiceTest extends UnitTestCase
 {
+    public function test_that_validate_declared_allows_omitted_optional_fields_and_multiple_rules_per_field(): void
+    {
+        $validationService = new ValidationService();
+        $validator = $this->mock(Validator::class);
+        $validator->shouldReceive('validate')->once()->andReturn(true);
+        $validationService->addValidator($validator);
+        $declaration = new Validation('profile', [
+            ['field' => 'name', 'label' => 'Name', 'rules' => 'required'],
+            ['field' => 'name', 'label' => 'Name', 'rules' => 'min_length[3]'],
+            ['field' => 'nickname', 'label' => 'Nickname', 'rules' => 'min_length[3]'],
+            ['field' => 'proof', 'label' => 'Proof', 'rules' => 'required', 'serverOnly' => true]
+        ]);
+        $input = ['name' => 'Alice', 'proof' => 'present'];
+
+        self::assertSame($input, $validationService->validateDeclared($input, $declaration)->toArray());
+    }
+
+    public function test_that_validate_declared_reports_errors_for_repeated_and_server_only_rules(): void
+    {
+        $declaration = new Validation('profile', [
+            ['field' => 'name', 'label' => 'Name', 'rules' => 'required'],
+            ['field' => 'name', 'label' => 'Name', 'rules' => 'min_length[3]'],
+            ['field' => 'proof', 'label' => 'Proof', 'rules' => 'required', 'serverOnly' => true]
+        ]);
+
+        try {
+            (new ValidationService())->validateDeclared(['name' => 'Al'], $declaration);
+            self::fail('Expected declared field errors');
+        } catch (ValidationException $failure) {
+            self::assertSame([
+                'name'  => ['Name must contain no less than 3 characters'],
+                'proof' => ['Proof is required']
+            ], $failure->getErrors());
+        }
+    }
+
+    #[TestWith([[], ['extra' => 'value']])]
+    #[TestWith([[['field' => 'name', 'label' => 'Name', 'rules' => 'required']], ['extra' => 'value']])]
+    #[TestWith([[['field' => '0', 'label' => 'Name', 'rules' => 'required']], ['0' => 'value']])]
+    public function test_that_validate_declared_rejects_unknown_names_before_running_any_validator(
+        array $rules,
+        array $input
+    ): void {
+        $validationService = new ValidationService();
+        $skipped = $this->mock(Validator::class);
+        $skipped->shouldNotReceive('validate');
+        $validationService->addValidator($skipped);
+
+        try {
+            $validationService->validateDeclared($input, new Validation(rules: $rules));
+            self::fail('Expected input error before field validation');
+        } catch (InvalidInput) {
+            self::assertSame([], $validationService->validateDeclared([], new Validation())->toArray());
+        }
+    }
+
     public function test_that_constructing_without_coordinator_creates_one_internally(): void
     {
         $validationService = new ValidationService();

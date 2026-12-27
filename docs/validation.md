@@ -8,6 +8,7 @@ authorize input; it only establishes that the declared rules passed.
 ## Table of Contents
 
 1. [Overview](#overview)
+    - [Validating a closed JSON form](#validating-a-closed-json-form)
     - [Sequential reuse and failure cleanup](#sequential-reuse-and-failure-cleanup)
 2. [Wiring Up the Subscriber](#wiring-up-the-subscriber)
 3. [The `#[Validation]` Attribute](#the-validation-attribute)
@@ -53,6 +54,29 @@ argument conversion and required/single/cross-field specification construction. 
 plugin/options API or additional setup step. The coordinator owns the queue, fresh context, result and cleanup;
 custom `Validator` instances still enter that same queue unchanged. Existing public signatures, including
 parameter names, defaults and variadic list arguments, remain supported.
+
+---
+
+## Validating a closed JSON form
+
+Declare rules on the receiving Action with `#[Validation]`. After the host admits the request,
+bounds the body and resolves the Action's attribute to a `Validation` instance, use both operations:
+
+```php-inline
+use Fight\Common\Application\Validation\Data\JsonObjectDecoder;
+use Fight\Common\Application\Validation\ValidationService;
+
+$input = JsonObjectDecoder::decode($boundedBody);
+$data = (new ValidationService())->validateDeclared($input, $declaration);
+```
+
+The decoder accepts a flat JSON object with unique string keys, including the empty object.
+Use `validateDeclared()` on any field map when the host also needs to reject undeclared fields.
+All declared rules apply, including server-only rules. The rules determine which fields are required.
+
+`InvalidInput` covers invalid bodies and undeclared fields. Declared field failures still
+raise `ValidationException` with field errors. The host owns routing, transport and body limits,
+authentication, permissions, and translating these errors to HTTP responses.
 
 ---
 
