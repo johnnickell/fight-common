@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Fight\Common\Application\Validation;
 
 use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Validation\Data\ApplicationData;
 use Fight\Common\Application\Validation\Data\InputData;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Utility\Validate;
 use Fight\Common\Domain\Utility\VarPrinter;
+use SensitiveParameter;
 
 /**
  * Class ValidationService
@@ -54,6 +56,27 @@ final readonly class ValidationService
         } finally {
             $this->validationCoordinator->resetValidators();
         }
+    }
+
+    /**
+     * Validates input containing only fields from the resolved declaration
+     *
+     * @phpstan-param array<array-key, mixed> $input
+     * @throws InvalidInput|ValidationException When a field name is invalid or a declared rule fails
+     */
+    public function validateDeclared(#[SensitiveParameter] array $input, Validation $declaration): ApplicationData
+    {
+        $rules = $declaration->rules();
+        $allowedFields = array_flip(array_column($rules, 'field'));
+        if (array_diff_key($input, $allowedFields) !== [] || array_filter(array_keys($input), is_int(...)) !== []) {
+            $this->validationCoordinator->resetValidators();
+            throw new InvalidInput();
+        }
+
+        /**
+         * @var array<string, mixed> $input
+         */
+        return $this->validate($input, $rules);
     }
 
     /**
