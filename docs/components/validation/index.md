@@ -92,8 +92,9 @@ try {
 Failed rules collect errors by field and throw `Fight\Common\Application\Validation\Exception\ValidationException`.
 An unsupported rule, a malformed rule definition, or input with non-string keys throws
 `DomainException`; validation does not sanitize data, authorize the caller, or turn primitives into
-Domain values. With Symfony, the Adapter reads query parameters for safe methods and request
-parameters otherwise, then lets the same exception propagate before the controller action runs.
+Domain values. With Symfony, the subscriber validates the Action after permission checks.
+It uses query parameters for safe methods, request parameters for ordinary forms, or a bounded
+JSON object for Actions with `#[JsonBody]`. A failure stops the Action.
 
 ## Reference
 

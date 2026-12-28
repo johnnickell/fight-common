@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\Http\Symfony;
 
+use Attribute;
 use Error;
 use Fight\Common\Adapter\Http\Error\SafeHttpDiagnostics;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
@@ -14,8 +15,12 @@ use Fight\Common\Adapter\Http\Error\SafeHttpProjector;
 use Fight\Common\Adapter\Http\Symfony\Controller\SafeErrorController;
 use Fight\Common\Adapter\Http\Symfony\EventSubscriber\SafeSymfonyExceptionSubscriber;
 use Fight\Common\Adapter\Http\Symfony\EventSubscriber\SymfonyExceptionSubscriber;
+use Fight\Common\Adapter\Http\Symfony\EventSubscriber\SymfonyValidationSubscriber;
 use Fight\Common\Adapter\Http\Symfony\JSendResponse;
 use Fight\Common\Adapter\Http\Symfony\SymfonyHttpFailure;
+use Fight\Common\Adapter\Validation\PublicFormValidationFailed;
+use Fight\Common\Adapter\Validation\SchemaProjection;
+use Fight\Common\Application\Attribute\JsonBody;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\InvalidInput;
@@ -28,6 +33,7 @@ use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Error\Exception\ServerError;
 use Fight\Common\Application\Error\Exception\ServiceUnavailable;
 use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Validation\Exception\ValidationException as ApplicationValidationException;
 use Fight\Common\Application\Validation\ValidationService;
 use Fight\Common\Domain\Exception\ValidationException;
 use Fight\Test\Common\TestCase\UnitTestCase;
@@ -39,10 +45,13 @@ use Stringable;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Controller\ControllerResolver;
+use Symfony\Component\HttpKernel\Event\ControllerAttributeEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\EventListener\ControllerAttributesListener;
 use Symfony\Component\HttpKernel\EventListener\ErrorListener;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -62,6 +71,9 @@ use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Throwable;
 
+#[CoversClass(SymfonyValidationSubscriber::class)]
+#[CoversClass(SchemaProjection::class)]
+#[CoversClass(ApplicationValidationException::class)]
 #[CoversClass(SafeHttpFailure::class)]
 #[CoversClass(SafeErrorController::class)]
 #[CoversClass(SafeSymfonyExceptionSubscriber::class)]
@@ -419,7 +431,7 @@ final class SafeSymfonyErrorTest extends UnitTestCase
     {
         $reports = [];
         $eventDispatcher = $this->dispatcher($this->diagnostics($reports));
-        $eventDispatcher->addSubscriber(new \Fight\Common\Adapter\Http\Symfony\EventSubscriber\SymfonyValidationSubscriber(new ValidationService()));
+        $eventDispatcher->addSubscriber(new SymfonyValidationSubscriber(new ValidationService()));
         $request = Request::create('/validate', 'POST', [], server: ['HTTP_ACCEPT' => 'application/json']);
         $request->attributes->set('_controller', [new class {
             #[Validation(rules: [['field' => 'email', 'label' => 'password=synthetic-secret', 'rules' => 'required']])]
@@ -432,6 +444,77 @@ final class SafeSymfonyErrorTest extends UnitTestCase
 
         self::assertSame(400, $response->getStatusCode());
         self::assertSame('{"status":"fail","data":{"message":"Invalid input."}}', $response->getContent());
+    }
+
+    public function test_that_a_protected_json_action_only_receives_validated_input_after_permission(): void
+    {
+        $reports = [];
+        $projector = new class implements SafeHttpProjector {
+            public function project(Throwable $failure, int $status): ?SafeHttpPresentation
+            {
+                return $failure instanceof PublicFormValidationFailed
+                    ? new SafeHttpPresentation(data: ['fields' => $failure->getErrors()])
+                    : null;
+            }
+        };
+        $dispatcher = $this->dispatcher($this->diagnostics($reports), $projector);
+        $dispatcher->addSubscriber(new SymfonyValidationSubscriber(new ValidationService()));
+        $dispatcher->addSubscriber(new ControllerAttributesListener([
+            KernelEvents::CONTROLLER_ARGUMENTS => [RenamePermission::class => true],
+        ]));
+        $dispatcher->addListener(
+            KernelEvents::CONTROLLER_ARGUMENTS.'.'.RenamePermission::class,
+            static function (ControllerAttributeEvent $event): void {
+                if ($event->kernelEvent->getRequest()->attributes->get('allowed') !== true) {
+                    throw new AccessDeniedHttpException();
+                }
+            }
+        );
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), handleAllThrowables: true);
+        $action = new class {
+            public int $calls = 0;
+
+            #[RenamePermission]
+            #[JsonBody]
+            #[Validation(formName: 'rename', rules: [
+                ['field' => 'name', 'label' => 'Name', 'rules' => 'required|min_length[3]',
+                    'errors' => ['min_length' => 'Enter at least %2$s characters.']],
+                ['field' => 'name', 'label' => 'Name', 'rules' => 'alpha', 'serverOnly' => true,
+                    'errors' => ['alpha' => 'Enter at least 3 characters.']],
+            ])]
+            public function __invoke(Request $request): JsonResponse
+            {
+                ++$this->calls;
+
+                return new JsonResponse($request->request->all());
+            }
+        };
+
+        $generic = ['status' => 'fail', 'data' => ['message' => 'Invalid input.']];
+        $cases = [
+            ['{', false, 403, ['status' => 'fail', 'data' => ['message' => 'Permission denied.']]],
+            ['{', true, 400, $generic],
+            ['{"name":"Alice","extra":true}', true, 400, $generic],
+            ['{"name":"Al"}', true, 400, ['status' => 'fail', 'data' => ['fields' => [
+                'name' => ['Enter at least 3 characters.'],
+            ]]]],
+            ['{"name":"Alice!"}', true, 400, $generic],
+            ['{"name":"1"}', true, 400, $generic],
+            ['{"name":"Alice"}', true, 200, ['name' => 'Alice']],
+        ];
+        foreach ($cases as [$body, $allowed, $status, $expected]) {
+            $request = Request::create('/rename', 'POST', ['wrong_bag' => 'sentinel'], server: [
+                'HTTP_ACCEPT' => 'application/json',
+                'CONTENT_TYPE' => 'application/json',
+            ], content: $body);
+            $request->attributes->set('_controller', $action);
+            $request->attributes->set('allowed', $allowed);
+            $response = $kernel->handle($request);
+
+            self::assertSame($status, $response->getStatusCode());
+            self::assertSame($expected, json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR));
+            self::assertSame($status === 200 ? 1 : 0, $action->calls);
+        }
     }
 
     public function test_that_json_preference_and_xhr_select_safe_handling_but_html_delegates(): void
@@ -656,4 +739,9 @@ final class SafeSymfonyErrorTest extends UnitTestCase
 
         return $kernel->handle($request);
     }
+}
+
+#[Attribute(Attribute::TARGET_METHOD)]
+final class RenamePermission
+{
 }

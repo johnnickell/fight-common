@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Fight\Common\Adapter\Http\Symfony\EventSubscriber;
 
+use Fight\Common\Adapter\Validation\SchemaProjection;
+use Fight\Common\Application\Attribute\JsonBody;
 use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Validation\Data\JsonObjectDecoder;
+use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Application\Validation\ValidationService;
-use ReflectionClass;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
-use Throwable;
 
 /**
  * Class SymfonyValidationSubscriber
@@ -29,38 +32,50 @@ readonly class SymfonyValidationSubscriber implements EventSubscriberInterface
      */
     public static function getSubscribedEvents(): array
     {
-        return [KernelEvents::CONTROLLER => 'validateControllerInput'];
+        // In Symfony 8.1, controller argument attributes including IsGranted run at -10000.
+        return [KernelEvents::CONTROLLER_ARGUMENTS => ['validateControllerArguments', -10001]];
     }
 
     /**
-     * Checks Validation Attribute on controller methods
-     *
-     * @throws Throwable
+     * Validates declared input for callers supplying a controller event
      */
     public function validateControllerInput(ControllerEvent $event): void
     {
-        $controller = $event->getController();
-        $request = $event->getRequest();
+        $this->validateInput($event);
+    }
 
-        if (!is_array($controller) && method_exists($controller, '__invoke')) {
-            $controller = [$controller, '__invoke'];
-        }
+    /**
+     * Validates the resolved Action's declared input after Symfony's permission checks
+     */
+    public function validateControllerArguments(ControllerArgumentsEvent $event): void
+    {
+        $this->validateInput($event);
+    }
 
-        if (!is_array($controller) || !is_object($controller[0])) {
+    /**
+     * Applies the resolved controller declaration to the request
+     */
+    private function validateInput(ControllerEvent|ControllerArgumentsEvent $event): void
+    {
+        $validation = $event->getAttributes(Validation::class)[0] ?? null;
+        if ($validation === null) {
             return;
         }
 
-        $className = $controller[0]::class;
-        $reflection = new ReflectionClass($className);
-        $reflectionMethod = $reflection->getMethod($controller[1]);
-        $attributes = $reflectionMethod->getAttributes(Validation::class);
-        foreach ($attributes as $attribute) {
-            /**
-             * @var Validation $validation
-             */
-            $validation = $attribute->newInstance();
-            $inputData = $request->isMethodSafe() ? $request->query->all() : $request->request->all();
-            $this->validationService->validate($inputData, $validation->rules());
+        $request = $event->getRequest();
+        try {
+            if ($event->getAttributes(JsonBody::class) !== []) {
+                $input = JsonObjectDecoder::decode($request->getContent());
+                $data = $this->validationService->validateDeclared($input, $validation);
+                $request->request->replace($data->toArray());
+
+                return;
+            }
+
+            $input = $request->isMethodSafe() ? $request->query->all() : $request->request->all();
+            $this->validationService->validate($input, $validation->rules(), $validation->formName() !== null);
+        } catch (ValidationException $failure) {
+            throw SchemaProjection::publicFailure($validation, $failure) ?? $failure;
         }
     }
 }
