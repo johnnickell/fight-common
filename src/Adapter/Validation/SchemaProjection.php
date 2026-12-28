@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Common\Adapter\Validation;
 
 use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Application\Validation\RulesParser;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Value\Basic\StringObject;
@@ -64,6 +65,34 @@ final class SchemaProjection
         }
 
         return $files;
+    }
+
+    /**
+     * Creates a public failure when only safe, exportable rule messages are present
+     */
+    public static function publicFailure(
+        Validation $validation,
+        ValidationException $failure
+    ): ?PublicFormValidationFailed {
+        $formName = $validation->formName();
+        if (!$failure->hasOnlyPublicRuleFailures() || $formName === null || !self::identifier($formName)) {
+            return null;
+        }
+
+        try {
+            $fields = self::fields($formName, $validation);
+        } catch (RuntimeException) {
+            // A form that cannot be exported cannot supply public failure details.
+            return null;
+        }
+
+        $errors = $failure->getErrors();
+        $publicErrors = [];
+        foreach ($errors as $field => $messages) {
+            $publicErrors[$field] = array_intersect($messages, array_column($fields[$field]['rules'] ?? [], 'message'));
+        }
+
+        return $publicErrors === $errors && $errors !== [] ? PublicFormValidationFailed::fromErrors($errors) : null;
     }
 
     /**

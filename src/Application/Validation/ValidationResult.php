@@ -22,7 +22,7 @@ final class ValidationResult
     /**
      * Constructs ValidationResult
      */
-    private function __construct(private readonly string $state)
+    private function __construct(private readonly string $state, private readonly bool $publicFailures = false)
     {
     }
 
@@ -40,9 +40,9 @@ final class ValidationResult
     /**
      * Creates ValidationResult for failed state
      */
-    public static function failed(ErrorData $errorData): static
+    public static function failed(ErrorData $errorData, bool $publicFailures = false): static
     {
-        $result = new static(static::FAILED);
+        $result = new static(static::FAILED, $publicFailures);
         $result->errorData = $errorData;
 
         return $result;
@@ -62,6 +62,16 @@ final class ValidationResult
     public function isFailed(): bool
     {
         return $this->state === static::FAILED;
+    }
+
+    /**
+     * Checks whether all failures came from public declaration rules
+     *
+     * @internal The presenter must still apply its public schema policy
+     */
+    public function hasOnlyPublicRuleFailures(): bool
+    {
+        return $this->publicFailures;
     }
 
     /**

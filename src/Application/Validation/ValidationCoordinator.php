@@ -30,26 +30,31 @@ final class ValidationCoordinator
 
     /**
      * Validates input data and clears queued validators on every exit
+     *
+     * @phpstan-param list<bool> $publicRules Visibility of the appended declaration rules in queue order
      */
-    public function validate(InputData $input): ValidationResult
+    public function validate(InputData $input, array $publicRules = []): ValidationResult
     {
         try {
             $context = $this->createContext($input);
 
-            $valid = $this->validators->reduce(
-                function (bool $valid, Validator $validator) use ($context) {
-                    if (!$validator->validate($context)) {
-                        return false;
-                    }
-
-                    return $valid;
-                },
-                true
-            );
+            $firstDeclaredRule = $this->validators->count() - count($publicRules);
+            $valid = true;
+            $publicFailures = true;
+            foreach ($this->validators as $index => $validator) {
+                if (!$validator->validate($context)) {
+                    $valid = false;
+                    $publicFailures = $publicFailures && ($publicRules[$index - $firstDeclaredRule] ?? false);
+                }
+                if ($index < $firstDeclaredRule && $context->hasErrors()) {
+                    $publicFailures = false;
+                }
+            }
 
             if ($context->hasErrors() || !$valid) {
                 return ValidationResult::failed(
-                    new ErrorData($context->getErrors())
+                    new ErrorData($context->getErrors()),
+                    $publicFailures
                 );
             }
 

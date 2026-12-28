@@ -12,6 +12,8 @@ use Fight\Common\Domain\Value\Basic\StringObject;
  * Class RulesParser
  *
  * @phpstan-import-type ValidationRule from Validation
+ * @phpstan-type ParsedRule array{type: string, args: string[], error: string}
+ * @phpstan-type TrackedRule array{type: string, args: string[], error: string, serverOnly: bool}
  */
 final class RulesParser
 {
@@ -20,11 +22,12 @@ final class RulesParser
      *
      * @param array<int, ValidationRule> $rules
      *
-     * @return array<string, array<int, array{type: string, args: string[], error: string}>>
+     * @return array<string, array<int, array{type: string, args: string[], error: string, serverOnly?: bool}>>
+     * @phpstan-return ($includeVisibility is true ? array<string, list<TrackedRule>> : array<string, list<ParsedRule>>)
      *
      * @throws DomainException When rules are formatted incorrectly
      */
-    public static function parse(array $rules): array
+    public static function parse(array $rules, bool $includeVisibility = false): array
     {
         $output = [];
 
@@ -72,7 +75,7 @@ final class RulesParser
                         $label
                     );
 
-                    $output[$fieldName][] = [
+                    $parsedRule = [
                         'type'  => $ruleName->toPascalCase()->toString(),
                         'args'  => [],
                         'error' => $errorMessage
@@ -111,12 +114,16 @@ final class RulesParser
                         $ruleArguments
                     );
 
-                    $output[$fieldName][] = [
+                    $parsedRule = [
                         'type'  => $ruleName->toPascalCase()->toString(),
                         'args'  => $ruleArguments,
                         'error' => $errorMessage
                     ];
                 }
+                if ($includeVisibility) {
+                    $parsedRule['serverOnly'] = $rule['serverOnly'] ?? false;
+                }
+                $output[$fieldName][] = $parsedRule;
             }
         }
 
