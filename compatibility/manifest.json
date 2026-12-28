@@ -1,6 +1,6 @@
 {
     "schema_version": "fight-common.compatibility-manifest/v1",
-    "operation_shapes_sha256": "42aef142cd2e2be70a002d4e9571f2168b85160b6924f0cb14e10d0a8693f1e4",
+    "operation_shapes_sha256": "a1446cb73e37960e4cebd3d30baab991b15bf603189986706b44755c1b20fe88",
     "baseline": {
         "version": "1.1.0",
         "tag_name": "1.1.0",
@@ -13,11 +13,11 @@
             "functions": 15
         },
         "Application": {
-            "declarations": 393,
+            "declarations": 395,
             "functions": 0
         },
         "Adapter": {
-            "declarations": 252,
+            "declarations": 253,
             "functions": 0
         }
     },
@@ -250,6 +250,10 @@
             "path": "docs/event-sourcing.md",
             "locator": "Upgrade MySQL stream and worker identity columns: explicit registration in a separate DBAL type registry"
         },
+        "fight-common.classification.task-00351-closed-json-validation": {
+            "path": "docs/validation.md",
+            "locator": "Validating a closed JSON form documents decoding a bounded body and validating a resolved declaration."
+        },
         "fight-common.classification.task-00350-validation-export": {
             "path": "docs/validation.md",
             "locator": "Exporting Form Metadata documents export and check for host builds."
@@ -328,9 +332,139 @@
         "fight-common.member.public-declaration": {
             "path": "planning/adr/0009-public-api-manifest-baseline.md",
             "locator": "Consequences: deterministic grandfathered public declaration surface"
+        },
+        "fight-common.classification.task-00352-symfony-action-validation": {
+            "path": "docs/validation.md",
+            "locator": "Overview, Symfony exception presentation, and Complete Example document JSON input and field messages after Symfony permission checks."
         }
     },
     "declarations": [
+        {
+            "name": "Fight\\Common\\Adapter\\Validation\\PublicFormValidationFailed",
+            "source": "src/Adapter/Validation/PublicFormValidationFailed.php",
+            "kind": "class",
+            "layer": "Adapter",
+            "classification": "public",
+            "classification_evidence": {
+                "authority": "fight-common.classification.task-00352-symfony-action-validation",
+                "rationale": "Host projectors can recognize an exportable named-form failure and read its safe field messages."
+            },
+            "members": [],
+            "operations": {
+                "callable": {
+                    "promised": true,
+                    "evidence": {
+                        "authority": "fight-common.operation.public-call",
+                        "rationale": "Trusted host projectors read the field errors with getErrors()."
+                    }
+                },
+                "constructible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "The Symfony validation subscriber creates the exception through the existing validation factory."
+                    }
+                },
+                "extensible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Final class."
+                    }
+                },
+                "implementable": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Concrete class."
+                    }
+                }
+            }
+        },
+        {
+            "name": "Fight\\Common\\Application\\Attribute\\JsonBody",
+            "source": "src/Application/Attribute/JsonBody.php",
+            "kind": "class",
+            "layer": "Application",
+            "classification": "public",
+            "classification_evidence": {
+                "authority": "fight-common.classification.task-00352-symfony-action-validation",
+                "rationale": "Symfony hosts use this method attribute to opt a declared Action into bounded JSON validation."
+            },
+            "members": [],
+            "operations": {
+                "callable": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "The marker declares no callable behavior."
+                    }
+                },
+                "constructible": {
+                    "promised": true,
+                    "evidence": {
+                        "authority": "fight-common.operation.public-construction",
+                        "rationale": "Symfony materializes the zero-argument Action attribute."
+                    }
+                },
+                "extensible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Final class."
+                    }
+                },
+                "implementable": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Concrete class."
+                    }
+                }
+            }
+        },
+        {
+            "name": "Fight\\Common\\Application\\Validation\\Data\\JsonObjectDecoder",
+            "source": "src/Application/Validation/Data/JsonObjectDecoder.php",
+            "kind": "class",
+            "layer": "Application",
+            "classification": "public",
+            "classification_evidence": {
+                "authority": "fight-common.classification.task-00351-closed-json-validation",
+                "rationale": "Hosts decode a bounded flat JSON object into a field map."
+            },
+            "members": [],
+            "operations": {
+                "callable": {
+                    "promised": true,
+                    "evidence": {
+                        "authority": "fight-common.operation.public-call",
+                        "rationale": "Hosts call decode() on the bounded body."
+                    }
+                },
+                "constructible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "The documented use is static."
+                    }
+                },
+                "extensible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Final class."
+                    }
+                },
+                "implementable": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Concrete class."
+                    }
+                }
+            }
+        },
         {
             "name": "Fight\\Common\\Adapter\\Validation\\SchemaProjection",
             "source": "src/Adapter/Validation/SchemaProjection.php",
