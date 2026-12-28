@@ -421,10 +421,13 @@ final readonly class RenameProjectAction
     #[Route('/projects/{projectId}/name', methods: ['PUT'])]
     #[OA\Operation\Put(path: '/projects/{projectId}/name')]
     #[OA\Parameter\Path(name: 'projectId', schema: new OA\Schema(type: 'string'))]
-    #[OA\RequestBody(required: true, content: new OA\Schema(
-        type: 'object',
-        required: ['name'],
-        properties: [new OA\Property(property: 'name', schema: new OA\Schema(type: 'string', minLength: 3))]
+    #[OA\RequestBody(required: true, content: new OA\MediaType(
+        mediaType: 'application/json',
+        schema: new OA\Schema(
+            type: 'object',
+            required: ['name'],
+            properties: [new OA\Property(property: 'name', schema: new OA\Schema(type: 'string', minLength: 3))]
+        )
     ))]
     #[OA\Response(response: 204, description: 'Project renamed')]
     #[IsGranted('PROJECT_EDIT', subject: 'projectId', statusCode: Response::HTTP_FORBIDDEN)]

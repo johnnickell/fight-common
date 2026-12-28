@@ -17,6 +17,7 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 #[CoversClass(SymfonyValidationSubscriber::class)]
@@ -38,11 +39,31 @@ final class SymfonyValidationSubscriberTest extends UnitTestCase
         $query = new Request(['name' => 'Alice', 'page' => '2'], ['name' => '123']);
         $form = new Request(['name' => '123'], ['name' => 'Alice', 'submit' => 'send'], server: ['REQUEST_METHOD' => 'POST']);
 
-        $subscriber->validateControllerInput($this->event($controller, $query));
-        $subscriber->validateControllerInput($this->event($controller, $form));
+        $subscriber->validateControllerArguments($this->event($controller, $query));
+        $subscriber->validateControllerArguments($this->event($controller, $form));
 
         self::assertSame(['name' => 'Alice', 'page' => '2'], $query->query->all());
         self::assertSame(['name' => 'Alice', 'submit' => 'send'], $form->request->all());
+    }
+
+    public function test_that_explicit_controller_event_calls_validate_the_form(): void
+    {
+        $controller = new class {
+            #[Validation(rules: [['field' => 'name', 'label' => 'Name', 'rules' => 'required|alpha']])]
+            public function __invoke(): void {}
+        };
+        $request = Request::create('/submit?name=Alice', 'POST', ['name' => '123']);
+        $subscriber = new SymfonyValidationSubscriber(new ValidationService());
+        $event = new ControllerEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $controller,
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
+
+        $this->expectException(ValidationException::class);
+
+        $subscriber->validateControllerInput($event);
     }
 
     public function test_that_json_without_a_validation_declaration_leaves_the_request_alone(): void
@@ -54,7 +75,7 @@ final class SymfonyValidationSubscriberTest extends UnitTestCase
         $request = Request::create('/submit', 'POST', ['original' => 'value'], content: '{');
         $subscriber = new SymfonyValidationSubscriber(new ValidationService());
 
-        $subscriber->validateControllerInput($this->event($controller, $request));
+        $subscriber->validateControllerArguments($this->event($controller, $request));
 
         self::assertSame(['original' => 'value'], $request->request->all());
     }
@@ -70,7 +91,7 @@ final class SymfonyValidationSubscriberTest extends UnitTestCase
         $subscriber = new SymfonyValidationSubscriber(new ValidationService());
 
         try {
-            $subscriber->validateControllerInput($this->event($controller, $request));
+            $subscriber->validateControllerArguments($this->event($controller, $request));
             self::fail('Expected the declared email rule to fail.');
         } catch (ValidationException $failure) {
             self::assertSame(ValidationException::class, $failure::class);

@@ -12,6 +12,7 @@ use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Application\Validation\ValidationService;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
@@ -32,13 +33,29 @@ readonly class SymfonyValidationSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         // In Symfony 8.1, controller argument attributes including IsGranted run at -10000.
-        return [KernelEvents::CONTROLLER_ARGUMENTS => ['validateControllerInput', -10001]];
+        return [KernelEvents::CONTROLLER_ARGUMENTS => ['validateControllerArguments', -10001]];
+    }
+
+    /**
+     * Validates declared input for callers supplying a controller event
+     */
+    public function validateControllerInput(ControllerEvent $event): void
+    {
+        $this->validateInput($event);
     }
 
     /**
      * Validates the resolved Action's declared input after Symfony's permission checks
      */
-    public function validateControllerInput(ControllerArgumentsEvent $event): void
+    public function validateControllerArguments(ControllerArgumentsEvent $event): void
+    {
+        $this->validateInput($event);
+    }
+
+    /**
+     * Applies the resolved controller declaration to the request
+     */
+    private function validateInput(ControllerEvent|ControllerArgumentsEvent $event): void
     {
         $validation = $event->getAttributes(Validation::class)[0] ?? null;
         if ($validation === null) {
