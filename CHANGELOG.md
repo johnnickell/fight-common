@@ -17,6 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resolved `#[Validation]` declaration.
   See [Validating a closed JSON form](docs/validation.md#validating-a-closed-json-form).
 
+- Symfony Actions can add `#[JsonBody]` alongside `#[Validation]` to read validated JSON fields from
+  the Symfony request. Trusted host error projectors can use `PublicFormValidationFailed` for named forms.
+
+### Changed
+
+- Symfony's validation subscriber now runs on `kernel.controller_arguments` after `#[IsGranted]`.
+  Query and form input still use the existing request bags. Hosts that tie custom behavior to the
+  previous event timing should move it to the appropriate point in `kernel.controller_arguments`.
+  On routes adopting `#[JsonBody]`, keep media-type checks and body limits in the host and remove
+  eager JSON decoding. See the [Symfony Action example](docs/validation.md#complete-example).
+
 ## [2.1.0] - 2026-12-26
 
 ### Added

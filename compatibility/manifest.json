@@ -1,6 +1,6 @@
 {
     "schema_version": "fight-common.compatibility-manifest/v1",
-    "operation_shapes_sha256": "575a50a0f2c78a0a35aff9d0f4ad48525a53d3f580e47459a6c25424dec66d4d",
+    "operation_shapes_sha256": "a1446cb73e37960e4cebd3d30baab991b15bf603189986706b44755c1b20fe88",
     "baseline": {
         "version": "1.1.0",
         "tag_name": "1.1.0",
@@ -13,11 +13,11 @@
             "functions": 15
         },
         "Application": {
-            "declarations": 394,
+            "declarations": 395,
             "functions": 0
         },
         "Adapter": {
-            "declarations": 252,
+            "declarations": 253,
             "functions": 0
         }
     },
@@ -332,9 +332,97 @@
         "fight-common.member.public-declaration": {
             "path": "planning/adr/0009-public-api-manifest-baseline.md",
             "locator": "Consequences: deterministic grandfathered public declaration surface"
+        },
+        "fight-common.classification.task-00352-symfony-action-validation": {
+            "path": "docs/validation.md",
+            "locator": "Overview, Symfony exception presentation, and Complete Example document JSON input and field messages after Symfony permission checks."
         }
     },
     "declarations": [
+        {
+            "name": "Fight\\Common\\Adapter\\Validation\\PublicFormValidationFailed",
+            "source": "src/Adapter/Validation/PublicFormValidationFailed.php",
+            "kind": "class",
+            "layer": "Adapter",
+            "classification": "public",
+            "classification_evidence": {
+                "authority": "fight-common.classification.task-00352-symfony-action-validation",
+                "rationale": "Host projectors can recognize an exportable named-form failure and read its safe field messages."
+            },
+            "members": [],
+            "operations": {
+                "callable": {
+                    "promised": true,
+                    "evidence": {
+                        "authority": "fight-common.operation.public-call",
+                        "rationale": "Trusted host projectors read the field errors with getErrors()."
+                    }
+                },
+                "constructible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "The Symfony validation subscriber creates the exception through the existing validation factory."
+                    }
+                },
+                "extensible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Final class."
+                    }
+                },
+                "implementable": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Concrete class."
+                    }
+                }
+            }
+        },
+        {
+            "name": "Fight\\Common\\Application\\Attribute\\JsonBody",
+            "source": "src/Application/Attribute/JsonBody.php",
+            "kind": "class",
+            "layer": "Application",
+            "classification": "public",
+            "classification_evidence": {
+                "authority": "fight-common.classification.task-00352-symfony-action-validation",
+                "rationale": "Symfony hosts use this method attribute to opt a declared Action into bounded JSON validation."
+            },
+            "members": [],
+            "operations": {
+                "callable": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "The marker declares no callable behavior."
+                    }
+                },
+                "constructible": {
+                    "promised": true,
+                    "evidence": {
+                        "authority": "fight-common.operation.public-construction",
+                        "rationale": "Symfony materializes the zero-argument Action attribute."
+                    }
+                },
+                "extensible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Final class."
+                    }
+                },
+                "implementable": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Concrete class."
+                    }
+                }
+            }
+        },
         {
             "name": "Fight\\Common\\Application\\Validation\\Data\\JsonObjectDecoder",
             "source": "src/Application/Validation/Data/JsonObjectDecoder.php",
