@@ -19,7 +19,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpKernel\Event\ControllerEvent;
+use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 
@@ -40,11 +40,9 @@ final class SymfonyValidationAutoconfigurationTest extends UnitTestCase
             }
         };
 
-        $eventDispatcher->dispatch($this->controllerEvent($request), KernelEvents::CONTROLLER);
+        $eventDispatcher->dispatch($this->controllerEvent($request), KernelEvents::CONTROLLER_ARGUMENTS);
 
         self::assertSame(1, $request->validationInputReads);
-        $listener = $eventDispatcher->getListeners(KernelEvents::CONTROLLER)[0];
-        self::assertSame(0, $eventDispatcher->getListenerPriority(KernelEvents::CONTROLLER, $listener));
     }
 
     public function test_that_autoconfigured_subscriber_rejects_invalid_input(): void
@@ -54,7 +52,7 @@ final class SymfonyValidationAutoconfigurationTest extends UnitTestCase
 
         $this->expectException(ValidationException::class);
 
-        $eventDispatcher->dispatch($this->controllerEvent($request), KernelEvents::CONTROLLER);
+        $eventDispatcher->dispatch($this->controllerEvent($request), KernelEvents::CONTROLLER_ARGUMENTS);
     }
 
     private function compileEventDispatcher(): EventDispatcherInterface
@@ -77,16 +75,17 @@ final class SymfonyValidationAutoconfigurationTest extends UnitTestCase
         return $container->get('event_dispatcher');
     }
 
-    private function controllerEvent(Request $request): ControllerEvent
+    private function controllerEvent(Request $request): ControllerArgumentsEvent
     {
         $controller = new class {
             #[Validation(rules: [['field' => 'email', 'label' => 'Email', 'rules' => 'required|email']])]
             public function submit(): void {}
         };
 
-        return new ControllerEvent(
+        return new ControllerArgumentsEvent(
             $this->createStub(HttpKernelInterface::class),
             [$controller, 'submit'],
+            [],
             $request,
             HttpKernelInterface::MAIN_REQUEST
         );

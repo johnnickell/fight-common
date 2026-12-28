@@ -24,27 +24,15 @@ authorize input; it only establishes that the declared rules passed.
 
 ## Overview
 
-The optional Symfony HTTP composition is built from three cooperating pieces:
+On Symfony 8.1+, `SymfonyValidationSubscriber` reads the resolved Action's
+`#[Validation]` at `kernel.controller_arguments`, after Symfony processes `#[IsGranted]`.
+A validation failure stops the Action before it runs.
 
-```
-Request
-  └─► kernel.controller event
-        └─► SymfonyValidationSubscriber
-              └─► reads #[Validation] attribute from the controller method
-                    └─► ValidationService::validate()
-                          ├─► passes  →  controller action executes (declared rules passed)
-                          └─► fails   →  ValidationException thrown (action never executes)
-```
-
-**`#[Validation]` attribute** — Application metadata attached to a method; declares the fields to validate and the rules each field must satisfy.
-
-**`SymfonyValidationSubscriber`** — an Adapter that subscribes to `kernel.controller`. For every dispatched request it reflects on the resolved controller method, reads any `#[Validation]` attributes, and runs validation before the action body is entered. Input is drawn from:
-- Query string (`$request->query->all()`) for HTTP methods Symfony considers safe.
-- Request body (`$request->request->all()`) for state-changing methods (POST, PUT, PATCH, DELETE).
-
-For JSON APIs, register `JsonRequestMiddleware` so that the JSON body is parsed into `$request->request` before the subscriber runs.
-
-**`ValidationService`** — a portable Application service that orchestrates field-level validation using the parsed rules. On success it returns an `ApplicationData` object (unused in the attribute flow). On failure it throws `Fight\Common\Application\Validation\Exception\ValidationException`.
+- `#[JsonBody]` selects a bounded JSON object. The subscriber decodes it once, validates it with
+  `ValidationService::validateDeclared()` and puts the validated fields in `$request->request`.
+- Other Actions with `#[Validation]` use `$request->query` for safe methods or `$request->request`
+  for ordinary form submissions. Those paths continue accepting fields without declared rules.
+- Actions without `#[Validation]` skip the subscriber.
 
 Construction and execution have separate owners. `RulesParser::parse()` retains its field-keyed arrays of
 `type`, string `args` and formatted `error`. The service registers them through the existing coordinator
@@ -139,12 +127,9 @@ services:
             - { name: kernel.event_subscriber }
 ```
 
-For JSON API endpoints, also wrap the kernel with `Fight\Common\Adapter\Middleware\Symfony\JsonRequestMiddleware` so that `application/json` request bodies are decoded into `$request->request` before the subscriber inspects them. The middleware matches the media type case-insensitively and ignores parameters. It does not decode other media types such as `application/json-seq`:
-
-```php-inline
-// public/index.php (or wherever you build the kernel)
-$kernel = new JsonRequestMiddleware($kernel);
-```
+Use `#[JsonBody]` for JSON endpoints that use the subscriber. Apply media type checks
+and body limits in the host before validation. Keep the eager `JsonRequestMiddleware`
+off these routes so body decoding happens once, after permission checks.
 
 ---
 
@@ -168,7 +153,7 @@ public function store(Request $request): JsonResponse { ... }
 | Property | Type | Default | Description |
 |---|---|---|---|
 | `rules` | `array` | `[]` | Array of rule-definition arrays. Each element declares one field's validation rules. See [Defining Rules](#defining-rules). |
-| `formName` | `?string` | `null` | Stored attribute metadata; the supplied validation service and Symfony subscriber do not read it. |
+| `formName` | `?string` | `null` | Selects browser export for a named form and permits safe field messages on failure. |
 
 ---
 
@@ -390,15 +375,16 @@ business-rule rejection. Neither replaces field validation or makes diagnostic e
 
 ### Symfony exception presentation
 
-Keep `SymfonyValidationSubscriber` for `#[Validation]`. It runs on `kernel.controller` before the action;
-exception presentation is a separate step. Follow the [Symfony exception wiring](../../safe-http-errors.md#symfony-native-exception-lifecycle)
-to register `SafeSymfonyExceptionSubscriber` explicitly on `kernel.exception` with `SafeErrorController` and
-an application-owned redacting diagnostics service. Remove the old exception listener and controller registrations;
-do not install both listeners. Do not also wrap this path in the PSR-15 error middleware.
+Follow the [Symfony exception wiring](../../safe-http-errors.md#symfony-native-exception-lifecycle)
+to register `SafeSymfonyExceptionSubscriber` on `kernel.exception` with `SafeErrorController`
+and a host-owned redacting diagnostics service. Common's generic JSON response is HTTP 400
+for unusable input, including malformed JSON and undeclared fields on `#[JsonBody]` Actions.
 
-For a request that selects JSON, Common's `ValidationException` normally produces an HTTP 400 JSend failure
-without the raw field map. If clients need field errors, supply a trusted projector that publishes only data
-safe for those clients. HTML requests go to Symfony's own error handling, for which Common makes no redaction guarantee.
+A named, exportable form that fails only public rules throws
+`Fight\Common\Adapter\Validation\PublicFormValidationFailed`. A host's trusted error
+projector can select this type and use `getErrors()` for field messages. Private and mixed
+failures keep the generic response. Treat raw `ValidationException::getErrors()` as diagnostics.
+HTML requests follow Symfony's own error handling.
 
 ### Laravel exception presentation
 
@@ -411,71 +397,57 @@ publish safe fields. Non-JSON requests go to Laravel's own error handling.
 
 ## Complete Example
 
-The following controller creates a user account. Three fields are validated: `email`, `username`, and `role`. The `username` field overrides one default error message.
+This Symfony Action asks the host's voter for permission to rename a project. Its
+OpenAPI metadata uses swagger-php. The host admits and bounds the request before the
+subscriber runs. The Action passes the validated name to its command and uses the host's
+responder for the success response.
 
 ```php
-<?php
-
-declare(strict_types=1);
-
-namespace App\Controller;
-
+use Fight\Common\Application\Attribute\JsonBody;
 use Fight\Common\Application\Attribute\Validation;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\JsonResponse;
+use Fight\Common\Application\Messaging\Command\CommandBus;
+use OpenApi\Spec as OA;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-class UserController extends AbstractController
+final readonly class RenameProjectAction
 {
-    #[Route('/users', methods: ['POST'])]
-    #[Validation(rules: [
+    public function __construct(private CommandBus $commands, private ProjectResponder $responder)
+    {
+    }
+
+    #[Route('/projects/{projectId}/name', methods: ['PUT'])]
+    #[OA\Operation\Put(path: '/projects/{projectId}/name')]
+    #[OA\Parameter\Path(name: 'projectId', schema: new OA\Schema(type: 'string'))]
+    #[OA\RequestBody(required: true, content: new OA\MediaType(
+        mediaType: 'application/json',
+        schema: new OA\Schema(
+            type: 'object',
+            required: ['name'],
+            properties: [new OA\Property(property: 'name', schema: new OA\Schema(type: 'string', minLength: 3))]
+        )
+    ))]
+    #[OA\Response(response: 204, description: 'Project renamed')]
+    #[IsGranted('PROJECT_EDIT', subject: 'projectId', statusCode: Response::HTTP_FORBIDDEN)]
+    #[JsonBody]
+    #[Validation(formName: 'rename_project', rules: [
         [
-            'field' => 'email',
-            'label' => 'Email',
-            'rules' => 'required|email',
-        ],
-        [
-            'field'  => 'username',
-            'label'  => 'Username',
-            'rules'  => 'required|alpha_num_dash|min_length[3]|max_length[32]',
-            'errors' => [
-                'min_length' => '%s must be at least 3 characters long.',
-            ],
-        ],
-        [
-            'field' => 'role',
-            'label' => 'Role',
-            'rules' => 'required|in_list[admin,editor,viewer]',
+            'field' => 'name',
+            'label' => 'Name',
+            'rules' => 'required|type[string]|min_length[3]',
+            'errors' => ['min_length' => 'Use at least %2$s characters.'],
         ],
     ])]
-    public function create(Request $request): JsonResponse
+    public function handle(Request $request, string $projectId): Response
     {
-        // If execution reaches here, validation has already passed.
-        // All three fields are guaranteed to be present and satisfy their rules.
-        $data = $request->request->all();
+        $this->commands->execute(new RenameProject($projectId, $request->request->getString('name')));
 
-        // $data['email']    — valid email address
-        // $data['username'] — 3–32 alphanumeric/hyphen/underscore characters
-        // $data['role']     — one of: admin, editor, viewer
-
-        // ... create the user and return a response
-
-        return new JsonResponse(['status' => 'success', 'data' => null], 201);
+        return $this->responder->noContent();
     }
 }
 ```
-
-If any rule fails — for example, the submitted `role` is `'superuser'` — the subscriber throws a `ValidationException` before `create()` is entered, with `getErrors()` returning:
-
-```php-inline
-[
-    'role' => ['Role must be one of [admin,editor,viewer]'],
-]
-```
-
-The controller body never runs.
-
 
 ## Exporting Form Metadata
 
