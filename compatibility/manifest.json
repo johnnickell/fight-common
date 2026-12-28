@@ -1,6 +1,6 @@
 {
     "schema_version": "fight-common.compatibility-manifest/v1",
-    "operation_shapes_sha256": "42aef142cd2e2be70a002d4e9571f2168b85160b6924f0cb14e10d0a8693f1e4",
+    "operation_shapes_sha256": "575a50a0f2c78a0a35aff9d0f4ad48525a53d3f580e47459a6c25424dec66d4d",
     "baseline": {
         "version": "1.1.0",
         "tag_name": "1.1.0",
@@ -13,7 +13,7 @@
             "functions": 15
         },
         "Application": {
-            "declarations": 393,
+            "declarations": 394,
             "functions": 0
         },
         "Adapter": {
@@ -250,6 +250,10 @@
             "path": "docs/event-sourcing.md",
             "locator": "Upgrade MySQL stream and worker identity columns: explicit registration in a separate DBAL type registry"
         },
+        "fight-common.classification.task-00351-closed-json-validation": {
+            "path": "docs/validation.md",
+            "locator": "Validating a closed JSON form documents decoding a bounded body and validating a resolved declaration."
+        },
         "fight-common.classification.task-00350-validation-export": {
             "path": "docs/validation.md",
             "locator": "Exporting Form Metadata documents export and check for host builds."
@@ -331,6 +335,48 @@
         }
     },
     "declarations": [
+        {
+            "name": "Fight\\Common\\Application\\Validation\\Data\\JsonObjectDecoder",
+            "source": "src/Application/Validation/Data/JsonObjectDecoder.php",
+            "kind": "class",
+            "layer": "Application",
+            "classification": "public",
+            "classification_evidence": {
+                "authority": "fight-common.classification.task-00351-closed-json-validation",
+                "rationale": "Hosts decode a bounded flat JSON object into a field map."
+            },
+            "members": [],
+            "operations": {
+                "callable": {
+                    "promised": true,
+                    "evidence": {
+                        "authority": "fight-common.operation.public-call",
+                        "rationale": "Hosts call decode() on the bounded body."
+                    }
+                },
+                "constructible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "The documented use is static."
+                    }
+                },
+                "extensible": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Final class."
+                    }
+                },
+                "implementable": {
+                    "promised": false,
+                    "evidence": {
+                        "authority": "fight-common.operation.not-promised",
+                        "rationale": "Concrete class."
+                    }
+                }
+            }
+        },
         {
             "name": "Fight\\Common\\Adapter\\Validation\\SchemaProjection",
             "source": "src/Adapter/Validation/SchemaProjection.php",
