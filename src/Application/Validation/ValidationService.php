@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Fight\Common\Application\Validation;
 
 use Fight\Common\Application\Attribute\Validation;
+use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Validation\Data\ApplicationData;
 use Fight\Common\Application\Validation\Data\InputData;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Utility\Validate;
 use Fight\Common\Domain\Utility\VarPrinter;
+use SensitiveParameter;
 
 /**
  * Class ValidationService
@@ -37,23 +39,51 @@ final readonly class ValidationService
      *
      * @throws ValidationException When validation fails
      */
-    public function validate(array $input, array $rules): ApplicationData
-    {
+    public function validate(
+        array $input,
+        array $rules,
+        bool $trackPublicRuleFailures = false
+    ): ApplicationData {
         try {
             $this->validateInput($input);
             $this->validateRules($rules);
-            $this->addValidators($rules);
-
-            $validationResult = $this->validationCoordinator->validate(new InputData($input));
+            $publicRules = $this->addValidators($rules, $trackPublicRuleFailures);
+            $validationResult = $this->validationCoordinator->validate(new InputData($input), $publicRules);
 
             if ($validationResult->isFailed()) {
-                throw ValidationException::fromErrors($validationResult->getErrors()->toArray());
+                $errors = $validationResult->getErrors()->toArray();
+                if ($validationResult->hasOnlyPublicRuleFailures()) {
+                    throw ValidationException::fromPublicRuleErrors($errors);
+                }
+
+                throw ValidationException::fromErrors($errors);
             }
 
             return $validationResult->getData();
         } finally {
             $this->validationCoordinator->resetValidators();
         }
+    }
+
+    /**
+     * Validates input containing only fields from the resolved declaration
+     *
+     * @phpstan-param array<array-key, mixed> $input
+     * @throws InvalidInput|ValidationException When a field name is invalid or a declared rule fails
+     */
+    public function validateDeclared(#[SensitiveParameter] array $input, Validation $declaration): ApplicationData
+    {
+        $rules = $declaration->rules();
+        $allowedFields = array_flip(array_column($rules, 'field'));
+        if (array_diff_key($input, $allowedFields) !== [] || array_filter(array_keys($input), is_int(...)) !== []) {
+            $this->validationCoordinator->resetValidators();
+            throw new InvalidInput();
+        }
+
+        /**
+         * @var array<string, mixed> $input
+         */
+        return $this->validate($input, $rules, $declaration->formName() !== null);
     }
 
     /**
@@ -69,11 +99,13 @@ final readonly class ValidationService
      *
      * @param array<int, ValidationRule> $rules
      *
+     * @return list<bool>
      * @throws DomainException When rules are formatted incorrectly
      */
-    private function addValidators(array $rules): void
+    private function addValidators(array $rules, bool $trackPublicRuleFailures): array
     {
-        foreach (RulesParser::parse($rules) as $fieldName => $fieldRules) {
+        $publicRules = [];
+        foreach (RulesParser::parse($rules, $trackPublicRuleFailures) as $fieldName => $fieldRules) {
             foreach ($fieldRules as $rule) {
                 $ruleType = $rule['type'];
                 $ruleArguments = $rule['args'];
@@ -86,8 +118,13 @@ final readonly class ValidationService
                     [$this->validationCoordinator, $registrationMethod],
                     $registrationArguments
                 );
+                if ($trackPublicRuleFailures) {
+                    $publicRules[] = !($rule['serverOnly'] ?? false);
+                }
             }
         }
+
+        return $publicRules;
     }
 
     /**
