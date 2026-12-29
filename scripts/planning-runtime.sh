@@ -41,6 +41,7 @@ qualify='
 project=fight-common
 primary=${common%/*}
 output="$root/var"
+sibling_output=no
 service_admin=/app/.git
 service_common=/app/.git
 metadata=
@@ -59,6 +60,7 @@ if [ "$admin" != "$common" ]; then
     output="$legacy/output"
     if [ "${root%/*}" = "$workspace/source" ] && [ ! -e "$legacy" ] && [ ! -e "$primary/.runs/compose/$project" ]; then
         output="$workspace/runtime/$project/output"
+        sibling_output=yes
     fi
     service_admin=$admin
     service_common=$common
@@ -67,15 +69,23 @@ fi
 
 service_mounts() {
     mount_count=1
-    if [ -n "$metadata" ]; then mount_count=2; fi
-    if [ "$1" = managed ]; then mount_count=5; fi
+    if [ "$1" = managed ]; then
+        mount_count=5
+    elif [ "$sibling_output" = yes ]; then
+        mount_count=4
+    elif [ -n "$metadata" ]; then
+        mount_count=2
+    fi
     {
         printf '%s\n' "$mount_count" "bind:/app:$root:$2"
         if [ "$1" = managed ]; then
-            printf '%s\n' "bind:$common:$common:false" "bind:/app/.git:$root/.git:false" \
-                "bind:/app/var/cache/composer:$output/cache/composer:true" "bind:/app/var/reports:$output/reports:true"
+            printf '%s\n' "bind:$common:$common:false" "bind:/app/.git:$root/.git:false"
         elif [ -n "$metadata" ]; then
             printf '%s\n' "$metadata"
+        fi
+        if [ "$1" = managed ] || [ "$sibling_output" = yes ]; then
+            printf '%s\n' "bind:/app/var/cache/composer:$output/cache/composer:true" \
+                "bind:/app/var/reports:$output/reports:true"
         fi
     } | LC_ALL=C sort
 }

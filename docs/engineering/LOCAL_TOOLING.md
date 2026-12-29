@@ -154,8 +154,8 @@ Main down preserves named data volumes. Unknown resource labels and foreign cons
 containers, hold the affected teardown instead of being treated as disposable.
 
 A normal `bin/build` first runs offline planning validation freshly and repeats it at the end of a full gate.
-Both checks use compatible installed PHP or the verified host bootstrap, without changing standalone planning's
-runtime order. The checkout-local `var/build.json` identifies
+Both checks use the planning runtime order above. Build orchestration uses compatible system PHP on the host.
+The checkout-local `var/build.json` identifies
 a full-gate receipt and log under ignored `.runs/build/`. A pointer to a pending receipt cannot qualify for reuse:
 only replacing that receipt with its complete, digest-matching success record makes the pointer valid. Reuse
 requires identical source, installed dependencies/lockfile, governing instructions, environment, actual image/container/runtime
@@ -230,7 +230,7 @@ the PHP image in a managed checkout. If the image needs a rebuild, follow the
 [managed TASK guidance](#managed-tasks) and do not count a gate against the old image as proof of refresh.
 Standalone build preparation refreshes its images itself. `./bin/exec php --version` reports the running
 PHP service's CLI version. Docs validation reports its container CLI version. Both image builds use the
-PHP 8.5 base and reject versions below 8.5.14. The local host fallback does not meet that floor.
+PHP 8.5 base and reject versions below 8.5.14.
 This does not change the library's support floor or Composer's simulated platform. Consumer operators still
 need to patch and restart serving PHP; see [PHP security guidance](https://www.php.net/archive/2026.php).
 
