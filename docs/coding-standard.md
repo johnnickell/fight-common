@@ -153,23 +153,8 @@ docblocks, line-length warnings, ineffective suppression annotations, and byte-e
 output. Each PHPCS or PHPCBF call uses stdin, a read-only checkout mount and a 60-second timeout.
 This standalone check stays outside the default product build.
 
-The qualifier runs on host PHP 8.5 or newer with JSON and process support. It prefers compatible `php` on
-`PATH` and runs without a PHP ini file or host Composer dependencies.
-
-The pinned fallback targets macOS 12.0 or newer and Linux, both on ARM64 and x86-64. If your host is supported
-and no installed PHP qualifies, prepare the fallback explicitly from the checkout, then retry:
-
-```sh
-./bin/host-php --setup
-./bin/qualify-phpcs-enforcement
-```
-
-Setup requires a POSIX shell, standard file utilities, `curl` with HTTPS access to `dl.static-php.dev`,
-`tar` with gzip support, and `sha256sum` or `shasum`. It verifies the pinned Static PHP CLI archive and
-executable before installation. Use a private, user-owned cache under `$XDG_CACHE_HOME` (absolute path) or
-`$HOME/.cache`. A valid bootstrap is reused offline; each fallback dispatch rechecks the executable's SHA-256
-and CLI capabilities. The qualifier never downloads or repairs PHP. If the fallback does not support your
-host, including older macOS versions, use a compatible installed PHP CLI on `PATH`.
+The qualifier runs native Docker commands from the host. Install PHP CLI 8.5 or newer on PATH with JSON
+and process support. The qualifier uses that CLI without a PHP ini file or host Composer dependencies.
 
 Fight Common owns behavioral fixtures for the published standard:
 

@@ -1,11 +1,12 @@
 # Local Docker, worktrees and build evidence
 
-Use Git, Docker with Compose v2 `!override` support, and normal dependency access. Build, quality, docs,
-native runtime and release tooling need host PHP CLI 8.5 or later with JSON, process support, `pcntl` and
-`posix`. The wrappers prefer compatible installed PHP. If it is unavailable, `./bin/host-php --setup`
-explicitly prepares the checksum-verified PHP 8.5.8 fallback; ordinary commands never download host PHP.
-Tests and Docs CI require runner PHP 8.5.14 or a later 8.5 patch. That is not the local host requirement, and
-the 8.5.8 fallback does not qualify as patched image evidence.
+Use Git, Docker with Compose v2 `!override` support, and normal dependency access. Install PHP CLI 8.5 or
+later on `PATH` with JSON, process support, `pcntl` and `posix` for the host parts of build, quality, docs,
+standalone runtime and release tooling. Common runs application checks in the selected Docker runtime.
+Tests and Docs CI require runner PHP 8.5.14 or a later 8.5 patch.
+
+Managed startup, shutdown and guarded retirement use `fight-project`. Its Agent OS installation supplies
+and verifies its own host CLI. Common's PHP commands use the system CLI or, where documented below, Docker.
 
 Start with [focused PHP setup](#select-the-checkout) or [offline planning](#offline-planning). See
 [Testing](standards/Testing.md#gate-boundaries) for when to run the full gate and
@@ -40,7 +41,9 @@ registrations, state or evidence.
 
 ### Managed TASKs
 
-Use the saved installation's [project runbook](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/PROJECT_ENVIRONMENTS.md).
+Use the saved installation's [project runbook](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/PROJECT_ENVIRONMENTS.md)
+for startup, scoped shutdown and guarded retirement. These lifecycle operations can run before a PHP
+service starts and without system PHP.
 The installed command must support the Pi lifecycle opt-in, selected Compose environment (`checkout`,
 `git_common` and `runtime_output`), startup hooks and published retirement. In Pi, start the exact assigned
 checkout with `fight_project up`; use `status`, `logs` and `stop` on that same binding. No hostname or
@@ -123,11 +126,11 @@ application PHP or replace Common's contributor setup. CI uses independent selec
 with the qualified `tooling-pilot-acccd92` override. Only linked work restores an original saved selection;
 never substitute a new pair for an interrupted operation.
 
-The standalone planning wrappers prefer host PHP CLI 8.5 or later with `proc_open` and `proc_close`; with that PHP and Git, no
-Docker access is needed. Otherwise it uses the running PHP service with the exact checkout mounted, or a
+The planning wrappers prefer host PHP CLI 8.5 or later with `proc_open` and `proc_close`; with that PHP and Git,
+they run offline without Docker. Otherwise they use the qualified PHP service for the exact checkout, or a
 network-disabled disposable container from that checkout's prepared local PHP image. The disposable checkout
-mount is read-only unless `--write` or `--apply` is requested. Linked worktrees also need their Git metadata mounted read-only.
-Running services keep their existing user and mount permissions; validation does not ask for write access.
+mount is read-only unless `--write` or `--apply` is requested. Git metadata mounts outside the selected checkout
+are read-only. A running service keeps its existing user and mount permissions.
 
 ```text
 planning-check / archive-planning
@@ -137,10 +140,9 @@ planning-check / archive-planning
   `-- else --------------------------------------> explain setup
 ```
 
-Once PHP starts the command, its exit is final. If neither container route is ready, explicitly prepare the image: `./bin/up --worktree "$(pwd -P)" --build-only`.
-This container fallback applies to the two planning commands; `up` and `build` need the host PHP described above.
-Build's read-only planning checks use the prepared host PHP pin if the PHP on PATH does not qualify.
-Neither planning command starts Compose, builds or pulls images, or retries a command that has started.
+Once PHP starts the command, its exit is final. To prepare a Docker runtime, start the selected managed stack
+with `fight-project` or use `./bin/up --worktree "$(pwd -P)" --build-only` for a standalone checkout with system
+PHP. Planning commands themselves neither start Compose nor build or pull images.
 Archive apply refreshes the views in the same PHP process. It still uses Git to check checkout scope.
 
 ## Two caches with different lifetimes

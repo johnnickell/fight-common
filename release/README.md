@@ -21,9 +21,9 @@ in that candidate, not local repository, user, or system attributes.
 If the isolated export fails, certification stops before the product gate or packaging. The certifier extracts
 the same archive into separate product and package staging directories. The certifier uses host PHP to set the
 product export's private Compose project before preparing images or dependencies. It verifies that the project's
-native resources are gone before removing temporary source. Use compatible host PHP or the explicitly prepared
-[bootstrap](../docs/engineering/LOCAL_TOOLING.md). Handoff placement also uses host PHP; certification does not
-require host Python.
+native resources are gone before removing temporary source. Workspace ownership and handoff placement run
+on the host with [compatible system PHP](../docs/engineering/LOCAL_TOOLING.md). Certification does not require
+host Python.
 In the product export the certifier runs the complete product gate once with `./bin/build --force`. The build's ordinary `composer update`
 resolves and installs the root dependencies, including development packages, for the candidate's constraints
 and PHP platform. The library checkout does not need a root lockfile. The certificate covers only the recorded
