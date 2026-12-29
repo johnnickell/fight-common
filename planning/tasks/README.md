@@ -14,7 +14,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00341](00341-TASK.md) | Let Common finish beside a missing unrelated Docker bind | done | — |
 | [TASK-00342](00342-TASK.md) | Adopt shared Docker resource lifecycle management in Fight Common | done | — |
 | [TASK-00343](00343-TASK.md) | Patch Fight Common build and CI PHP to 8.5.14 | done | — |
-| [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | in-progress | — |
+| [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | done | — |
 | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
 | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | done | — |
 | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | done | — |

@@ -33,7 +33,8 @@ execution order, select a workflow stage, or establish acceptance or delivery.
 |---|---|---|---|---|
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Active Work | [TASK-00344](tasks/00344-TASK.md) | Remove Fight Common's standalone PHP download | in-progress | — |
+
+No TASK is currently executable; unresolved work may remain.
 <!-- /planning:execution -->
 
 ## Approved planning history
