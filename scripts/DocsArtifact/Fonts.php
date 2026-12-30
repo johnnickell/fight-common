@@ -67,7 +67,7 @@ final class Fonts
     {
         return array_all(
             $expected,
-            static fn(mixed $value, string $key): bool => property_exists($object, $key) && $object->$key === $value
+            static fn(mixed $value, string $key): bool => property_exists($object, $key) && $object->{$key} === $value
         );
     }
 

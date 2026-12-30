@@ -85,6 +85,16 @@ not deleted or repointed.
       "branch": "2.1",
       "initial_release": {"tag": "v2.1.0", "commit": "2036a913ad246544b366dc68c697596e5ce71742"},
       "latest_release": {"tag": "v2.1.0", "commit": "2036a913ad246544b366dc68c697596e5ce71742"},
+      "phase": "limited",
+      "allowed_fixes": ["security", "data-loss", "critical-compatibility"],
+      "ends_at": "2027-06-28T03:49:12Z",
+      "successor": "2.2"
+    },
+    {
+      "line": "2.2",
+      "branch": "2.2",
+      "initial_release": {"tag": "v2.2.0", "commit": "7c13915cdd69eec4224d43891fee9eed09033e46"},
+      "latest_release": {"tag": "v2.2.0", "commit": "7c13915cdd69eec4224d43891fee9eed09033e46"},
       "phase": "current",
       "allowed_fixes": ["bug", "security"],
       "ends_at": null,
@@ -94,7 +104,7 @@ not deleted or repointed.
 }
 ```
 
-| Line | Support policy after 2.1 publication | Exclusive UTC end | Latest release |
+| Line | Support policy after 2.2 publication | Exclusive UTC end | Latest release |
 | --- | --- | --- | --- |
 | 1.0 | Limited security, data-loss and critical-compatibility fixes | 2026-12-05 00:00:00 | `v1.0.0` |
 | 1.1 | Limited security, data-loss and critical-compatibility fixes | 2027-03-13 01:24:24 | `1.1.0` |
@@ -103,7 +113,8 @@ not deleted or repointed.
 | 1.4 | Limited security, data-loss and critical-compatibility fixes | 2027-05-09 20:13:04 | `v1.4.2` |
 | 1.5 | Limited security, data-loss and critical-compatibility fixes | 2027-06-12 22:39:13 | `v1.5.3` |
 | 2.0 | Limited security, data-loss and critical-compatibility fixes | 2027-06-27 04:13:05 | `v2.0.0` |
-| 2.1 | Current bug and security fixes | Not set until its successor publishes | `v2.1.0` |
+| 2.1 | Limited security, data-loss and critical-compatibility fixes | 2027-06-28 03:49:12 | `v2.1.0` |
+| 2.2 | Current bug and security fixes | Not set until its successor publishes | `v2.2.0` |
 
 The six-month clock for **each** superseded minor survives later minor releases: 1.0 does not become
 end-of-life merely because 1.2 exists, nor 1.1 merely because 1.3 ships. The 1.1 deadline follows
@@ -193,10 +204,22 @@ maintenance rules after creation.
 
 [`v2.1.0`](https://github.com/johnnickell/fight-common/releases/tag/v2.1.0) was published on GitHub at
 `2026-12-27T04:13:05Z`. Its signed annotated tag peels to release commit
-`2036a913ad246544b366dc68c697596e5ce71742`. Line 2.1 is current for bug and security fixes. Its
+`2036a913ad246544b366dc68c697596e5ce71742`. Line 2.1 became current at publication. Its
 publication moved 2.0 to limited security, data-loss and critical compatibility fixes through
 the exclusive UTC boundary `2027-06-27T04:13:05Z`. Earlier support windows retain their recorded dates.
 
 The protected [`2.1` maintenance branch](https://github.com/johnnickell/fight-common/tree/2.1) starts
 at the signed release commit. The [active ruleset](https://github.com/johnnickell/fight-common/rules/30605988)
+applies deletion protection, pull request rules and code quality checks.
+
+## 2.2 publication and maintenance branch
+
+[`v2.2.0`](https://github.com/johnnickell/fight-common/releases/tag/v2.2.0) was published on GitHub at
+`2026-12-28T03:49:12Z`. Its signed annotated tag object `c0de4b182f7a68fe3de9c727be4ab65c96e088f9`
+peels to release commit `7c13915cdd69eec4224d43891fee9eed09033e46`. Line 2.2 is current for bug and
+security fixes. Its publication moved 2.1 to limited security, data-loss and critical compatibility fixes
+through the exclusive UTC boundary `2027-06-28T03:49:12Z`. Earlier support windows retain their recorded dates.
+
+The protected [`2.2` maintenance branch](https://github.com/johnnickell/fight-common/tree/2.2) starts
+at the signed release commit. The [active ruleset](https://github.com/johnnickell/fight-common/rules/30717167)
 applies deletion protection, pull request rules and code quality checks.
