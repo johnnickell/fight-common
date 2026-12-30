@@ -17,7 +17,8 @@ executable, unfinished work may still need a decision, more information, triage,
 |---|---|---|---|---|
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Ready Frontier | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | ready-for-agent | — |
+
+No TASK is currently executable; unresolved work may remain.
 <!-- /planning:next -->
 
 <!-- planning:board -->
@@ -31,7 +32,7 @@ executable, unfinished work may still need a decision, more information, triage,
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | ready-for-agent | — | — |
+| None | — | — | — | — | — | — |
 
 ## Waiting
 
@@ -73,6 +74,7 @@ executable, unfinished work may still need a decision, more information, triage,
 | 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | done | — | [PR #495](https://github.com/johnnickell/fight-common/pull/495) |
 | — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | done | — | [PR #483](https://github.com/johnnickell/fight-common/pull/483) |
 | — | [TASK-00340](00340-TASK.md) | Reconcile historical Fight Common run evidence | — (standalone chore) | done | — | [PR #497](https://github.com/johnnickell/fight-common/pull/497) |
+| — | [TASK-00344](00344-TASK.md) | Remove Fight Common's standalone PHP download | — (standalone chore) | done | — | [PR #519](https://github.com/johnnickell/fight-common/pull/519) |
 | — | [TASK-00346](00346-TASK.md) | Shorten agent guidance and clarify checkout selection | — (standalone chore) | done | — | [PR #499](https://github.com/johnnickell/fight-common/pull/499) |
 | — | [TASK-00347](00347-TASK.md) | Correct planning templates and consolidate Board routing | — (standalone chore) | done | — | [PR #500](https://github.com/johnnickell/fight-common/pull/500) |
 | — | [TASK-00348](00348-TASK.md) | Shorten contributor setup and keep recovery procedures on demand | — (standalone chore) | done | — | [PR #501](https://github.com/johnnickell/fight-common/pull/501) |

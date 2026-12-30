@@ -9,8 +9,9 @@ owns checkout selection. Run the commands below from that checkout.
 
 Install Git, Docker with Compose v2, and compatible host PHP. See the
 [local tooling prerequisites](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md)
-for the PHP requirements and explicit fallback. Normal development does not need host Python. Keep the change
-in the smallest owned layer; see [Architecture](../../architecture/index.md) for dependency direction.
+for system PHP requirements and the managed lifecycle commands. Normal development does not need host
+Python. Keep the change in the smallest owned layer. See [Architecture](../../architecture/index.md)
+for dependency direction.
 
 Use focused checks for quick feedback. Follow the [PHP setup commands](https://github.com/johnnickell/fight-common/blob/develop/docs/engineering/LOCAL_TOOLING.md#select-the-checkout)
 to start the selected checkout's PHP service and install Composer dependencies before running the PHP examples.

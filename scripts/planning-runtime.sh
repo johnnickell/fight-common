@@ -12,18 +12,18 @@ fi
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 admin=$(git rev-parse --absolute-git-dir)
 probe='exit(PHP_VERSION_ID >= 80500 && PHP_SAPI === "cli" && function_exists("proc_open") && function_exists("proc_close") ? 0 : 1);'
-set -- -n "scripts/$entry" "$@"
 if php -n -r "$probe" >/dev/null 2>&1; then
-    exec php "$@"
+    exec php -n -f "scripts/$entry" -- "$@"
 fi
-if [ "$entry" = planning-check.php ] && [ "$build_host" = yes ]; then
-    # Build may have started with the prepared pin, which is not on PATH.
-    exec ./bin/host-php --local-tooling scripts/planning-check.php
+if php -r "$probe" >/dev/null 2>&1; then
+    exec php -f "scripts/$entry" -- "$@"
 fi
+set -- -n -f "scripts/$entry" -- "$@"
 
 setup_hint() {
     printf '%s\n' 'No compatible planning runtime for this checkout. Use PHP CLI 8.5+ with proc_open and proc_close,' \
-        "or explicitly prepare the local PHP image: ./bin/up --worktree \"\$(pwd -P)\" --build-only" >&2
+        'or start the selected managed stack with fight-project.' \
+        'With compatible host PHP, prepare a standalone image with ./bin/up --worktree SELECTOR --build-only.' >&2
 }
 
 # Verify mount access with the very user, cwd and Git metadata used for dispatch.
@@ -37,32 +37,73 @@ qualify='
     test -r "$expected_admin/HEAD" && test -r "$expected_common/config" &&
     { test "$writing" = no || test -w planning; } && php -n -r "$php_probe"
 '
+# Match the image and service reserved for this checkout by either lifecycle.
+project=fight-common
+primary=${common%/*}
+output="$root/var"
+sibling_output=no
 service_admin=/app/.git
 service_common=/app/.git
-mount_count=1
+metadata=
 if [ "$admin" != "$common" ]; then
+    if command -v sha256sum >/dev/null 2>&1; then
+        hash=$(printf '%s\0%s' "$primary" "$root" | sha256sum)
+    elif command -v shasum >/dev/null 2>&1; then
+        hash=$(printf '%s\0%s' "$primary" "$root" | shasum -a 256)
+    else
+        setup_hint
+        exit 1
+    fi
+    project=fight-wt-$(printf '%.12s' "$hash")
+    workspace="${primary%/*}/.worktrees/${primary##*/}"
+    legacy="$primary/var/worktrees/$project"
+    output="$legacy/output"
+    if [ "${root%/*}" = "$workspace/source" ] && [ ! -e "$legacy" ] && [ ! -e "$primary/.runs/compose/$project" ]; then
+        output="$workspace/runtime/$project/output"
+        sibling_output=yes
+    fi
     service_admin=$admin
     service_common=$common
-    mount_count=2
+    metadata="bind:$common:$common:false"
 fi
 
-# A service's existing source permissions are not changed for a planning command.
+service_mounts() {
+    mount_count=1
+    if [ "$1" = managed ]; then
+        mount_count=5
+    elif [ "$sibling_output" = yes ]; then
+        mount_count=4
+    elif [ -n "$metadata" ]; then
+        mount_count=2
+    fi
+    {
+        printf '%s\n' "$mount_count" "bind:/app:$root:$2"
+        if [ "$1" = managed ]; then
+            printf '%s\n' "bind:$common:$common:false" "bind:/app/.git:$root/.git:false"
+        elif [ -n "$metadata" ]; then
+            printf '%s\n' "$metadata"
+        fi
+        if [ "$1" = managed ] || [ "$sibling_output" = yes ]; then
+            printf '%s\n' "bind:/app/var/cache/composer:$output/cache/composer:true" \
+                "bind:/app/var/reports:$output/reports:true"
+        fi
+    } | LC_ALL=C sort
+}
+
+# Accept only the standalone mounts or the exact managed metadata and output mounts.
 if containers=$(docker ps --no-trunc --filter status=running \
-    --filter label=com.docker.compose.service=php --filter "label=io.fight.checkout=$root" \
-    --format '{{.ID}}' 2>/dev/null); then
+    --filter "label=com.docker.compose.project=$project" \
+    --filter "label=com.docker.compose.project.working_dir=$root" \
+    --filter label=com.docker.compose.service=php --format '{{.ID}}' 2>/dev/null); then
     for container in $containers; do
-        mounts=$(docker inspect --format '{{len .Mounts}}' "$container" 2>/dev/null) || continue
-        [ "$mounts" = "$mount_count" ] || continue
-        source=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app")}}{{.Source}}:{{.RW}}{{end}}{{end}}' "$container" 2>/dev/null) || continue
-        case "$source" in
-            "$root:true") ;;
-            "$root:false") [ "$writing" = no ] || continue ;;
+        mounts=$(docker inspect --format '{{len .Mounts}}{{range .Mounts}}{{printf "\n%s:%s:%s:%t" .Type .Destination .Source .RW}}{{end}}' \
+            "$container" 2>/dev/null) || continue
+        mounts=$(printf '%s\n' "$mounts" | LC_ALL=C sort)
+        case "$mounts" in
+            "$(service_mounts standalone true)"|"$(service_mounts managed true)") ;;
+            "$(service_mounts standalone false)"|"$(service_mounts managed false)") [ "$writing" = no ] || continue ;;
             *) continue ;;
         esac
-        if [ "$mount_count" = 2 ]; then
-            metadata=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (ne .Destination "/app") (not .RW)}}{{.Source}}:{{.Destination}}{{end}}{{end}}' "$container" 2>/dev/null) || continue
-            [ "$metadata" = "$common:$common" ] || continue
-        fi
         if docker exec --workdir /app "$container" sh -ec "$qualify" \
             planning-runtime "$writing" "$service_admin" "$service_common" "$probe" "scripts/$entry" >/dev/null 2>&1; then
             exec docker exec --workdir /app "$container" sh -ec '
@@ -73,19 +114,6 @@ if containers=$(docker ps --no-trunc --filter status=running \
     done
 fi
 
-# Match the isolated project image reserved by bin/up, without invoking its Python setup.
-project=fight-common
-if [ "$admin" != "$common" ]; then
-    if command -v sha256sum >/dev/null 2>&1; then
-        hash=$(printf '%s\0%s' "${common%/*}" "$root" | sha256sum)
-    elif command -v shasum >/dev/null 2>&1; then
-        hash=$(printf '%s\0%s' "${common%/*}" "$root" | shasum -a 256)
-    else
-        setup_hint
-        exit 1
-    fi
-    project=fight-wt-$(printf '%.12s' "$hash")
-fi
 if ! image=$(docker image inspect --format '{{.Id}}' "$project-php:latest" 2>/dev/null) || [ -z "$image" ]; then
     setup_hint
     exit 1
