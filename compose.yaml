@@ -23,6 +23,8 @@ services:
     pids_limit: 256
   mysql:
     image: mysql:8.4.11
+    # Disposable test databases do not use Performance Schema instrumentation.
+    command: ["--performance-schema=OFF"]
     environment:
       MYSQL_DATABASE: fight_common
       MYSQL_USER: fight_common
