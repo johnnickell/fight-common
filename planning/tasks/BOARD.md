@@ -15,6 +15,7 @@ executable, unfinished work may still need a decision, more information, triage,
 <!-- planning:next -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
+| Needs Info | [TASK-00363](00363-TASK.md) | Report process launch failures under RETRY | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
 | Ready Frontier | [TASK-00353](00353-TASK.md) | Resolve Fight cache through Laravel’s native store binding | ready-for-agent | — |
@@ -36,7 +37,6 @@ executable, unfinished work may still need a decision, more information, triage,
 | 3 | [TASK-00355](00355-TASK.md) | Record database subscriber failures without stalling publication | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | — (standalone bug) | ready-for-agent | — | — |
 | 5 | [TASK-00358](00358-TASK.md) | Reject a missing DBAL event allocator before writing | — (standalone bug) | ready-for-agent | — | — |
-| 6 | [TASK-00363](00363-TASK.md) | Report process launch failures under RETRY | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00357](00357-TASK.md) | Keep seeded in-memory event feeds ordered and prefix-stable | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00360](00360-TASK.md) | Preserve HTTP request and response streams while logging | — (standalone bug) | ready-for-agent | — | — |
@@ -92,6 +92,7 @@ executable, unfinished work may still need a decision, more information, triage,
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 6 | [TASK-00363](00363-TASK.md) | Report process launch failures under RETRY | — (standalone bug) | needs-info | — | — |
 | — | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | — (standalone chore) | needs-info | — | — |
 | — | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | — (standalone chore) | needs-info | — | — |
 

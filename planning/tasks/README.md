@@ -33,7 +33,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00360](00360-TASK.md) | Preserve HTTP request and response streams while logging | ready-for-agent | — |
 | [TASK-00361](00361-TASK.md) | Settle Fight promises when native Guzzle results are not responses | ready-for-agent | — |
 | [TASK-00362](00362-TASK.md) | Keep configured template helpers on the shared engine | ready-for-agent | — |
-| [TASK-00363](00363-TASK.md) | Report process launch failures under RETRY | ready-for-agent | — |
+| [TASK-00363](00363-TASK.md) | Report process launch failures under RETRY | needs-info | — |
 | [TASK-00364](00364-TASK.md) | Keep Laravel directory mirroring out of its own destination | ready-for-agent | — |
 | [TASK-00365](00365-TASK.md) | Create FTP absolute upload directories from the server root | ready-for-agent | — |
 | [TASK-00366](00366-TASK.md) | Preserve FTP root listings and decode wire metadata correctly | ready-for-agent | — |
