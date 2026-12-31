@@ -28,7 +28,7 @@ Use project, TASK, run and revision to find evidence across sessions; host paths
 the registered path or exact surviving locator for teardown, not the allocation default.
 
 Each sibling checkout has a private `runtime/<compose-project>/` directory beside `source/`, with its locator
-and disposable Composer cache and gate reports under `output/`. Use the bound `fight_project status` for
+and disposable Composer cache and gate reports under `output/`. Use `fight-project fight-common status TASK-NNNNN` for
 managed TASK identity or `./bin/runtime inspect --worktree /absolute/checkout` for standalone work.
 Dependencies and other checkout-local gate artifacts stay in the isolated source; main's paths and data
 are unchanged.
@@ -44,9 +44,9 @@ registrations, state or evidence.
 Use the saved installation's [project runbook](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/PROJECT_ENVIRONMENTS.md)
 for startup, scoped shutdown and guarded retirement. These lifecycle operations can run before a PHP
 service starts and without system PHP.
-The installed command must support the Pi lifecycle opt-in, selected Compose environment (`checkout`,
-`git_common` and `runtime_output`), startup hooks and published retirement. In Pi, start the exact assigned
-checkout with `fight_project up`; use `status`, `logs` and `stop` on that same binding. No hostname or
+The installed command must support the selected Compose environment (`checkout`,
+`git_common` and `runtime_output`), startup hooks and published retirement. Start the exact assigned
+checkout with `fight-project fight-common up TASK-NNNNN`; use `status`, `logs` and `stop` on that same binding. No hostname or
 running Agent OS service is needed. If the installed command cannot perform an action, keep the assignment
 and report that missing capability; don't start the standalone runtime as a fallback.
 
@@ -198,20 +198,19 @@ source and runtime output. Preserve unknown or unique data and unrelated session
 
 ## Retire Docker before source
 
-For a managed TASK, Land saves the verified outcome outside the disposable checkout and calls bound
-`fight_project down`. The shared command takes down only the selected Compose project before removing
+For a managed TASK, Land saves the verified outcome outside the disposable checkout and calls
+`fight-project fight-common down TASK-NNNNN` with the shared retirement inputs. The shared command takes down only the selected Compose project before removing
 its clean disposable checkout and local branch, once it verifies the exact published work on its PR.
 Main, unpublished work, unrelated resources, external storage and the remote branch are retained. The
 shared published path does not inspect unrelated containers, mounts or readers. Save any needed ignored
 output before retirement. Pause with `stop`, not `down`; tmpfs database contents may be lost on pause.
 
-If interrupted, resume the original Build with its saved Pi profile, binary, installation, checkout identity
-and surviving outcome; repeat the outstanding shared action. A saved session alone does not select its
-harness. Do not recreate removed source, replay a failed operation with standalone tools, or replace the
-saved selection. Rollback uses a verified previous installation and matching revision for new work only.
+Resume interrupted retirement with the original installation, checkout identity and surviving outcome.
+Repeat only the missing action. Never recreate removed source or switch an existing allocation to standalone tools.
+Rollback uses a verified previous installation and matching revision for new work only.
 
 Standalone `bin/down` still shuts down its selected stack without removing the checkout. Saved native
-source retirement runs retain their original checkout, harness and
+source retirement runs retain their original checkout and
 [recovery procedure](https://github.com/johnnickell/fight-common/blob/1febbb4855ba34b03e4d87d3eb1389fa2d97dac2/docs/engineering/LOCAL_TOOLING.md#retire-docker-before-source).
 The current revision does not provide `runtime finish` or `runtime check-consumers`.
 
@@ -327,41 +326,10 @@ prevent the non-root gate user from loading its coverage mode and 512 MiB PHP me
 
 ## Historical run evidence
 
-Inventory is optional maintenance, not part of Build, Land or normal library setup. If `fight-run-cleanup --help`
-is unavailable, follow the [Agent OS Harness installation or update instructions](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/README.md#install-or-update-from-a-checkout).
-An operator installs from a reviewed Agent OS checkout at a safe boundary after active work finishes, checks the
-installation with `./bin/install-harness --check`, and starts a new Pi process to load it. Do not update the Harness
-from an active Common run. The cleanup tool needs host Python 3.11+ and Git.
-
-### Inventory without changing evidence
-
-From a registered checkout, use the installed supplier for the canonical `.runs/` top level:
-
-```sh
-(
-  unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
-  fight-run-cleanup -C "$(git rev-parse --show-toplevel)" inventory
-)
-```
-
-Save exact paths and raw output in a private ignored TASK run, outside any candidate batch. If the tool is
-unavailable, record that limit. Use `git worktree list --porcelain` and `git rev-parse --git-common-dir` to
-identify and cross-check canonical main. There, use `ls -ld .runs` to check the root without following links;
-if it is a real readable directory, use `ls -lA .runs` for its immediate entries. A missing root is empty;
-a denied or partial listing, unknown registration or aliased root is unresolved, not empty. The fallback
-is for reporting only. Do not scan transcript bodies or recurse across `.runs/`.
-
-Distinguish loose TASK logs, direct TASK directories and the old Land tree by name and file type. Use known
-handoffs, owner records and exact historical citations to trace them; if needed, list only immediate children
-of the exact directory. Unclassified names and incomplete references stay in place. Report counts by
-disposition and who owns each hold. These Common retention decisions supplement the supplier's defaults;
-no inventory checks consumers or grants permission to move anything.
-
-| Disposition | Owner and rule |
-|---|---|
-| Keep | The coordinator owns Build and locks; TASK run owners and handoff authors own Work/Land and shared handoffs. Review and QA each own their reports. Keep the old Land tree, cited direct TASK paths, notes, archive links, release evidence, database receipts and surviving locators with their existing owners. Git checkout and runtime retirement stay with their existing lifecycle tools. |
-| Unresolved | The repository maintainer routes loose logs, uncited direct TASK directories, and other unknown entries to their actual owners. An active, shared, aliased, unowned or unreadable entry stays in place; age, branch state and a completed TASK are not evidence of inactivity. |
-| Relocate or retire | An owner proposes exact inactive paths, documents every reader and reference, and obtains separate authorization for that batch. Relocation supplies a verified new locator; retirement parks a reversible copy, never purges it. |
+Inventory is optional maintenance. Use the [shared project tools](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/PROJECT_ENVIRONMENTS.md)
+and [historical cleanup procedure](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/RUN_CLEANUP.md).
+Keep active work, historical reports, release evidence, receipts and surviving locators with their owners.
+Unknown or shared paths stay in place. Inventory grants no permission to move anything.
 
 ### Find retained evidence from a fresh session
 
@@ -371,18 +339,3 @@ receipt locally; do not feed it to a model or publish it. Use the original local
 Keep legacy disposable database receipts as historical evidence. Current `bin/down` neither reads nor
 modifies them. Saved operations that predate the cutover stay on their original checkout, installation and
 evidence; do not replay them through a different tool.
-
-### Qualify and recover a selected batch
-
-Record the installed revision and follow the [provider's batch procedure](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/RUN_CLEANUP.md).
-Review the exact owner rules and keep the private manifest outside the selected paths. A preview grants no
-permission to apply. Before apply or undo, the owner keeps the paths inactive and the supplier rechecks
-ownership, host and Docker readers, Git registrations, locks, destination vacancy and the recorded hashes and
-modes. For a peer's configured bind alias, require proof of separation from **both** endpoints. If proof is
-missing or changes, retain the hold; do not stop peers, bypass checks or move registered source.
-
-After interruption, retain the manifest and use `inspect`; retry the exact `apply` or `undo` only for the
-verified remaining work. Use `resolve` for exact original references and verify bytes and modes after undo.
-If the state cannot be qualified, stop and ask the owner; do not edit the manifest. Repeat inventory and
-record what moved, what stayed, pending owner decisions, and completed timings separately from held attempts.
-Without an authorized batch, stop at inventory and retention, and rehearse effects only on disposable data.

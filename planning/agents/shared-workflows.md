@@ -24,16 +24,15 @@ machinery. No custom workspace, Runner, HTTP enrollment or provider qualificatio
 
 ## Entry points and authority
 
-[Delivery](../../docs/engineering/standards/Delivery.md#git-and-pr-identity) owns permissions. Resolve actual
-capabilities from installed metadata before recommending or invoking them. `/skill:next` recommends only;
-`/skill:work TASK-NNNNN` implements, verifies and commits only; explicit `/skill:build TASK-NNNNN` delegates
-through authorized PR publication, including applicable evidence uploads, not approval, merge, release or deploy.
+[Delivery](../../docs/engineering/standards/Delivery.md#git-and-pr-identity) owns permissions.
+`next` recommends work. `work` implements, verifies and commits. Explicit `build TASK-NNNNN` delegates
+through authorized PR publication and applicable evidence uploads. Approval, merge, release and deploy stay separate.
 For a TICKET with one eligible TASK, recommend that exact Build invocation and stop; otherwise ask which work to select.
 
-Use the installed provider's Build role mechanics, trusted stage binding, model pins, revision ledger and shared
-repair accounting. If a needed capability is unavailable, hold that stage rather than substituting one. Keep the
-resolved Common context (checkout/base, authority, commands, records and substitutions) with the coordinator ledger;
-fresh roles verify it against the live assignment and read this binding. Selection labels grant no authority.
+Check the registered checkout, exact revision, active writers and matching evidence before resuming.
+Use fresh agents or direct handoffs for independent Standards and Spec reviews, then independent QA.
+A failed launch supplies no verdict. Start the missing assessment directly without a dispatcher or session receipt.
+Pass the Common TASK, base, scope, permissions, evidence paths and this binding to each assessor.
 
 ## Handoffs
 
@@ -78,14 +77,14 @@ markers, tables and intake/retirement scans. Offline planning does not prove liv
 For authority see [Delivery](../../docs/engineering/standards/Delivery.md#worktree-and-resource-ownership); use
 [local tooling](../../docs/engineering/LOCAL_TOOLING.md#retire-docker-before-source) and the saved
 installation's `docs/engineering/PROJECT_ENVIRONMENTS.md` for managed retirement and resume.
-After verifying the exact published PR and saving the outcome outside source, Land uses the bound
-`fight_project` tool for `down`. The shared command brings down the selected Docker resources
+After verifying the exact published PR and saving the outcome outside source, Land calls
+`fight-project fight-common down TASK-NNNNN` with the shared retirement inputs. It stops selected resources
 before removing the eligible disposable worktree. It does not inspect unrelated mounts or readers.
 Preserve unpublished work, main, external storage, unrelated resources and surviving evidence.
 
 Publication, document synchronization and retirement are separate obligations; a hold is incomplete
-cleanup. Resume only missing effects on the saved assignment. Older runs retain their original
-executor and recovery policy. Verified merged cleanup-only needs no metadata PR or repeated product gate.
+cleanup. Resume only missing effects. Keep the original installation for existing allocations and interrupted
+retirement. Verified merged cleanup-only needs no metadata PR or repeated product gate.
 
 ## Ignored evidence
 
@@ -93,7 +92,7 @@ Use the Git-metadata-resolved canonical base, not the current directory. Keep ex
 
 | Location beneath the canonical base | Owner |
 |---|---|
-| `.runs/build/` | Build context, coordination, locks, ledgers and attempts |
+| `.runs/build/` | Historical Build evidence when available |
 | `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Work and Land handoffs, task checks, logs and probes |
 | `.runs/reviews/<TASK-ID>/review.md` | Independent Review; preserve historical reports |
 | `.runs/qa/<TASK-ID>/qa.md` | Independent QA; preserve unique reports and captures |
