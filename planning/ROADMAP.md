@@ -31,10 +31,10 @@ execution order, select a workflow stage, or establish acceptance or delivery.
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Blocked by |
 |---|---|---|---|---|
+| Needs Info | [TASK-00363](tasks/00363-TASK.md) | Report process launch failures under RETRY | needs-info | — |
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00353](tasks/00353-TASK.md) | Resolve Fight cache through Laravel’s native store binding | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## Approved planning history
