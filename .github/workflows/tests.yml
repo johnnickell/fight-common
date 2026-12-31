@@ -31,8 +31,31 @@ jobs:
           coverage: none
           tools: none
 
+      - name: Set up the PHP image builder
+        id: builder
+        if: steps.scope.outputs.lane == 'full'
+        continue-on-error: true
+        uses: docker/setup-buildx-action@v4
+        with:
+          driver-opts: default-load=true
+          use: false
+
+      - name: Warm PHP image layers
+        if: steps.scope.outputs.lane == 'full' && steps.builder.outcome == 'success'
+        continue-on-error: true
+        uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.builder.outputs.name }}
+          context: ./etc/docker/php
+          pull: true
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=fight-common-php
+          cache-to: type=gha,scope=fight-common-php,mode=max,ignore-error=true
+
       - name: Run complete pre-submit gate
         if: steps.scope.outputs.lane == 'full'
+        env:
+          BUILDX_BUILDER: ${{ steps.builder.outcome == 'success' && steps.builder.outputs.name || '' }}
         run: |-
           ./bin/host-php --local-tooling scripts/check-tooling-php.php
           ./bin/build
