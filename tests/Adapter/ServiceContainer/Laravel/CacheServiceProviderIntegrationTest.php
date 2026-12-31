@@ -14,18 +14,24 @@ use Fight\Common\Application\Cache\Cache;
 use Fight\Common\Application\Cache\MutableCache;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Test\Common\TestCase\UnitTestCase;
-use Illuminate\Cache\ArrayStore;
-use Illuminate\Cache\Repository;
+use Illuminate\Cache\CacheServiceProvider as NativeCacheServiceProvider;
+use Illuminate\Config\Repository as ConfigRepository;
 use Illuminate\Foundation\Application;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 #[CoversNothing]
 final class CacheServiceProviderIntegrationTest extends UnitTestCase
 {
-    public function test_that_cache_provider_binds_only_the_cache_capability_in_a_booted_laravel_application(): void
+    public function test_that_cache_provider_binds_only_the_cache_capability_and_uses_the_configured_store(): void
     {
         $application = new Application(__DIR__);
-        $application->instance('cache', new Repository(new ArrayStore()));
+        $application->instance('config', new ConfigRepository([
+            'cache' => [
+                'default' => 'local',
+                'stores'  => ['local' => ['driver' => 'array']],
+            ],
+        ]));
+        $application->register(NativeCacheServiceProvider::class);
         $application->register(CacheServiceProvider::class);
         $application->boot();
 
@@ -43,7 +49,13 @@ final class CacheServiceProviderIntegrationTest extends UnitTestCase
         self::assertFalse($application->bound('view'));
         self::assertFalse($application->bound('mailer'));
         self::assertFalse($application->bound('queue'));
-        self::assertInstanceOf(LaravelCache::class, $application->make(MutableCache::class));
-        self::assertSame($application->make(MutableCache::class), $application->make(Cache::class));
+        $mutableCache = $application->make(MutableCache::class);
+        $cache = $application->make(Cache::class);
+
+        self::assertInstanceOf(LaravelCache::class, $mutableCache);
+        self::assertSame($mutableCache, $cache);
+        self::assertSame('value', $mutableCache->read('key', static fn (): string => 'value', 60));
+        self::assertTrue($application->make('cache.store')->has('key'));
+        self::assertSame('value', $cache->read('key', static fn (): string => 'unexpected miss', 60));
     }
 }

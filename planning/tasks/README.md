@@ -23,7 +23,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00350](00350-TASK.md) | Extract the shared form validation exporter for all five starters | done | — |
 | [TASK-00351](00351-TASK.md) | Share JSON object decoding and declared-field validation across starters | done | — |
 | [TASK-00352](00352-TASK.md) | Validate Symfony Action input once after permission checks | done | — |
-| [TASK-00353](00353-TASK.md) | Resolve Fight cache through Laravel’s native store binding | ready-for-agent | — |
+| [TASK-00353](00353-TASK.md) | Resolve Fight cache through Laravel’s native store binding | done | — |
 | [TASK-00354](00354-TASK.md) | Apply zero file permissions through the Laravel filesystem adapter | ready-for-agent | — |
 | [TASK-00355](00355-TASK.md) | Record database subscriber failures without stalling publication | ready-for-agent | — |
 | [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | ready-for-agent | — |
