@@ -24,7 +24,7 @@ final class CacheServiceProvider extends ServiceProvider
         $this->app->singleton(
             MutableCache::class,
             static function (Container $container): LaravelCache {
-                $cache = $container->make('cache');
+                $cache = $container->make('cache.store');
                 assert($cache instanceof Repository);
 
                 return new LaravelCache($cache);

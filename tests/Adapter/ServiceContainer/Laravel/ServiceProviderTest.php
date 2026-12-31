@@ -121,7 +121,7 @@ final class ServiceProviderTest extends UnitTestCase
         $application = $this->application($bindings);
         (new CacheServiceProvider($application))->register();
         $container = new Container();
-        $container->instance('cache', new CacheRepository(new ArrayStore()));
+        $container->instance('cache.store', new CacheRepository(new ArrayStore()));
 
         self::assertInstanceOf(LaravelCache::class, $bindings[MutableCache::class]($container));
         self::assertSame(MutableCache::class, $bindings['aliases'][Cache::class]);
