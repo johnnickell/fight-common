@@ -42,7 +42,6 @@ final readonly class Views
         $ordered = $this->records;
         ksort($ordered, SORT_STRING);
         yield [$board, 'board', $this->board($board, $groups)];
-        yield [$board, 'next', $this->routingSummary($board, $groups)];
         foreach (Records::KINDS as $directory => $kind) {
             foreach ([false, true] as $archived) {
                 $source = $this->planning.'/'.$directory.($archived ? '/archive/README.md' : '/README.md');
@@ -91,7 +90,7 @@ final readonly class Views
         $tasks = array_filter(
             $this->records,
             static fn (array $record, string $identifier): bool => str_starts_with($identifier, 'TASK-')
-                && !Records::archived($record['path']),
+                && !Records::archived($record['path']) && !Records::terminal($record['fields']['status']),
             ARRAY_FILTER_USE_BOTH
         );
         // Stable sort preserves ID order for equal priorities, even beyond integer precision.
@@ -106,8 +105,7 @@ final readonly class Views
         });
         $groups = array_fill_keys(
             [
-                'Active Work', 'Ready Frontier', 'Waiting', 'Needs Info', 'Human Action', 'Needs Triage',
-                'Recently Closed'
+                'Active Work', 'Ready Frontier', 'Waiting', 'Needs Info', 'Human Action', 'Needs Triage'
             ],
             []
         );
@@ -121,7 +119,6 @@ final readonly class Views
                 'needs-info'      => 'Needs Info',
                 'ready-for-human' => 'Human Action',
                 'needs-triage'    => 'Needs Triage',
-                'done', 'wontfix' => 'Recently Closed',
                 default           => $blockers === [] ? 'Ready Frontier' : 'Waiting'
             };
             $groups[$group][] = ['id' => $identifier, 'path' => $path, 'fields' => $fields, 'blockers' => $blockers];
@@ -194,7 +191,7 @@ final readonly class Views
     private function board(string $board, array $groups): string
     {
         $sections = [];
-        foreach ($groups as $name => $tasks) {
+        foreach (array_filter($groups) as $name => $tasks) {
             $rows = [];
             foreach ($tasks as ['id' => $identifier, 'path' => $path, 'fields' => $fields, 'blockers' => $blockers]) {
                 $parent = $fields['ticket'] ?? '';
@@ -220,7 +217,7 @@ final readonly class Views
             );
         }
 
-        return implode("\n\n", $sections);
+        return $sections === [] ? 'No open TASKs.' : implode("\n\n", $sections);
     }
 
     /**

@@ -217,7 +217,7 @@ edits; source/baseline hashes and historical acceptance remain provenance, not a
 
 ## Installed digest reconciliation — TASK-00346
 
-[TASK-00346](../../planning/tasks/00346-TASK.md) makes AGENTS.md a routing entry and puts checkout selection and
+[TASK-00346](../../planning/tasks/archive/00346-TASK.md) makes AGENTS.md a routing entry and puts checkout selection and
 authorization in Delivery, gate evidence and hosted-check discretion in Testing, tracked state in Planning
 Conventions, and Common substitutions and live Land checkpoints in the binding. The `CLAUDE.md` bridge and local
 exceptions remain. The three legacy cards had no remaining tracked reader or active Pi discovery rule; their
