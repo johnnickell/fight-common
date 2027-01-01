@@ -34,6 +34,8 @@ final readonly class ValidationService
     /**
      * Performs validation and clears queued validators even when preparation fails
      *
+     * The legacy $trackPublicRuleFailures parameter is ignored.
+     *
      * @param array<string, mixed> $input
      * @param array<int, ValidationRule> $rules
      *
@@ -47,16 +49,11 @@ final readonly class ValidationService
         try {
             $this->validateInput($input);
             $this->validateRules($rules);
-            $publicRules = $this->addValidators($rules, $trackPublicRuleFailures);
-            $validationResult = $this->validationCoordinator->validate(new InputData($input), $publicRules);
+            $this->addValidators($rules);
+            $validationResult = $this->validationCoordinator->validate(new InputData($input));
 
             if ($validationResult->isFailed()) {
-                $errors = $validationResult->getErrors()->toArray();
-                if ($validationResult->hasOnlyPublicRuleFailures()) {
-                    throw ValidationException::fromPublicRuleErrors($errors);
-                }
-
-                throw ValidationException::fromErrors($errors);
+                throw ValidationException::fromErrors($validationResult->getErrors()->toArray());
             }
 
             return $validationResult->getData();
@@ -83,7 +80,7 @@ final readonly class ValidationService
         /**
          * @var array<string, mixed> $input
          */
-        return $this->validate($input, $rules, $declaration->formName() !== null);
+        return $this->validate($input, $rules);
     }
 
     /**
@@ -99,13 +96,11 @@ final readonly class ValidationService
      *
      * @param array<int, ValidationRule> $rules
      *
-     * @return list<bool>
      * @throws DomainException When rules are formatted incorrectly
      */
-    private function addValidators(array $rules, bool $trackPublicRuleFailures): array
+    private function addValidators(array $rules): void
     {
-        $publicRules = [];
-        foreach (RulesParser::parse($rules, $trackPublicRuleFailures) as $fieldName => $fieldRules) {
+        foreach (RulesParser::parse($rules) as $fieldName => $fieldRules) {
             foreach ($fieldRules as $rule) {
                 $ruleType = $rule['type'];
                 $ruleArguments = $rule['args'];
@@ -118,13 +113,8 @@ final readonly class ValidationService
                     [$this->validationCoordinator, $registrationMethod],
                     $registrationArguments
                 );
-                if ($trackPublicRuleFailures) {
-                    $publicRules[] = !($rule['serverOnly'] ?? false);
-                }
             }
         }
-
-        return $publicRules;
     }
 
     /**

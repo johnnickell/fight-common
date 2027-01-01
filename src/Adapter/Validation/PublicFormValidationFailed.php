@@ -9,7 +9,7 @@ use Fight\Common\Application\Validation\Exception\ValidationException;
 /**
  * Class PublicFormValidationFailed
  *
- * A named form failed only public rules with browser-safe field messages.
+ * @deprecated Use ValidationException field errors for declared submission feedback.
  */
 final class PublicFormValidationFailed extends ValidationException
 {

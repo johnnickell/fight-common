@@ -347,7 +347,7 @@
             "classification": "public",
             "classification_evidence": {
                 "authority": "fight-common.classification.task-00352-symfony-action-validation",
-                "rationale": "Host projectors can recognize an exportable named-form failure and read its safe field messages."
+                "rationale": "Deprecated compatibility type; hosts now use ordinary Application ValidationException field errors for declared submissions."
             },
             "members": [],
             "operations": {
@@ -362,7 +362,7 @@
                     "promised": false,
                     "evidence": {
                         "authority": "fight-common.operation.not-promised",
-                        "rationale": "The Symfony validation subscriber creates the exception through the existing validation factory."
+                        "rationale": "The compatibility type inherits the existing validation factory; Common no longer emits this marker."
                     }
                 },
                 "extensible": {

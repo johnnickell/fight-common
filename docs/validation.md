@@ -380,18 +380,28 @@ to register `SafeSymfonyExceptionSubscriber` on `kernel.exception` with `SafeErr
 and a host-owned redacting diagnostics service. Common's generic JSON response is HTTP 400
 for unusable input, including malformed JSON and undeclared fields on `#[JsonBody]` Actions.
 
-A named, exportable form that fails only public rules throws
-`Fight\Common\Adapter\Validation\PublicFormValidationFailed`. A host's trusted error
-projector can select this type and use `getErrors()` for field messages. Private and mixed
-failures keep the generic response. Treat raw `ValidationException::getErrors()` as diagnostics.
+For declared submission feedback, use the Application `ValidationException::getErrors()`
+with a trusted host presenter. Named and unnamed declarations report the same field errors,
+including server-only rules and mixed failures. `formName` and `serverOnly` affect browser
+export only. No generated files or message comparisons are needed.
+
+`Fight\Common\Adapter\Validation\PublicFormValidationFailed` is deprecated. It remains
+available for compatibility, but the subscriber no longer throws it. Replace marker checks
+with handling for ordinary Application `ValidationException` from declared submission
+validation. Author labels and `errors` overrides as user-facing text. Override defaults that
+would expose internal rule arguments, such as a private regex. Do not include submitted values,
+secrets or diagnostics in field messages, or treat arbitrary custom-validator errors as declared
+feedback. The host selects the status, field
+prefixes and response format; without a projector Common keeps its generic JSON response.
 HTML requests follow Symfony's own error handling.
 
 ### Laravel exception presentation
 
 Wire the [safe native Laravel handler](../../safe-http-errors.md#laravel-native-report-and-render-lifecycle) instead of
 binding the removed error controller. For JSON, Common structured validation produces HTTP 400; native Laravel
-validation retains HTTP 422. Raw field errors are private by default in both cases. A trusted projector may
-publish safe fields. Non-JSON requests go to Laravel's own error handling.
+validation retains HTTP 422. Neither map is published by default. For Common declarations, a trusted host
+projector can present the same declared field feedback described above. Non-JSON requests go to Laravel's
+own error handling.
 
 ---
 
@@ -503,10 +513,10 @@ revision. Each rule contains `type`, a list of string `args`, a plain-text `mess
 | `min_length[n]`, `max_length[n]` | Compare Unicode character counts. Use a decimal length from 0 to 9999. |
 | `same[wire_field]` | Compares two present fields strictly. The peer must also be published, so its camelCase name can be sent in `depends_on`. |
 
-Omit the form name for server-only Actions such as pagination. Set `serverOnly: true` on a rule
-entry in a named form to keep the whole entry private. When only some rules for a field are
-private, give them their own entry for that field as in the login example. The server still applies
-all entries in order. Explicitly keep email format, non-string types, patterns, internal fields
+Omit the form name for Actions that do not export a browser schema, such as pagination. Set
+`serverOnly: true` on a rule entry in a named form to exclude the whole entry from export.
+When only some rules for a field should be excluded, give them their own entry for that field
+as in the login example. The server still applies all entries in order and reports their field errors. Explicitly keep email format, non-string types, patterns, internal fields
 and policy rules server-side. The exporter rejects rules outside the supported subset on public
 entries. Any public custom error text belongs in the same rule entry's `errors` map.
 

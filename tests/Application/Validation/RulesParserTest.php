@@ -26,6 +26,21 @@ class RulesParserTest extends UnitTestCase
         ], $result);
     }
 
+    public function test_that_the_optional_parser_metadata_preserves_each_rules_export_setting(): void
+    {
+        $result = RulesParser::parse([
+            ['field' => 'name', 'label' => 'Name', 'rules' => 'required'],
+            ['field' => 'name', 'label' => 'Name', 'rules' => 'alpha', 'serverOnly' => true],
+        ], includeVisibility: true);
+
+        self::assertSame([
+            'name' => [
+                ['type' => 'Required', 'args' => [], 'error' => 'Name is required', 'serverOnly' => false],
+                ['type' => 'Alpha', 'args' => [], 'error' => 'Name may only contain alphabetic characters', 'serverOnly' => true],
+            ],
+        ], $result);
+    }
+
     public function test_that_rule_with_single_argument_extracts_the_argument_correctly(): void
     {
         $result = RulesParser::parse([
