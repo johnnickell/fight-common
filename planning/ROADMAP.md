@@ -34,7 +34,7 @@ execution order, select a workflow stage, or establish acceptance or delivery.
 | Needs Info | [TASK-00363](tasks/00363-TASK.md) | Report process launch failures under RETRY | needs-info | — |
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Ready Frontier | [TASK-00355](tasks/00355-TASK.md) | Record database subscriber failures without stalling publication | ready-for-agent | — |
+| Active Work | [TASK-00355](tasks/00355-TASK.md) | Record database subscriber failures without stalling publication | in-progress | — |
 <!-- /planning:execution -->
 
 [Earlier roadmap](https://github.com/johnnickell/fight-common/blob/1d7308e77c3e053de32de94c78c94d017a90699b/planning/ROADMAP.md)
