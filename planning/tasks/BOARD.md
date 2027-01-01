@@ -1,12 +1,6 @@
 # TASK Board
 
 <!-- planning:board -->
-## Active Work
-
-| Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
-|---|---|---|---|---|---|---|
-| 3 | [TASK-00355](00355-TASK.md) | Record database subscriber failures without stalling publication | — (standalone bug) | in-progress | — | — |
-
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
@@ -57,7 +51,7 @@
 |---|---|---|---|---|---|---|
 | 101 | [TASK-00391](00391-TASK.md) | Trim redundant core domain checks without removing public types | — (standalone chore) | ready-for-agent | [TASK-00370](00370-TASK.md) | — |
 | 102 | [TASK-00392](00392-TASK.md) | Remove duplicate validation tests and inline the private context wrapper | — (standalone chore) | ready-for-agent | [TASK-00377](00377-TASK.md), [TASK-00378](00378-TASK.md) | — |
-| 103 | [TASK-00393](00393-TASK.md) | Trim repeated Scheduler and application test scaffolding | — (standalone chore) | ready-for-agent | [TASK-00355](00355-TASK.md), [TASK-00363](00363-TASK.md) | — |
+| 103 | [TASK-00393](00393-TASK.md) | Trim repeated Scheduler and application test scaffolding | — (standalone chore) | ready-for-agent | [TASK-00363](00363-TASK.md) | — |
 | 104 | [TASK-00394](00394-TASK.md) | Consolidate duplicate Doctrine and messaging adapter tests | — (standalone chore) | ready-for-agent | [TASK-00380](00380-TASK.md) | — |
 | 105 | [TASK-00395](00395-TASK.md) | Resolve dispatcher services once and normalize stored event time once | — (standalone chore) | ready-for-agent | [TASK-00357](00357-TASK.md), [TASK-00401](00401-TASK.md) | — |
 | 106 | [TASK-00396](00396-TASK.md) | Cut redundant adapter tests while preserving observable provider behavior | — (standalone chore) | ready-for-agent | [TASK-00363](00363-TASK.md) | — |
