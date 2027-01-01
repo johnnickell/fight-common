@@ -2,54 +2,10 @@
 
 ## Lightweight work routing
 
-For “What's next?”, `next`, or an unqualified `/ask-matt`, start at the [TASK Board](tasks/BOARD.md).
-This read-only path precedes general orientation; full implementation, review, QA and delivery requirements
-still apply when the selected workflow is invoked.
-
-1. Run offline read-only `./bin/planning-check` once before selection. Failure stops selection with the actual
-   planning-owner/input gap; do not refresh views. Historical publication checkpoints do not create current
-   merge actions, historical PR scans or recurring post-merge planning work. An explicitly requested delivery
-   observation is read-only and exact-subject-specific under the workflow binding. Without a validator,
-   disclose that limitation and check selected metadata against the authored Board; do not claim generated freshness.
-2. Surface current decisions and missing inputs from Human Action and Needs Info. Report all Active Work;
-   if none is active, use the first executable TASK in Ready Frontier in Board order, not ID order alone.
-   If nothing is executable, say so. For a non-executable next action, point to the current human decision or,
-   if none, the first Needs Info entry, then the first Needs Triage entry, in Board order. If only Waiting work
-   remains, name its unmet blockers. Say “no unfinished TASKs” only when every TASK is terminal or the
-   portfolio is empty. Verify selected TASK metadata and its current handoff, plus blocker metadata only as
-   needed. Treat contradictions as named input gaps, not permission to scan all records or infer acceptance.
-3. Read the Wayfinder index's map-status/frontier inventory. Closed or decision-complete maps need no historical
-   reread. For active/open maps, read only current frontier and decision/dependency status or explicit external
-   prerequisite evidence needed for availability. Unknown state or an absent frontier needs its owner's input.
-   Multiple available maps remain independent choices; no global priority is implied.
-4. Use the Board/Roadmap's current planning handoff for unfinished decomposition, including closed maps.
-   Verify the named phase in the owning record's current progress/approval section. Map closure, parent status
-   and child counts do not prove complete decomposition. If the handoff is missing or contradictory, report
-   the missing phase/owner; do not reconstruct it by reading every closed map and descendant.
-5. Read canonical review/QA identity and disposition only when they change the selected route. Unresolved
-   identity is an evidence handoff, never acceptance. Confirm a suggested skill from supplied capability
-   metadata/bindings; load its full instructions and references when invoked, not merely to recommend it.
-
-Prefer heading searches and bounded section reads. Aim to retrieve no more than about 24,000 characters
-of routing evidence; stop with a precise unresolved input before exceeding that scope unless the user requests
-a deeper audit. Do not read append-only task histories, other worktrees' entire tasks, general architecture,
-or all receiving skills to produce a recommendation. Return TASK, WAYFINDER, and relevant PLANNING/HUMAN INPUT;
-stop without invoking a workflow or changing files. Missing indexes are reported, not fabricated.
-
-### Authored routing boundary
-
-During authorized planning updates, keep current planning/decomposition handoffs source-linked and concise:
-target, phase, pending decision/owner. The generator owns the Board `next` and Roadmap `execution` summaries.
-Do not copy current TASK status, blockers or merge claims into authored routing prose. TASK records own
-stage and evidence details. Land closes accepted TASKs/current docs during delivery;
-no tracked delivery table, persistent merge queue or recurring post-merge planning chore remains.
-Keep Wayfinder inventory/frontier pointers current. These are navigation aids, not another backlog or proof of
-delivery. Preserve historical decisions in their owning records and label historical strategy/dependency prose.
-
-Routing sources: [TASK Board](tasks/BOARD.md), [Wayfinder inventory](wayfinder/README.md), [Roadmap](ROADMAP.md).
-
-Individual Markdown records own requirements, status, dependencies, and execution priority. Boards, indexes,
-and Roadmap status/frontier tables are generated views. Authored strategy and decision narratives remain editable.
+For “what’s next?”, run `./bin/planning-check` once and read the [Board](tasks/BOARD.md).
+Report human decisions and active work first. Otherwise recommend the first authorized, unblocked
+ready TASK in Board order. If none qualifies, identify the first hold and what clears it.
+Open only the records needed to explain the choice. A recommendation does not start work.
 
 ## Hierarchy and paths
 
@@ -155,39 +111,10 @@ not assert review, merge, release, or deployment, and completion never archives 
 
 ## Board and generated views
 
-`tasks/BOARD.md` shows Active Work, Ready Frontier, Waiting, Needs Info, Human Action, Needs Triage, and Recently
-Closed. Every section shows Order, TASK ID, Title, Parent TICKET, Status, Blocked by, and PR. Parent cells show ID
-and title. Artifact and blocker IDs are visible links. Archives have separate indexes.
-
-The Board's `next` block and Roadmap's `execution` block share the Board's record-derived classification and
-ordering. Both surface Human Action and Needs Info, then all Active Work or the first Ready Frontier row. If neither
-exists they state no TASK is executable and show the first Needs Triage and Waiting rows when present. These
-are generated summaries, not the [interactive routing procedure](#lightweight-work-routing). They do not select
-workflow stages, infer independent acceptance or query PR state.
-
-`ROADMAP.md` retains historical strategy and milestone narrative; its EPIC status table and separate Planning frontier are
-generated. The frontier shows non-terminal EPICs without TICKETs and TICKETs without TASKs for decomposition,
-counting live and archived children. [Automatic parent completion](#automatic-parent-completion) removes eligible
-parents from unfinished planning work. Do not put decomposition in executable TASK Board rows. Parent
-readiness and unresolved decisions still govern decomposition. Standalone chores appear on the Board without
-inventing an EPIC. Live EPICs and TICKETs have generated child tables. Archived
-progress prose remains historical completion evidence, not a live status source.
-
-Generated sections use `<!-- planning:NAME -->` and `<!-- /planning:NAME -->`. After editing source records:
-
-```bash
-./bin/planning-check --write
-./bin/planning-check
-```
-
-The first command validates records and links, closes eligible parents, then refreshes marked sections. The second
-is read-only and fails on pending parent completion, stale views (including current TASK summaries), invalid
-identifiers/parents, missing links and dependency cycles.
-Validation errors prevent writes to parent records and generated views. `./bin/build` runs the read-only check
-before expensive preparation and again after product/docs verification; neither check rewrites planning or queries
-hosted PRs. A failure requires an explicit owner edit/regeneration followed by a fresh read-only check. Verify
-documentation and tooling directly; do not add tests of Markdown, wrappers, configuration text, or planning
-tooling to the product suite.
+Edit the owning record. Run `./bin/planning-check --write` to refresh parents, indexes and the
+[Board](tasks/BOARD.md), then `./bin/planning-check` to verify. The Board lists open TASKs by
+status and priority. Keep strategy in the [Roadmap](ROADMAP.md) and history in the archive.
+Archive only on request with `./bin/archive-planning`.
 
 ## Wayfinder
 
