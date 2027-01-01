@@ -1,12 +1,6 @@
 # TASK Board
 
 <!-- planning:board -->
-## Active Work
-
-| Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
-|---|---|---|---|---|---|---|
-| 4 | [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | — (standalone bug) | in-progress | — | — |
-
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |

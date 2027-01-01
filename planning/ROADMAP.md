@@ -34,7 +34,7 @@ execution order, select a workflow stage, or establish acceptance or delivery.
 | Needs Info | [TASK-00363](tasks/00363-TASK.md) | Report process launch failures under RETRY | needs-info | — |
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Active Work | [TASK-00356](tasks/00356-TASK.md) | Project all declared event classes regardless of iterable keys | in-progress | — |
+| Ready Frontier | [TASK-00358](tasks/00358-TASK.md) | Reject a missing DBAL event allocator before writing | ready-for-agent | — |
 <!-- /planning:execution -->
 
 [Earlier roadmap](https://github.com/johnnickell/fight-common/blob/1d7308e77c3e053de32de94c78c94d017a90699b/planning/ROADMAP.md)
