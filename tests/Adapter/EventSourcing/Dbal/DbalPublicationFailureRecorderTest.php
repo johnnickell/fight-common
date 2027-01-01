@@ -20,9 +20,10 @@ use Fight\Common\Domain\Utility\ClassName;
 use Fight\Test\Common\TestCase\EventSourcing\DbalPublicationFailureRecorderConformanceTestCase;
 use Fight\Test\Common\TestCase\EventSourcing\PublicationFailedEventFixture;
 use LogicException;
+use PDO;
+use PDOException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
-use RuntimeException;
 
 /**
  * Class DbalPublicationFailureRecorderTest
@@ -49,12 +50,18 @@ final class DbalPublicationFailureRecorderTest extends DbalPublicationFailureRec
         $eventMapper->register('orders', new EventMapping('failed', PublicationFailedEventFixture::class, 1));
         $eventStore = new InMemoryEventStore($eventMapper);
         $eventStore->append(new StreamId('order', 'order-42'), 0, [EventMessage::create(new PublicationFailedEventFixture())]);
+        $subscriberConnection = new PDO('sqlite::memory:');
+        $subscriberConnection->exec('CREATE TABLE orders (id INTEGER UNIQUE)');
+        $subscriberConnection->exec('INSERT INTO orders VALUES (42)');
+        $completedDeliveries = 0;
         $eventDispatcher = new SimpleEventDispatcher();
-        $eventDispatcher->addHandler(ClassName::underscore(PublicationFailedEventFixture::class),
-            static function (): never {
-                throw new RuntimeException('Subscriber failed.');
-            },
-        );
+        $eventType = ClassName::underscore(PublicationFailedEventFixture::class);
+        $eventDispatcher->addHandler($eventType, static function () use (&$completedDeliveries): void {
+            $completedDeliveries++;
+        }, 1);
+        $eventDispatcher->addHandler($eventType, static function () use ($subscriberConnection): void {
+            $subscriberConnection->exec('INSERT INTO orders VALUES (42)');
+        });
         $publicationRunner = new EventPublicationRunner(
             'orders.subscribers', $eventStore, $eventDispatcher, $cursorStore,
             new DbalPublicationFailureRecorder($recorderConnection),
@@ -73,6 +80,7 @@ final class DbalPublicationFailureRecorderTest extends DbalPublicationFailureRec
                 $rejection = $rejectedConnection;
             }
 
+            self::assertSame(1, $completedDeliveries);
             self::assertSame(0, $cursorStore->load('orders.subscribers'));
             self::assertInstanceOf(LogicException::class, $rejection);
             self::assertSame($hasCallerTransaction, $recorderConnection->isConnected());
@@ -93,14 +101,20 @@ final class DbalPublicationFailureRecorderTest extends DbalPublicationFailureRec
 
         $recorderConnection->setAutoCommit(true);
         $publicationRunner->run(1);
+        $publicationRunner->run(1);
 
+        self::assertSame(2, $completedDeliveries);
         self::assertSame(1, $cursorStore->load('orders.subscribers'));
         self::assertSame([['orders.subscribers', 1]], $observerConnection->fetchAllNumeric(
             'SELECT publication_name, global_position FROM publication_failures',
         ));
-        self::assertSame([['orders.subscribers', 1, 'Subscriber failed.']], $observerConnection->fetchAllNumeric(
-            'SELECT publication_name, global_position, diagnostic_message FROM publication_handler_failures',
-        ));
+        $handlerFailures = $observerConnection->fetchAllNumeric(
+            'SELECT publication_name, global_position, exception_class, exception_code, diagnostic_message'
+            . ' FROM publication_handler_failures',
+        );
+        self::assertCount(1, $handlerFailures);
+        self::assertSame(['orders.subscribers', 1, PDOException::class, 0], array_slice($handlerFailures[0], 0, 4));
+        self::assertStringStartsWith('SQLSTATE[23000]', $handlerFailures[0][4]);
     }
 
     /**

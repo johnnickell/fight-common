@@ -17,7 +17,9 @@ use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Test\Common\TestCase\UnitTestCase;
 use LogicException;
+use PDOException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use ReflectionProperty;
 use RuntimeException;
 use WeakReference;
 
@@ -101,6 +103,19 @@ final class EventPublicationFailureTest extends UnitTestCase
         self::assertNull($storedEventReference->get());
         self::assertNull($messageReference->get());
         self::assertNull($payloadReference->get());
+    }
+
+    public function test_that_an_sqlstate_is_not_coerced_into_an_integer_exception_code(): void
+    {
+        $throwable = new PDOException('SQLSTATE[42P01]: Undefined table');
+        // PDO drivers can set a string code, but the PHP constructor only accepts integers.
+        new ReflectionProperty(PDOException::class, 'code')->setValue($throwable, '42P01');
+
+        $failure = EventPublicationHandlerFailure::fromHandlerFailure(
+            new EventHandlerFailure('OrdersSubscriber::onOrderPlaced', $throwable),
+        );
+
+        self::assertSame(0, $failure->exceptionCode());
     }
 }
 

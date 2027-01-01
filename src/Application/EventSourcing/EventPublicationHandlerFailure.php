@@ -32,11 +32,12 @@ final readonly class EventPublicationHandlerFailure
     public static function fromHandlerFailure(EventHandlerFailure $failure): self
     {
         $throwable = $failure->throwable();
+        $exceptionCode = $throwable->getCode();
 
         return new self(
             $failure->callableDescription(),
             $throwable::class,
-            $throwable->getCode(),
+            is_int($exceptionCode) ? $exceptionCode : 0,
             self::normalizeDiagnosticMessage($throwable->getMessage())
         );
     }
@@ -58,7 +59,7 @@ final readonly class EventPublicationHandlerFailure
     }
 
     /**
-     * Returns the failed exception code
+     * Returns the integer exception code or zero for a string code such as a SQLSTATE
      */
     public function exceptionCode(): int
     {

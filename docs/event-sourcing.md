@@ -663,9 +663,11 @@ advancement.
 The record is durable operational evidence.
 It has no public query API in Fight Common 1.2.
 
-Failure evidence includes handler identity, exception class and code, and a
-control-safe, valid UTF-8 diagnostic limited to 4 KiB. Apart from that
-normalization and bound, consumer exception messages are persisted and logged
+Failure evidence includes handler identity, exception class, an integer code, and a
+control-safe, valid UTF-8 diagnostic limited to 4 KiB. String codes such as PDO
+SQLSTATEs are recorded as integer `0`, not converted to numbers. A SQLSTATE already
+in the exception message can still appear in the diagnostic. Apart from normalization
+and the size limit, consumer exception messages are persisted and logged
 verbatim: Fight Common does not detect or redact secrets. Make every exception
 message safe to persist and log. Payloads, message metadata, stack traces, and
 the original throwable are not retained in the portable record.
