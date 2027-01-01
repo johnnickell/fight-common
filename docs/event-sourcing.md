@@ -140,6 +140,16 @@ history. An unknown stable event name, unsupported or newer schema version, or
 invalid or incomplete mapping raises `EventMappingException`; reads never guess,
 skip, downcast, or best-effort hydrate stored history.
 
+## Seed an in-memory event store
+
+`InMemoryEventStore` accepts history with distinct global positions and distinct versions within each stream,
+even when the records arrive out of order or have gaps. `readAllAfter()` orders events by global position,
+and `readStream()` orders them by stream version. New appends leave gaps intact and allocate positions after
+both the highest global position and the highest version in the target stream. Use that stream's highest
+version as the expected version for a new append, or zero for an empty stream. If a new batch would exceed
+`PHP_INT_MAX` in either sequence, the store throws `OverflowException` without writing any events. Exact
+retries still succeed without writing, even at the limit.
+
 ## Configure physical Event Store tables
 
 Default construction still uses `event_store_events` and `event_store_global_position`.

@@ -13,6 +13,7 @@ use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use InvalidArgumentException;
+use OverflowException;
 
 /**
  * Class InMemoryEventStore
@@ -22,7 +23,7 @@ use InvalidArgumentException;
 final class InMemoryEventStore implements EventStore
 {
     /**
-     * @var list<InMemoryEventRecord>
+     * @var list<InMemoryEventRecord> Records in ascending global-position order.
      */
     private array $records = [];
 
@@ -36,15 +37,27 @@ final class InMemoryEventStore implements EventStore
      */
     public function __construct(private readonly EventMapper $eventMapper, iterable $records = [])
     {
-        $this->records = [...$records];
+        $this->records = iterator_to_array($records, false);
+        usort(
+            $this->records,
+            static fn(InMemoryEventRecord $left, InMemoryEventRecord $right): int =>
+                $left->globalPosition() <=> $right->globalPosition()
+        );
     }
 
     /**
      * Appends one ordered batch of event messages to a stream
+     *
+     * @throws OptimisticConcurrencyException If the batch conflicts with existing history.
+     * @throws OverflowException If a new batch cannot fit in the remaining position range.
      */
     public function append(StreamId $streamId, int $expectedVersion, array $messages): void
     {
-        $streamVersion = count([...$this->recordsForStream($streamId)]);
+        $streamVersion = 0;
+
+        foreach ($this->recordsForStream($streamId) as $record) {
+            $streamVersion = max($streamVersion, $record->streamVersion());
+        }
 
         $isExactRetry = [] !== $messages;
         $hasExistingMessageId = false;
@@ -88,15 +101,25 @@ final class InMemoryEventStore implements EventStore
             $mappedMessages[] = [$message, $this->eventMapper->map($message)];
         }
 
+        $globalPosition = array_last($this->records)?->globalPosition() ?? 0;
+        $highestStartingPosition = PHP_INT_MAX - count($mappedMessages);
+
+        if (max($streamVersion, $globalPosition) > $highestStartingPosition) {
+            throw new OverflowException(
+                'The event batch exceeds the remaining stream or global feed position capacity.'
+            );
+        }
+
         foreach ($mappedMessages as [$message, $mappedEvent]) {
             ++$streamVersion;
+            ++$globalPosition;
 
             $this->records[] = new InMemoryEventRecord(
                 $streamId,
                 $mappedEvent->eventName(),
                 $mappedEvent->schemaVersion(),
                 $streamVersion,
-                count($this->records) + 1,
+                $globalPosition,
                 $mappedEvent->data(),
                 $message->id(),
                 $message->timestamp()->setTimezone(new DateTimeZone('UTC')),
@@ -110,7 +133,14 @@ final class InMemoryEventStore implements EventStore
      */
     public function readStream(StreamId $streamId): iterable
     {
-        foreach ($this->recordsForStream($streamId) as $record) {
+        $streamRecords = iterator_to_array($this->recordsForStream($streamId), false);
+        usort(
+            $streamRecords,
+            static fn(InMemoryEventRecord $left, InMemoryEventRecord $right): int =>
+                $left->streamVersion() <=> $right->streamVersion()
+        );
+
+        foreach ($streamRecords as $record) {
             yield $this->hydrate($record);
         }
     }
