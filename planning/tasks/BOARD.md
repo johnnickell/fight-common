@@ -1,12 +1,6 @@
 # TASK Board
 
 <!-- planning:board -->
-## Active Work
-
-| Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
-|---|---|---|---|---|---|---|
-| 5 | [TASK-00358](00358-TASK.md) | Reject a missing DBAL event allocator before writing | — (standalone bug) | in-progress | — | — |
-
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
