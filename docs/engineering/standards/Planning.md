@@ -34,14 +34,9 @@ and qualified Land resource cleanup remain separate requirements; human merge st
 
 ## Generated navigation
 
-The Board uses consistent columns: **Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR**.
-Parent and blocker links show actual IDs; parents also show titles. Include active work, ready frontier, waiting,
-missing information, human action, triage, and recently closed sections.
-
-For interactive selection, start at the [TASK Board](../../../planning/tasks/BOARD.md) and follow the
-[lightweight work routing procedure](../../../planning/CONVENTIONS.md#lightweight-work-routing). Generated
-summaries reflect record state; they do not replace that procedure. Distinguish no executable TASK from no
-unfinished TASK: work can still be blocked or need attention.
+The [TASK Board](../../../planning/tasks/BOARD.md) lists open work by status and priority.
+Edit the owning TASK to change its status, order or blockers. Use [work routing](../../../planning/CONVENTIONS.md#lightweight-work-routing)
+to recommend the next action. Completed work stays in the [archive](../../../planning/tasks/archive/).
 
 Roadmap strategy remains authored; its live EPIC status table and separate planning frontier are generated. The frontier shows non-terminal EPICs without TICKETs and TICKETs without TASKs as decomposition work, counting live and archived children so archiving cannot make a parent appear undecomposed. Close eligible parents in the same child-completion operation under [Automatic parent completion](../../../planning/CONVENTIONS.md#automatic-parent-completion), without a separate parent assessment or review. These are planning actions, not executable TASK Board rows; parent readiness and missing decisions still govern decomposition. EPIC/TICKET child status tables and indexes derive from records. For Wayfinder maps, show every owned decision, including closed items, with **Decision ID | Title | Type | Mode | Status | Depends on**. Keep decision identity distinct from implementation TICKET/TASK identity. One authored frontier states the next uncertainty to resolve; it must agree with recorded state.
 
