@@ -67,6 +67,16 @@ final class ValidationResult
     }
 
     /**
+     * Returns false because failure visibility is no longer tracked
+     *
+     * @deprecated Do not use this method to decide whether to present field errors.
+     */
+    public function hasOnlyPublicRuleFailures(): bool
+    {
+        return false;
+    }
+
+    /**
      * Retrieves the validated application data
      *
      * @throws MethodCallException When the validation state is not passed

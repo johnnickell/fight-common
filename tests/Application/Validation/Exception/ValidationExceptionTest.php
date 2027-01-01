@@ -29,6 +29,15 @@ class ValidationExceptionTest extends UnitTestCase
         self::assertSame($errors, $exception->getErrors());
     }
 
+    public function test_that_legacy_factory_preserves_errors_without_classifying_them(): void
+    {
+        $errors = ['password' => ['Choose a stronger password.']];
+        $exception = ValidationException::fromPublicRuleErrors(errors: $errors);
+
+        self::assertSame($errors, $exception->getErrors());
+        self::assertFalse($exception->hasOnlyPublicRuleFailures());
+    }
+
     public function test_that_exception_message_is_validation_failed(): void
     {
         $exception = ValidationException::fromErrors([]);

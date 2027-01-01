@@ -101,11 +101,14 @@ only if supplied. Data must be plain JSON arrays/scalars/null: no arbitrary obje
 copies plain data recursively without retaining PHP array references: later changes to the projector's input
 cannot alter an accepted presentation. Invalid data at construction rejects the projection and falls back to
 generic 500. Public data safety remains the projector author's responsibility. For known
-[declared submission validation](components/validation/index.md#handling-validation-errors), a host can use the ordinary
-Application `ValidationException::getErrors()` as field feedback. Those messages come from user-facing
-rule declarations and defaults, regardless of browser export. Keep other validation maps private unless the
-host has explicitly selected safe messages. Never forward exception messages, causes, submitted values or
-credential-bearing context. Unexpected failures stay generic. There is no client-controlled debug mode or
+[declared submission validation](components/validation/index.md#symfony-exception-presentation), a host can select
+field feedback from the ordinary Application `ValidationException::getErrors()`, regardless of browser export.
+Scope that selection to a known declaration. The raw map retains defaults and overrides; even a declared default
+can disclose an internal argument such as a regex. Forward a field's messages only after reviewing all the labels,
+defaults, overrides and interpolated arguments that can contribute to that field. Otherwise, return independently
+authored corrective text or decline projection to keep the generic response. Never forward arbitrary validator maps,
+exception messages, causes, submitted values or credential-bearing context. Unexpected failures stay generic.
+There is no client-controlled debug mode or
 automatic development exception-detail exposure. Deliberate development diagnostics require a separately trusted project-owned
 configuration/path outside this middleware.
 

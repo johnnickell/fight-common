@@ -153,7 +153,7 @@ public function store(Request $request): JsonResponse { ... }
 | Property | Type | Default | Description |
 |---|---|---|---|
 | `rules` | `array` | `[]` | Array of rule-definition arrays. Each element declares one field's validation rules. See [Defining Rules](#defining-rules). |
-| `formName` | `?string` | `null` | Selects browser export for a named form and permits safe field messages on failure. |
+| `formName` | `?string` | `null` | Selects browser export for the named form only. |
 
 ---
 
@@ -380,20 +380,25 @@ to register `SafeSymfonyExceptionSubscriber` on `kernel.exception` with `SafeErr
 and a host-owned redacting diagnostics service. Common's generic JSON response is HTTP 400
 for unusable input, including malformed JSON and undeclared fields on `#[JsonBody]` Actions.
 
-For declared submission feedback, use the Application `ValidationException::getErrors()`
-with a trusted host presenter. Named and unnamed declarations report the same field errors,
-including server-only rules and mixed failures. `formName` and `serverOnly` affect browser
-export only. No generated files or message comparisons are needed.
+The Application `ValidationException::getErrors()` returns all declared field errors with their
+existing defaults and `errors` overrides, including server-only rules and mixed failures.
+`formName` and `serverOnly` affect browser export only. No generated files or message comparisons
+are needed.
+
+Before publishing fields, scope the presenter to the known submission declaration and review the
+labels, defaults, overrides and interpolated arguments that can contribute to the output. A default
+can include internal rule arguments, such as a private regex. For example, supply a `match` override
+of `Choose a stronger password.` instead. Only forward messages reviewed as public-safe; for an
+unaudited field use independently authored corrective text, or keep the generic response. Do not
+forward arbitrary custom-validator errors, submitted values, secrets or diagnostics. The host owns
+status, field prefixes and response format; without a projector Common keeps its generic JSON
+response. HTML requests follow Symfony's own error handling.
 
 `Fight\Common\Adapter\Validation\PublicFormValidationFailed` is deprecated. It remains
-available for compatibility, but the subscriber no longer throws it. Replace marker checks
-with handling for ordinary Application `ValidationException` from declared submission
-validation. Author labels and `errors` overrides as user-facing text. Override defaults that
-would expose internal rule arguments, such as a private regex. Do not include submitted values,
-secrets or diagnostics in field messages, or treat arbitrary custom-validator errors as declared
-feedback. The host selects the status, field
-prefixes and response format; without a projector Common keeps its generic JSON response.
-HTML requests follow Symfony's own error handling.
+available for compatibility, but the subscriber no longer throws it. Replace marker checks with
+ordinary Application `ValidationException` handling scoped to declared submission validation.
+The deprecated `ValidationException::fromPublicRuleErrors()` now creates an ordinary exception;
+`hasOnlyPublicRuleFailures()` on both the exception and `ValidationResult` always returns `false`.
 
 ### Laravel exception presentation
 
