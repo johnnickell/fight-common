@@ -10,7 +10,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00354](00354-TASK.md) | Apply zero file permissions through the Laravel filesystem adapter | done | — |
 | [TASK-00355](00355-TASK.md) | Record database subscriber failures without stalling publication | done | — |
 | [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | done | — |
-| [TASK-00357](00357-TASK.md) | Keep seeded in-memory event feeds ordered and prefix-stable | in-progress | — |
+| [TASK-00357](00357-TASK.md) | Keep seeded in-memory event feeds ordered and prefix-stable | done | — |
 | [TASK-00358](00358-TASK.md) | Reject a missing DBAL event allocator before writing | done | — |
 | [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | ready-for-agent | — |
 | [TASK-00360](00360-TASK.md) | Preserve HTTP request and response streams while logging | ready-for-agent | — |
