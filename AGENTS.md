@@ -2,11 +2,8 @@
 
 ## Work routing
 
-For “What's next?”, `next`, or an unqualified `/ask-matt`, start at the [Board](planning/tasks/BOARD.md).
-Read the current human decision and active work; if there is no active work, use the first executable ready TASK.
-Check the [Wayfinder index](planning/wayfinder/README.md) for map status and frontier pointers. Follow
-[lightweight routing](planning/CONVENTIONS.md#lightweight-work-routing) for offline validation and bounded reads.
-Recommend and stop. Do not load execution guidance, dispatch work or change files just to answer.
+For “what’s next?”, follow [work routing](planning/CONVENTIONS.md#lightweight-work-routing)
+and the [Board](planning/tasks/BOARD.md). Recommend one next step and stop.
 
 ## Execution and substantive planning
 
