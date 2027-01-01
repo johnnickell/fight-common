@@ -1,12 +1,6 @@
 # TASK Board
 
 <!-- planning:board -->
-## Active Work
-
-| Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
-|---|---|---|---|---|---|---|
-| 8 | [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | — (standalone bug) | in-progress | — | [PR #535](https://github.com/johnnickell/fight-common/pull/535) |
-
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
