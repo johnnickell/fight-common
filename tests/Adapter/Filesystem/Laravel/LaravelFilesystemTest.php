@@ -14,6 +14,7 @@ use Illuminate\Filesystem\Filesystem as IlluminateFilesystem;
 use Mockery;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 
 #[CoversClass(LaravelFilesystem::class)]
@@ -22,6 +23,40 @@ final class LaravelFilesystemTest extends FilesystemConformanceTestCase
     protected function create_filesystem(): Filesystem
     {
         return new LaravelFilesystem();
+    }
+
+    #[TestWith([0000, 0000], 'explicit zero')]
+    #[TestWith([0600, 0600], 'masked zero')]
+    public function test_that_chmod_clears_all_permission_bits(int $mode, int $umask): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'fight-laravel-chmod-');
+        self::assertIsString($path);
+
+        try {
+            self::assertTrue(chmod($path, 0600));
+
+            (new LaravelFilesystem())->chmod($path, $mode, $umask);
+
+            clearstatcache(true, $path);
+            $permissions = fileperms($path);
+            self::assertIsInt($permissions);
+            self::assertSame(0000, $permissions & 0777);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_that_chmod_rejects_a_missing_file_at_the_fight_boundary(): void
+    {
+        $path = sys_get_temp_dir().'/fight-laravel-chmod-missing-'.bin2hex(random_bytes(8));
+
+        try {
+            (new LaravelFilesystem())->chmod($path, 0000);
+            self::fail('A missing file must fail through the Fight boundary.');
+        } catch (FilesystemException $exception) {
+            self::assertSame($path, $exception->getPath());
+            self::assertInstanceOf(ErrorException::class, $exception->getPrevious());
+        }
     }
 
     public function test_that_recursive_chmod_applies_after_descendants_are_discovered(): void
@@ -266,6 +301,35 @@ final class LaravelFilesystemTest extends FilesystemConformanceTestCase
             (new LaravelFilesystem())->copy($origin, $target);
 
             self::assertSame('target', file_get_contents($target));
+        } finally {
+            (new IlluminateFilesystem())->deleteDirectory($root);
+        }
+    }
+
+    public function test_that_copy_clears_target_permission_bits_when_the_mask_removes_them_all(): void
+    {
+        $root = sys_get_temp_dir().'/fight-laravel-filesystem-copy-mode-'.bin2hex(random_bytes(8));
+        self::assertTrue(mkdir($root));
+        $origin = $root.'/origin.txt';
+        $target = $root.'/target.txt';
+
+        try {
+            self::assertIsInt(file_put_contents($origin, 'origin'));
+            self::assertIsInt(file_put_contents($target, 'target'));
+            self::assertTrue(chmod($origin, 0600));
+            self::assertTrue(chmod($target, 0600));
+
+            $previousUmask = umask(0600);
+            try {
+                (new LaravelFilesystem())->copy($origin, $target, true);
+            } finally {
+                umask($previousUmask);
+            }
+
+            clearstatcache(true, $target);
+            $permissions = fileperms($target);
+            self::assertIsInt($permissions);
+            self::assertSame(0000, $permissions & 0777);
         } finally {
             (new IlluminateFilesystem())->deleteDirectory($root);
         }

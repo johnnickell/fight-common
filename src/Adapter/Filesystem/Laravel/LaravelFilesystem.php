@@ -164,7 +164,7 @@ final readonly class LaravelFilesystem implements FilesystemInterface
                 $mode = fileperms($originFile);
                 $modified = $this->filesystem->lastModified($originFile);
                 $this->successful($mode !== false, 'read permissions for', $originFile);
-                $this->successful($this->filesystem->chmod($targetFile, $mode & 0777 & ~umask()), 'chmod', $targetFile);
+                $this->successful(chmod($targetFile, $mode & 0777 & ~umask()), 'chmod', $targetFile);
                 $this->successful(@touch($targetFile, $modified), 'touch', $targetFile);
             }
         });
@@ -504,7 +504,7 @@ final readonly class LaravelFilesystem implements FilesystemInterface
                 return;
             }
 
-            $this->successful($this->filesystem->chmod($path, $mode & ~$umask), 'chmod', $path);
+            $this->successful(chmod($path, $mode & ~$umask), 'chmod', $path);
         });
     }
 
