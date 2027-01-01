@@ -18,7 +18,7 @@ executable, unfinished work may still need a decision, more information, triage,
 | Needs Info | [TASK-00363](00363-TASK.md) | Report process launch failures under RETRY | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Active Work | [TASK-00404](00404-TASK.md) | Deprecate public and private validation failure classification | in-progress | — |
+| Ready Frontier | [TASK-00354](00354-TASK.md) | Apply zero file permissions through the Laravel filesystem adapter | ready-for-agent | — |
 <!-- /planning:next -->
 
 <!-- planning:board -->
@@ -26,7 +26,7 @@ executable, unfinished work may still need a decision, more information, triage,
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00404](00404-TASK.md) | Deprecate public and private validation failure classification | — (standalone chore) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -119,6 +119,7 @@ executable, unfinished work may still need a decision, more information, triage,
 | 1 | [TASK-00351](00351-TASK.md) | Share JSON object decoding and declared-field validation across starters | — (standalone chore) | done | — | [PR #513](https://github.com/johnnickell/fight-common/pull/513) |
 | 1 | [TASK-00352](00352-TASK.md) | Validate Symfony Action input once after permission checks | — (standalone chore) | done | — | [PR #516](https://github.com/johnnickell/fight-common/pull/516) |
 | 1 | [TASK-00353](00353-TASK.md) | Resolve Fight cache through Laravel’s native store binding | — (standalone bug) | done | — | [PR #525](https://github.com/johnnickell/fight-common/pull/525) |
+| 1 | [TASK-00404](00404-TASK.md) | Deprecate public and private validation failure classification | — (standalone chore) | done | — | — |
 | 2 | [TASK-00339](00339-TASK.md) | Check direct parser coverage before the full build | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-common/pull/488) |
 | 4 | [TASK-00337](00337-TASK.md) | Keep Fight Common run evidence in its owning workspace | — (standalone chore) | done | — | [PR #495](https://github.com/johnnickell/fight-common/pull/495) |
 | — | [TASK-00336](00336-TASK.md) | Record 2.0 support and establish its maintenance branch | — (standalone chore) | done | — | [PR #483](https://github.com/johnnickell/fight-common/pull/483) |

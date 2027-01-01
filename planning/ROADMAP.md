@@ -34,7 +34,7 @@ execution order, select a workflow stage, or establish acceptance or delivery.
 | Needs Info | [TASK-00363](tasks/00363-TASK.md) | Report process launch failures under RETRY | needs-info | — |
 | Needs Info | [TASK-00338](tasks/00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](tasks/00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Active Work | [TASK-00404](tasks/00404-TASK.md) | Deprecate public and private validation failure classification | in-progress | — |
+| Ready Frontier | [TASK-00354](tasks/00354-TASK.md) | Apply zero file permissions through the Laravel filesystem adapter | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## Approved planning history
