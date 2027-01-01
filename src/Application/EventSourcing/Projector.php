@@ -25,6 +25,8 @@ interface Projector
     /**
      * Returns the current event payload classes handled by this projector
      *
+     * Class names are iterable values; keys are ignored.
+     *
      * @return iterable<class-string<Event>>
      */
     public function eventClasses(): iterable;

@@ -212,7 +212,7 @@ final class ProjectionRunnerTest extends UnitTestCase
         self::assertSame(1, $projectionCheckpointStore->load('orders.order-summary'));
     }
 
-    public function test_that_a_batch_skips_undeclared_events_and_checkpoints_each_position_in_order(): void
+    public function test_that_a_batch_projects_all_declared_values_with_repeated_keys_and_checkpoints_in_feed_order(): void
     {
         $eventStore = new InMemoryEventStore(
             new EventMapper([new ProjectionEventMappingProvider()]),
@@ -230,15 +230,15 @@ final class ProjectionRunnerTest extends UnitTestCase
                     '6ba7b842-9dad-11d1-80b4-00c04fd430c8',
                 ),
                 $this->eventRecord(
-                    'orders.order-cancelled',
+                    'orders.order-shipped',
                     3,
                     ['order_id' => 'order-3'],
                     '6ba7b843-9dad-11d1-80b4-00c04fd430c8',
                 ),
                 $this->eventRecord(
-                    'orders.order-placed',
+                    'orders.order-cancelled',
                     4,
-                    ['order_id' => 'order-4', 'source' => 'current'],
+                    ['order_id' => 'order-4'],
                     '6ba7b844-9dad-11d1-80b4-00c04fd430c8',
                 ),
                 $this->eventRecord(
@@ -263,7 +263,8 @@ final class ProjectionRunnerTest extends UnitTestCase
 
             public function eventClasses(): iterable
             {
-                yield CurrentOrderPlaced::class;
+                yield 'orders' => CurrentOrderCancelled::class;
+                yield 'orders' => CurrentOrderPlaced::class;
             }
 
             public function project(StoredEvent $event): void
@@ -495,6 +496,7 @@ final readonly class ProjectionEventMappingProvider implements EventMappingProvi
             new ProjectionOrderPlacedUpcaster(),
         ]);
         yield new EventMapping('order-cancelled', CurrentOrderCancelled::class, 1);
+        yield new EventMapping('order-shipped', CurrentOrderShipped::class, 1);
     }
 }
 
@@ -537,6 +539,23 @@ final readonly class CurrentOrderPlaced implements Event
 }
 
 final readonly class CurrentOrderCancelled implements Event
+{
+    public function __construct(private string $orderId)
+    {
+    }
+
+    public static function fromArray(array $data): static
+    {
+        return new self($data['order_id']);
+    }
+
+    public function toArray(): array
+    {
+        return ['order_id' => $this->orderId];
+    }
+}
+
+final readonly class CurrentOrderShipped implements Event
 {
     public function __construct(private string $orderId)
     {
