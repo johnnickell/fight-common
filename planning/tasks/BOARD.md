@@ -18,7 +18,7 @@ executable, unfinished work may still need a decision, more information, triage,
 | Needs Info | [TASK-00363](00363-TASK.md) | Report process launch failures under RETRY | needs-info | — |
 | Needs Info | [TASK-00338](00338-TASK.md) | Retire the Fight Common file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
-| Ready Frontier | [TASK-00354](00354-TASK.md) | Apply zero file permissions through the Laravel filesystem adapter | ready-for-agent | — |
+| Ready Frontier | [TASK-00404](00404-TASK.md) | Deprecate public and private validation failure classification | ready-for-agent | — |
 <!-- /planning:next -->
 
 <!-- planning:board -->
@@ -32,6 +32,7 @@ executable, unfinished work may still need a decision, more information, triage,
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00404](00404-TASK.md) | Deprecate public and private validation failure classification | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00354](00354-TASK.md) | Apply zero file permissions through the Laravel filesystem adapter | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00355](00355-TASK.md) | Record database subscriber failures without stalling publication | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | — (standalone bug) | ready-for-agent | — | — |
