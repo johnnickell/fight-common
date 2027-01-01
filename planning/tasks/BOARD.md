@@ -5,7 +5,6 @@
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 5 | [TASK-00358](00358-TASK.md) | Reject a missing DBAL event allocator before writing | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00357](00357-TASK.md) | Keep seeded in-memory event feeds ordered and prefix-stable | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00360](00360-TASK.md) | Preserve HTTP request and response streams while logging | — (standalone bug) | ready-for-agent | — | — |

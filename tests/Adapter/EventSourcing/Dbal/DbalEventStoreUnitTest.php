@@ -56,7 +56,9 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         self::assertInstanceOf(DbalEventStore::class, new DbalEventStore($connection, $this->eventMapper()));
     }
 
-    public function test_that_append_persists_a_mapped_message_and_advances_the_global_position(): void
+    #[TestWith([0], 'integer zero')]
+    #[TestWith(['0'], 'numeric string zero')]
+    public function test_that_append_persists_a_mapped_message_and_advances_the_global_position(int|string $storedGlobalPosition): void
     {
         $connection = $this->sqliteConnection(2);
         $connection->shouldReceive('transactional')->once()->andReturnUsing(static function (callable $operation): void {
@@ -66,7 +68,7 @@ final class DbalEventStoreUnitTest extends UnitTestCase
         $connection->shouldReceive('fetchOne')->once()->with(
             'SELECT position FROM "event_store_global_position" WHERE singleton = ?',
             [1],
-        )->andReturn(0);
+        )->andReturn($storedGlobalPosition);
         $connection->shouldReceive('fetchOne')->once()->with(
             'SELECT stream_version FROM "event_store_events" WHERE aggregate_name = ? AND aggregate_identifier = ?'
             .' ORDER BY stream_version DESC LIMIT 1',
@@ -92,6 +94,28 @@ final class DbalEventStoreUnitTest extends UnitTestCase
             0,
             [$this->message('6ba7b841-9dad-11d1-80b4-00c04fd430c8', 'order-42')],
         );
+    }
+
+    public function test_that_append_rejects_a_missing_allocator_before_accessing_events(): void
+    {
+        $connection = $this->sqliteConnection(2);
+        $connection->shouldReceive('transactional')->once()->andReturnUsing(static function (callable $operation): void {
+            $operation();
+        });
+        $connection->shouldReceive('executeStatement')->once();
+        $connection->shouldReceive('fetchOne')->once()->with(
+            'SELECT position FROM "event_store_global_position" WHERE singleton = ?',
+            [1],
+        )->andReturnFalse();
+        $connection->shouldNotReceive('fetchAssociative', 'insert', 'update');
+        $eventStore = new DbalEventStore($connection, $this->eventMapper());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The global event position allocator singleton is missing.');
+
+        $eventStore->append(new StreamId('order', 'order-42'), 0, [
+            $this->message('6ba7b841-9dad-11d1-80b4-00c04fd430c8', 'order-42'),
+        ]);
     }
 
     public function test_that_append_rejects_duplicate_message_identifiers_before_persisting(): void

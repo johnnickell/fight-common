@@ -59,6 +59,9 @@ final readonly class DbalEventStore implements EventStore
 
     /**
      * Appends one ordered batch of event messages transactionally
+     *
+     * @throws LogicException If the global event position allocator singleton is missing.
+     * @throws OptimisticConcurrencyException If the append conflicts with existing events.
      */
     public function append(StreamId $streamId, int $expectedVersion, array $messages): void
     {
@@ -80,7 +83,7 @@ final readonly class DbalEventStore implements EventStore
                     );
                 }
 
-                $globalPosition = (int) $this->connection->fetchOne(
+                $storedGlobalPosition = $this->connection->fetchOne(
                     sprintf(
                         'SELECT position FROM %s WHERE singleton = ?%s',
                         $this->globalPositionTable,
@@ -88,6 +91,12 @@ final readonly class DbalEventStore implements EventStore
                     ),
                     [1]
                 );
+
+                if (false === $storedGlobalPosition) {
+                    throw new LogicException('The global event position allocator singleton is missing.');
+                }
+
+                $globalPosition = (int) $storedGlobalPosition;
 
                 // MySQL shared locking reads bypass old snapshots without requiring event-row write privileges.
                 $currentReadLock = $platform instanceof AbstractMySQLPlatform ? ' LOCK IN SHARE MODE' : '';
