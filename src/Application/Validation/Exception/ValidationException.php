@@ -13,8 +13,6 @@ use Fight\Common\Domain\Exception\ValidationException as BaseException;
  */
 class ValidationException extends BaseException
 {
-    private bool $publicRuleFailures = false;
-
     /**
      * Creates instance from validation errors
      *
@@ -28,27 +26,24 @@ class ValidationException extends BaseException
     }
 
     /**
-     * Records failures attributed only to public declaration rules
+     * Creates an ordinary validation exception without classifying its errors
      *
      * @param array<string, string[]> $errors
      *
-     * @internal The message map still requires public schema projection
+     * @deprecated Use fromErrors() instead.
      */
     public static function fromPublicRuleErrors(array $errors): self
     {
-        $exception = self::fromErrors($errors);
-        $exception->publicRuleFailures = true;
-
-        return $exception;
+        return self::fromErrors($errors);
     }
 
     /**
-     * Checks whether any private or custom validator contributed to this failure
+     * Returns false because failure visibility is no longer tracked
      *
-     * @internal The message map still requires public schema projection
+     * @deprecated Do not use this method to decide whether to present field errors.
      */
     public function hasOnlyPublicRuleFailures(): bool
     {
-        return $this->publicRuleFailures;
+        return false;
     }
 }

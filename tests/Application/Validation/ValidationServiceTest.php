@@ -44,11 +44,14 @@ class ValidationServiceTest extends UnitTestCase
         self::assertSame($input, $validationService->validateDeclared($input, $declaration)->toArray());
     }
 
-    public function test_that_validate_declared_reports_errors_for_repeated_and_server_only_rules(): void
+    #[TestWith(['profile'])]
+    #[TestWith([null])]
+    public function test_that_validate_declared_reports_errors_for_repeated_and_server_only_rules(?string $formName): void
     {
-        $declaration = new Validation('profile', [
+        $declaration = new Validation($formName, [
             ['field' => 'name', 'label' => 'Name', 'rules' => 'required'],
-            ['field' => 'name', 'label' => 'Name', 'rules' => 'min_length[3]'],
+            ['field' => 'name', 'label' => 'Name', 'rules' => 'min_length[3]',
+                'errors' => ['min_length' => 'Enter at least %2$s characters.']],
             ['field' => 'proof', 'label' => 'Proof', 'rules' => 'required', 'serverOnly' => true]
         ]);
 
@@ -57,7 +60,7 @@ class ValidationServiceTest extends UnitTestCase
             self::fail('Expected declared field errors');
         } catch (ValidationException $failure) {
             self::assertSame([
-                'name'  => ['Name must contain no less than 3 characters'],
+                'name'  => ['Enter at least 3 characters.'],
                 'proof' => ['Proof is required']
             ], $failure->getErrors());
         }

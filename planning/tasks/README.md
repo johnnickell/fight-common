@@ -57,5 +57,5 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00401](00401-TASK.md) | Remove a container-backed event handler even when the service is transient | ready-for-agent | — |
 | [TASK-00402](00402-TASK.md) | Keep queued custom validation isolated when declaration preparation fails | ready-for-agent | — |
 | [TASK-00403](00403-TASK.md) | Do not expose a subscription operation after it has stopped | ready-for-agent | — |
-| [TASK-00404](00404-TASK.md) | Deprecate public and private validation failure classification | ready-for-agent | — |
+| [TASK-00404](00404-TASK.md) | Deprecate public and private validation failure classification | done | — |
 <!-- /planning:records -->

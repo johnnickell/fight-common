@@ -89,9 +89,9 @@ These categories and consumer subtypes match by declared type, not by code, mess
 A default fail response is `{"status":"fail","data":{"message":"Permission denied."}}` for a 403
 (with an analogous fixed message for each status). A default server response is
 `{"status":"error","message":"Internal server error."}`. For `ServiceUnavailable` the default error
-message is `Service unavailable.`. No diagnostic code or context is included. The field-error map of an
-existing `ValidationException` remains private by default; its 400 does **not** imply that all validators are
-syntax errors. The application selects `RuleViolation` for an explicitly business-rule 422.
+message is `Service unavailable.`. No diagnostic code, context or field-error map is included by default.
+A validation 400 does **not** imply that all validators are syntax errors. The application selects
+`RuleViolation` for an explicitly business-rule 422.
 
 A trusted `SafeHttpProjector` may deliberately select a public `SafeHttpPresentation(message: '...', data: [...])`.
 For a fail response, supplied `data` replaces the default `{"message": ...}` entirely; a message without data
@@ -100,10 +100,16 @@ only if supplied. Data must be plain JSON arrays/scalars/null: no arbitrary obje
 `JsonSerializable` callbacks, recursive arrays, invalid UTF-8, non-finite numbers or over-deep data. Construction
 copies plain data recursively without retaining PHP array references: later changes to the projector's input
 cannot alter an accepted presentation. Invalid data at construction rejects the projection and falls back to
-generic 500. Public data safety remains the projector author's responsibility: use
-allowlisted, independently authored field messages; never forward exception messages, raw `getErrors()`, causes,
-request data or credential-bearing context. There is no client-controlled debug mode or automatic development
-exception-detail exposure. Deliberate development diagnostics require a separately trusted project-owned
+generic 500. Public data safety remains the projector author's responsibility. For known
+[declared submission validation](components/validation/index.md#symfony-exception-presentation), a host can select
+field feedback from the ordinary Application `ValidationException::getErrors()`, regardless of browser export.
+Scope that selection to a known declaration. The raw map retains defaults and overrides; even a declared default
+can disclose an internal argument such as a regex. Forward a field's messages only after reviewing all the labels,
+defaults, overrides and interpolated arguments that can contribute to that field. Otherwise, return independently
+authored corrective text or decline projection to keep the generic response. Never forward arbitrary validator maps,
+exception messages, causes, submitted values or credential-bearing context. Unexpected failures stay generic.
+There is no client-controlled debug mode or
+automatic development exception-detail exposure. Deliberate development diagnostics require a separately trusted project-owned
 configuration/path outside this middleware.
 
 ## HTTP-only failures and required headers
@@ -188,7 +194,8 @@ uses the same `SafeHttpErrorPolicy` and optional `SafeHttpProjector` as PSR-15; 
 projector explicitly to publish safe field data or supply an application 401 challenge. A missing
 challenge or Allow returns generic 500, never a protocol-incomplete 401/405. For native failures,
 projection receives the **original** Symfony exception and its translated status. Projections and
-metadata must be independently public-safe; raw validation errors are private by default.
+metadata must be independently public-safe. Common does not publish field errors automatically; a trusted
+host projector can select declared field feedback as described above.
 
 Supported native Symfony HTTP failures are `BadRequestHttpException` (400),
 `UnauthorizedHttpException` (401), `AccessDeniedHttpException` (403),

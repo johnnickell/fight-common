@@ -22,7 +22,7 @@ final class ValidationResult
     /**
      * Constructs ValidationResult
      */
-    private function __construct(private readonly string $state, private readonly bool $publicFailures = false)
+    private function __construct(private readonly string $state)
     {
     }
 
@@ -39,10 +39,12 @@ final class ValidationResult
 
     /**
      * Creates ValidationResult for failed state
+     *
+     * The legacy $publicFailures parameter is ignored.
      */
     public static function failed(ErrorData $errorData, bool $publicFailures = false): static
     {
-        $result = new static(static::FAILED, $publicFailures);
+        $result = new static(static::FAILED);
         $result->errorData = $errorData;
 
         return $result;
@@ -65,13 +67,13 @@ final class ValidationResult
     }
 
     /**
-     * Checks whether all failures came from public declaration rules
+     * Returns false because failure visibility is no longer tracked
      *
-     * @internal The presenter must still apply its public schema policy
+     * @deprecated Do not use this method to decide whether to present field errors.
      */
     public function hasOnlyPublicRuleFailures(): bool
     {
-        return $this->publicFailures;
+        return false;
     }
 
     /**

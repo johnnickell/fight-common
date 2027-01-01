@@ -20,6 +20,8 @@ final class RulesParser
     /**
      * Parses validation rules
      *
+     * Optional visibility data describes browser export, not submission failures.
+     *
      * @param array<int, ValidationRule> $rules
      *
      * @return array<string, array<int, array{type: string, args: string[], error: string, serverOnly?: bool}>>

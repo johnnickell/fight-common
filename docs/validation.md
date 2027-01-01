@@ -153,7 +153,7 @@ public function store(Request $request): JsonResponse { ... }
 | Property | Type | Default | Description |
 |---|---|---|---|
 | `rules` | `array` | `[]` | Array of rule-definition arrays. Each element declares one field's validation rules. See [Defining Rules](#defining-rules). |
-| `formName` | `?string` | `null` | Selects browser export for a named form and permits safe field messages on failure. |
+| `formName` | `?string` | `null` | Selects browser export for the named form only. |
 
 ---
 
@@ -380,18 +380,33 @@ to register `SafeSymfonyExceptionSubscriber` on `kernel.exception` with `SafeErr
 and a host-owned redacting diagnostics service. Common's generic JSON response is HTTP 400
 for unusable input, including malformed JSON and undeclared fields on `#[JsonBody]` Actions.
 
-A named, exportable form that fails only public rules throws
-`Fight\Common\Adapter\Validation\PublicFormValidationFailed`. A host's trusted error
-projector can select this type and use `getErrors()` for field messages. Private and mixed
-failures keep the generic response. Treat raw `ValidationException::getErrors()` as diagnostics.
-HTML requests follow Symfony's own error handling.
+The Application `ValidationException::getErrors()` returns all declared field errors with their
+existing defaults and `errors` overrides, including server-only rules and mixed failures.
+`formName` and `serverOnly` affect browser export only. No generated files or message comparisons
+are needed.
+
+Before publishing fields, scope the presenter to the known submission declaration and review the
+labels, defaults, overrides and interpolated arguments that can contribute to the output. A default
+can include internal rule arguments, such as a private regex. For example, supply a `match` override
+of `Choose a stronger password.` instead. Only forward messages reviewed as public-safe; for an
+unaudited field use independently authored corrective text, or keep the generic response. Do not
+forward arbitrary custom-validator errors, submitted values, secrets or diagnostics. The host owns
+status, field prefixes and response format; without a projector Common keeps its generic JSON
+response. HTML requests follow Symfony's own error handling.
+
+`Fight\Common\Adapter\Validation\PublicFormValidationFailed` is deprecated. It remains
+available for compatibility, but the subscriber no longer throws it. Replace marker checks with
+ordinary Application `ValidationException` handling scoped to declared submission validation.
+The deprecated `ValidationException::fromPublicRuleErrors()` now creates an ordinary exception;
+`hasOnlyPublicRuleFailures()` on both the exception and `ValidationResult` always returns `false`.
 
 ### Laravel exception presentation
 
 Wire the [safe native Laravel handler](../../safe-http-errors.md#laravel-native-report-and-render-lifecycle) instead of
 binding the removed error controller. For JSON, Common structured validation produces HTTP 400; native Laravel
-validation retains HTTP 422. Raw field errors are private by default in both cases. A trusted projector may
-publish safe fields. Non-JSON requests go to Laravel's own error handling.
+validation retains HTTP 422. Neither map is published by default. For Common declarations, a trusted host
+projector can present the same declared field feedback described above. Non-JSON requests go to Laravel's
+own error handling.
 
 ---
 
@@ -503,10 +518,10 @@ revision. Each rule contains `type`, a list of string `args`, a plain-text `mess
 | `min_length[n]`, `max_length[n]` | Compare Unicode character counts. Use a decimal length from 0 to 9999. |
 | `same[wire_field]` | Compares two present fields strictly. The peer must also be published, so its camelCase name can be sent in `depends_on`. |
 
-Omit the form name for server-only Actions such as pagination. Set `serverOnly: true` on a rule
-entry in a named form to keep the whole entry private. When only some rules for a field are
-private, give them their own entry for that field as in the login example. The server still applies
-all entries in order. Explicitly keep email format, non-string types, patterns, internal fields
+Omit the form name for Actions that do not export a browser schema, such as pagination. Set
+`serverOnly: true` on a rule entry in a named form to exclude the whole entry from export.
+When only some rules for a field should be excluded, give them their own entry for that field
+as in the login example. The server still applies all entries in order and reports their field errors. Explicitly keep email format, non-string types, patterns, internal fields
 and policy rules server-side. The exporter rejects rules outside the supported subset on public
 entries. Any public custom error text belongs in the same rule entry's `errors` map.
 

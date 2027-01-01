@@ -36,6 +36,15 @@ class ValidationResultTest extends UnitTestCase
         self::assertSame($applicationData, $result->getData());
     }
 
+    public function test_that_legacy_failure_flag_does_not_classify_errors(): void
+    {
+        $errorData = new ErrorData(['name' => ['Required']]);
+        $result = ValidationResult::failed($errorData, publicFailures: true);
+
+        self::assertSame($errorData, $result->getErrors());
+        self::assertFalse($result->hasOnlyPublicRuleFailures());
+    }
+
     public function test_that_get_errors_throws_when_called_on_passed_result(): void
     {
         $result = ValidationResult::passed(new ApplicationData([]));

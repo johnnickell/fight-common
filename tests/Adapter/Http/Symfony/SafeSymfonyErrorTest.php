@@ -18,8 +18,6 @@ use Fight\Common\Adapter\Http\Symfony\EventSubscriber\SymfonyExceptionSubscriber
 use Fight\Common\Adapter\Http\Symfony\EventSubscriber\SymfonyValidationSubscriber;
 use Fight\Common\Adapter\Http\Symfony\JSendResponse;
 use Fight\Common\Adapter\Http\Symfony\SymfonyHttpFailure;
-use Fight\Common\Adapter\Validation\PublicFormValidationFailed;
-use Fight\Common\Adapter\Validation\SchemaProjection;
 use Fight\Common\Application\Attribute\JsonBody;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
@@ -40,6 +38,7 @@ use Fight\Test\Common\TestCase\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\AbstractLogger;
 use Stringable;
 use RuntimeException;
@@ -72,7 +71,6 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Throwable;
 
 #[CoversClass(SymfonyValidationSubscriber::class)]
-#[CoversClass(SchemaProjection::class)]
 #[CoversClass(ApplicationValidationException::class)]
 #[CoversClass(SafeHttpFailure::class)]
 #[CoversClass(SafeErrorController::class)]
@@ -427,14 +425,14 @@ final class SafeSymfonyErrorTest extends UnitTestCase
         self::assertFalse($response->headers->has('WWW-Authenticate'));
     }
 
-    public function test_that_validation_subscriber_failure_is_fixed_without_public_field_data(): void
+    public function test_that_validation_subscriber_failure_stays_generic_without_a_projector(): void
     {
         $reports = [];
         $eventDispatcher = $this->dispatcher($this->diagnostics($reports));
         $eventDispatcher->addSubscriber(new SymfonyValidationSubscriber(new ValidationService()));
-        $request = Request::create('/validate', 'POST', [], server: ['HTTP_ACCEPT' => 'application/json']);
+        $request = Request::create('/validate', 'POST', ['alias' => 'SubmittedAlias'], server: ['HTTP_ACCEPT' => 'application/json']);
         $request->attributes->set('_controller', [new class {
-            #[Validation(rules: [['field' => 'email', 'label' => 'password=synthetic-secret', 'rules' => 'required']])]
+            #[Validation(rules: [['field' => 'alias', 'label' => 'Alias', 'rules' => 'match[/^InternalAliasFixture$/]']])]
             public function handle(): Response
             {
                 return new Response('should not execute');
@@ -446,15 +444,27 @@ final class SafeSymfonyErrorTest extends UnitTestCase
         self::assertSame('{"status":"fail","data":{"message":"Invalid input."}}', $response->getContent());
     }
 
-    public function test_that_a_protected_json_action_only_receives_validated_input_after_permission(): void
+    #[TestWith(['withExport'])]
+    #[TestWith(['withoutExport'])]
+    public function test_that_a_protected_json_action_only_receives_validated_input_after_permission(string $method): void
     {
         $reports = [];
+        // Only this rename action's declared validation runs on this fixture's dispatcher.
         $projector = new class implements SafeHttpProjector {
             public function project(Throwable $failure, int $status): ?SafeHttpPresentation
             {
-                return $failure instanceof PublicFormValidationFailed
-                    ? new SafeHttpPresentation(data: ['fields' => $failure->getErrors()])
-                    : null;
+                if (!$failure instanceof ApplicationValidationException) {
+                    return null;
+                }
+
+                $errors = $failure->getErrors();
+                // These fields have only reviewed messages in this declaration.
+                $fields = array_intersect_key($errors, ['name' => true, 'nickname' => true]);
+                if (isset($errors['alias'])) {
+                    $fields = ['alias' => ['Choose another alias.']] + $fields;
+                }
+
+                return $fields === [] ? null : new SafeHttpPresentation(data: ['fields' => $fields]);
             }
         };
         $dispatcher = $this->dispatcher($this->diagnostics($reports), $projector);
@@ -474,15 +484,27 @@ final class SafeSymfonyErrorTest extends UnitTestCase
         $action = new class {
             public int $calls = 0;
 
-            #[RenamePermission]
-            #[JsonBody]
-            #[Validation(formName: 'rename', rules: [
+            private const array RULES = [
                 ['field' => 'name', 'label' => 'Name', 'rules' => 'required|min_length[3]',
                     'errors' => ['min_length' => 'Enter at least %2$s characters.']],
-                ['field' => 'name', 'label' => 'Name', 'rules' => 'alpha', 'serverOnly' => true,
-                    'errors' => ['alpha' => 'Enter at least 3 characters.']],
-            ])]
-            public function __invoke(Request $request): JsonResponse
+                ['field' => 'name', 'label' => 'Name', 'rules' => 'alpha', 'serverOnly' => true],
+                ['field' => 'alias', 'label' => 'Alias', 'rules' => 'match[/^InternalAliasFixture$/]', 'serverOnly' => true],
+                ['field' => 'nickname', 'label' => 'Nickname', 'rules' => 'match[/^InternalNicknameFixture$/]',
+                    'serverOnly' => true, 'errors' => ['match' => 'Choose another nickname.']],
+            ];
+
+            #[RenamePermission]
+            #[JsonBody]
+            #[Validation(formName: 'rename', rules: self::RULES)]
+            public function withExport(Request $request): JsonResponse
+            {
+                return $this->withoutExport($request);
+            }
+
+            #[RenamePermission]
+            #[JsonBody]
+            #[Validation(rules: self::RULES)]
+            public function withoutExport(Request $request): JsonResponse
             {
                 ++$this->calls;
 
@@ -498,8 +520,17 @@ final class SafeSymfonyErrorTest extends UnitTestCase
             ['{"name":"Al"}', true, 400, ['status' => 'fail', 'data' => ['fields' => [
                 'name' => ['Enter at least 3 characters.'],
             ]]]],
-            ['{"name":"Alice!"}', true, 400, $generic],
-            ['{"name":"1"}', true, 400, $generic],
+            ['{"name":"Alice!-synthetic-secret"}', true, 400, ['status' => 'fail', 'data' => ['fields' => [
+                'name' => ['Name may only contain alphabetic characters'],
+            ]]]],
+            ['{"name":"1"}', true, 400, ['status' => 'fail', 'data' => ['fields' => [
+                'name' => ['Enter at least 3 characters.', 'Name may only contain alphabetic characters'],
+            ]]]],
+            ['{"name":"Alice","alias":"SubmittedAlias","nickname":"SubmittedNickname"}', true, 400,
+                ['status' => 'fail', 'data' => ['fields' => [
+                    'alias' => ['Choose another alias.'],
+                    'nickname' => ['Choose another nickname.'],
+                ]]]],
             ['{"name":"Alice"}', true, 200, ['name' => 'Alice']],
         ];
         foreach ($cases as [$body, $allowed, $status, $expected]) {
@@ -507,13 +538,24 @@ final class SafeSymfonyErrorTest extends UnitTestCase
                 'HTTP_ACCEPT' => 'application/json',
                 'CONTENT_TYPE' => 'application/json',
             ], content: $body);
-            $request->attributes->set('_controller', $action);
+            $request->attributes->set('_controller', [$action, $method]);
             $request->attributes->set('allowed', $allowed);
             $response = $kernel->handle($request);
 
             self::assertSame($status, $response->getStatusCode());
             self::assertSame($expected, json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR));
             self::assertSame($status === 200 ? 1 : 0, $action->calls);
+            if (isset($expected['data']['fields'])) {
+                $failure = $reports[array_key_last($reports)];
+                self::assertInstanceOf(ApplicationValidationException::class, $failure);
+                self::assertSame(ApplicationValidationException::class, $failure::class);
+                if (isset($expected['data']['fields']['alias'])) {
+                    self::assertSame([
+                        'alias' => ['Alias must match the regular expression "/^InternalAliasFixture$/"'],
+                        'nickname' => ['Choose another nickname.'],
+                    ], $failure->getErrors());
+                }
+            }
         }
     }
 
