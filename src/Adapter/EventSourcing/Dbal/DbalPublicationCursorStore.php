@@ -31,12 +31,7 @@ final readonly class DbalPublicationCursorStore implements PublicationCursorStor
      */
     public function load(string $publicationName): int
     {
-        $cursor = $this->connection->fetchOne(
-            sprintf('SELECT global_position FROM %s WHERE publication_name = ?', $this->tableName()),
-            [$publicationName]
-        );
-
-        return false === $cursor ? 0 : (int) $cursor;
+        return $this->storedCursor($publicationName) ?? 0;
     }
 
     /**
@@ -60,17 +55,23 @@ final readonly class DbalPublicationCursorStore implements PublicationCursorStor
         }
 
         try {
-            $this->connection->insert($this->tableName(), [
-                'publication_name' => $publicationName,
-                'global_position'  => $globalPosition
-            ]);
+            // A failed insert must roll back to a savepoint in a caller-owned transaction.
+            $this->connection->transactional(fn(Connection $connection): int|string => $connection->insert(
+                $this->tableName(),
+                ['publication_name' => $publicationName, 'global_position' => $globalPosition]
+            ));
 
             return;
-        } catch (UniqueConstraintViolationException) {
-            $this->advance($publicationName, $globalPosition);
-        }
+        } catch (UniqueConstraintViolationException $exception) {
+            if (0 !== $this->advance($publicationName, $globalPosition)) {
+                return;
+            }
 
-        $cursor = $this->load($publicationName);
+            $cursor = $this->storedCursor($publicationName);
+            if (null === $cursor || $cursor < $globalPosition) {
+                throw $exception;
+            }
+        }
 
         if ($globalPosition < $cursor) {
             throw new InvalidArgumentException(sprintf(
@@ -80,6 +81,19 @@ final readonly class DbalPublicationCursorStore implements PublicationCursorStor
                 $globalPosition
             ));
         }
+    }
+
+    /**
+     * Returns the cursor or null when the publication has no row
+     */
+    private function storedCursor(string $publicationName): ?int
+    {
+        $cursor = $this->connection->fetchOne(
+            sprintf('SELECT global_position FROM %s WHERE publication_name = ?', $this->tableName()),
+            [$publicationName]
+        );
+
+        return false === $cursor ? null : (int) $cursor;
     }
 
     /**

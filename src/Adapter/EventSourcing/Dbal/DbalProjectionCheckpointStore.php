@@ -31,12 +31,7 @@ final readonly class DbalProjectionCheckpointStore implements ProjectionCheckpoi
      */
     public function load(string $projectorName): int
     {
-        $checkpoint = $this->connection->fetchOne(
-            sprintf('SELECT global_position FROM %s WHERE projector_name = ?', $this->tableName()),
-            [$projectorName]
-        );
-
-        return false === $checkpoint ? 0 : (int) $checkpoint;
+        return $this->storedCheckpoint($projectorName) ?? 0;
     }
 
     /**
@@ -60,17 +55,23 @@ final readonly class DbalProjectionCheckpointStore implements ProjectionCheckpoi
         }
 
         try {
-            $this->connection->insert($this->tableName(), [
-                'projector_name'  => $projectorName,
-                'global_position' => $globalPosition
-            ]);
+            // A failed insert must roll back to a savepoint in a caller-owned transaction.
+            $this->connection->transactional(fn(Connection $connection): int|string => $connection->insert(
+                $this->tableName(),
+                ['projector_name' => $projectorName, 'global_position' => $globalPosition]
+            ));
 
             return;
-        } catch (UniqueConstraintViolationException) {
-            $this->advance($projectorName, $globalPosition);
-        }
+        } catch (UniqueConstraintViolationException $exception) {
+            if (0 !== $this->advance($projectorName, $globalPosition)) {
+                return;
+            }
 
-        $checkpoint = $this->load($projectorName);
+            $checkpoint = $this->storedCheckpoint($projectorName);
+            if (null === $checkpoint || $checkpoint < $globalPosition) {
+                throw $exception;
+            }
+        }
 
         if ($globalPosition < $checkpoint) {
             throw new InvalidArgumentException(sprintf(
@@ -107,6 +108,19 @@ final readonly class DbalProjectionCheckpointStore implements ProjectionCheckpoi
                 );
             }
         }
+    }
+
+    /**
+     * Returns the checkpoint or null when the projector has no row
+     */
+    private function storedCheckpoint(string $projectorName): ?int
+    {
+        $checkpoint = $this->connection->fetchOne(
+            sprintf('SELECT global_position FROM %s WHERE projector_name = ?', $this->tableName()),
+            [$projectorName]
+        );
+
+        return false === $checkpoint ? null : (int) $checkpoint;
     }
 
     /**

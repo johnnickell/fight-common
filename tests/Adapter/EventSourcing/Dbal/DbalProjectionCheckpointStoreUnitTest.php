@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Test\Common\Adapter\EventSourcing\Dbal;
 
+use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -82,7 +83,7 @@ final class DbalProjectionCheckpointStoreUnitTest extends UnitTestCase
         $connection->shouldReceive('insert')->once()->with('"'.$tableName.'"', [
             'projector_name' => 'orders',
             'global_position' => 7,
-        ]);
+        ])->andReturn(1);
 
         new DbalProjectionCheckpointStore($connection, new DbalTableName($tableName))->save('orders', 7);
     }
@@ -99,10 +100,7 @@ final class DbalProjectionCheckpointStoreUnitTest extends UnitTestCase
             'projector_name' => 'orders',
             'global_position' => 7,
         ])->andThrow($this->uniqueConstraintViolation());
-        $connection->shouldReceive('fetchOne')->once()->with(
-            'SELECT global_position FROM "'.$tableName.'" WHERE projector_name = ?',
-            ['orders'],
-        )->andReturn(7);
+        $connection->shouldNotReceive('fetchOne');
 
         new DbalProjectionCheckpointStore($connection, new DbalTableName($tableName))->save('orders', 7);
     }
@@ -120,6 +118,32 @@ final class DbalProjectionCheckpointStoreUnitTest extends UnitTestCase
         $this->expectExceptionMessage('Projection checkpoint orders cannot move backward from 8 to 7.');
 
         $projectionCheckpointStore->save('orders', 7);
+    }
+
+    public function test_that_save_accepts_equal_zero_progress_when_the_update_changes_no_rows(): void
+    {
+        $connection = $this->checkpointConnection();
+        $connection->shouldReceive('executeStatement')->twice()->andReturn(0);
+        $connection->shouldReceive('insert')->once()->andThrow($this->uniqueConstraintViolation());
+        $connection->shouldReceive('fetchOne')->once()->andReturn('0');
+
+        new DbalProjectionCheckpointStore($connection)->save('orders', 0);
+    }
+
+    public function test_that_save_preserves_a_unique_violation_when_the_key_is_absent(): void
+    {
+        $connection = $this->checkpointConnection();
+        $exception = $this->uniqueConstraintViolation();
+        $connection->shouldReceive('executeStatement')->twice()->andReturn(0);
+        $connection->shouldReceive('insert')->once()->andThrow($exception);
+        $connection->shouldReceive('fetchOne')->once()->andReturn(false);
+
+        try {
+            new DbalProjectionCheckpointStore($connection)->save('orders', 7);
+            self::fail('Expected the original unique constraint violation.');
+        } catch (UniqueConstraintViolationException $actual) {
+            self::assertSame($exception, $actual);
+        }
     }
 
     #[DataProvider('tableNames')]
@@ -166,6 +190,7 @@ final class DbalProjectionCheckpointStoreUnitTest extends UnitTestCase
     {
         $connection = $this->mock(Connection::class);
         $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('transactional')->andReturnUsing(static fn(Closure $operation): mixed => $operation($connection));
 
         return $connection;
     }

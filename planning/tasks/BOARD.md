@@ -1,11 +1,16 @@
 # TASK Board
 
 <!-- planning:board -->
+## Active Work
+
+| Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
+|---|---|---|---|---|---|---|
+| 8 | [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | — (standalone bug) | in-progress | — | — |
+
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 8 | [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00360](00360-TASK.md) | Preserve HTTP request and response streams while logging | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00361](00361-TASK.md) | Settle Fight promises when native Guzzle results are not responses | — (standalone bug) | ready-for-agent | — | — |
 | 11 | [TASK-00362](00362-TASK.md) | Keep configured template helpers on the shared engine | — (standalone bug) | ready-for-agent | — | — |
