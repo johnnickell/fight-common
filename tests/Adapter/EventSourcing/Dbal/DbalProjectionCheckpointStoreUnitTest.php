@@ -8,6 +8,7 @@ use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStore;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
@@ -123,9 +124,13 @@ final class DbalProjectionCheckpointStoreUnitTest extends UnitTestCase
     public function test_that_save_accepts_equal_zero_progress_when_the_update_changes_no_rows(): void
     {
         $connection = $this->checkpointConnection();
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new MySQLPlatform());
         $connection->shouldReceive('executeStatement')->twice()->andReturn(0);
         $connection->shouldReceive('insert')->once()->andThrow($this->uniqueConstraintViolation());
-        $connection->shouldReceive('fetchOne')->once()->andReturn('0');
+        $connection->shouldReceive('fetchOne')->once()->with(
+            'SELECT global_position FROM `projection_checkpoints` WHERE projector_name = ? LOCK IN SHARE MODE',
+            ['orders'],
+        )->andReturn('0');
 
         new DbalProjectionCheckpointStore($connection)->save('orders', 0);
     }
@@ -189,7 +194,7 @@ final class DbalProjectionCheckpointStoreUnitTest extends UnitTestCase
     private function checkpointConnection(): Connection&MockInterface
     {
         $connection = $this->mock(Connection::class);
-        $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
+        $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform())->byDefault();
         $connection->shouldReceive('transactional')->andReturnUsing(static fn(Closure $operation): mixed => $operation($connection));
 
         return $connection;

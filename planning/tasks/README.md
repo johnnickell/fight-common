@@ -12,7 +12,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | done | — |
 | [TASK-00357](00357-TASK.md) | Keep seeded in-memory event feeds ordered and prefix-stable | done | — |
 | [TASK-00358](00358-TASK.md) | Reject a missing DBAL event allocator before writing | done | — |
-| [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | done | — |
+| [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | in-progress | — |
 | [TASK-00360](00360-TASK.md) | Preserve HTTP request and response streams while logging | ready-for-agent | — |
 | [TASK-00361](00361-TASK.md) | Settle Fight promises when native Guzzle results are not responses | ready-for-agent | — |
 | [TASK-00362](00362-TASK.md) | Keep configured template helpers on the shared engine | ready-for-agent | — |

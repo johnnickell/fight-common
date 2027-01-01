@@ -6,6 +6,7 @@ namespace Fight\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
 use Fight\Common\Application\EventSourcing\PublicationCursorStore;
 use InvalidArgumentException;
@@ -67,7 +68,7 @@ final readonly class DbalPublicationCursorStore implements PublicationCursorStor
                 return;
             }
 
-            $cursor = $this->storedCursor($publicationName);
+            $cursor = $this->storedCursor($publicationName, recovering: true);
             if (null === $cursor || $cursor < $globalPosition) {
                 throw $exception;
             }
@@ -86,10 +87,16 @@ final readonly class DbalPublicationCursorStore implements PublicationCursorStor
     /**
      * Returns the cursor or null when the publication has no row
      */
-    private function storedCursor(string $publicationName): ?int
+    private function storedCursor(string $publicationName, bool $recovering = false): ?int
     {
+        $readLock = '';
+        if ($recovering && $this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            // A plain MySQL read can still see the snapshot from before the winning insert.
+            $readLock = ' LOCK IN SHARE MODE';
+        }
+
         $cursor = $this->connection->fetchOne(
-            sprintf('SELECT global_position FROM %s WHERE publication_name = ?', $this->tableName()),
+            sprintf('SELECT global_position FROM %s WHERE publication_name = ?%s', $this->tableName(), $readLock),
             [$publicationName]
         );
 

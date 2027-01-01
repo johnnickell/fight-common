@@ -8,6 +8,7 @@ use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationCursorStore;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
@@ -27,7 +28,7 @@ final class DbalPublicationCursorStoreUnitTest extends UnitTestCase
     {
         parent::setUp();
         $this->connection = $this->mock(Connection::class);
-        $this->connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform());
+        $this->connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform())->byDefault();
         $this->connection->shouldReceive('transactional')->andReturnUsing(fn(Closure $operation): mixed => $operation($this->connection));
     }
 
@@ -103,9 +104,13 @@ final class DbalPublicationCursorStoreUnitTest extends UnitTestCase
 
     public function test_that_save_accepts_equal_zero_progress_when_the_update_changes_no_rows(): void
     {
+        $this->connection->shouldReceive('getDatabasePlatform')->andReturn(new MySQLPlatform());
         $this->connection->shouldReceive('executeStatement')->twice()->andReturn(0);
         $this->connection->shouldReceive('insert')->once()->andThrow($this->uniqueConstraintViolation());
-        $this->connection->shouldReceive('fetchOne')->once()->andReturn('0');
+        $this->connection->shouldReceive('fetchOne')->once()->with(
+            'SELECT global_position FROM `publication_cursors` WHERE publication_name = ? LOCK IN SHARE MODE',
+            ['orders'],
+        )->andReturn('0');
         $this->cursorStore(null)->save('orders', 0);
     }
 

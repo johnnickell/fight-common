@@ -6,6 +6,7 @@ namespace Fight\Common\Adapter\EventSourcing\Dbal;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
 use Fight\Common\Application\EventSourcing\ProjectionCheckpointStore;
 use InvalidArgumentException;
@@ -67,7 +68,7 @@ final readonly class DbalProjectionCheckpointStore implements ProjectionCheckpoi
                 return;
             }
 
-            $checkpoint = $this->storedCheckpoint($projectorName);
+            $checkpoint = $this->storedCheckpoint($projectorName, recovering: true);
             if (null === $checkpoint || $checkpoint < $globalPosition) {
                 throw $exception;
             }
@@ -113,10 +114,16 @@ final readonly class DbalProjectionCheckpointStore implements ProjectionCheckpoi
     /**
      * Returns the checkpoint or null when the projector has no row
      */
-    private function storedCheckpoint(string $projectorName): ?int
+    private function storedCheckpoint(string $projectorName, bool $recovering = false): ?int
     {
+        $readLock = '';
+        if ($recovering && $this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            // A plain MySQL read can still see the snapshot from before the winning insert.
+            $readLock = ' LOCK IN SHARE MODE';
+        }
+
         $checkpoint = $this->connection->fetchOne(
-            sprintf('SELECT global_position FROM %s WHERE projector_name = ?', $this->tableName()),
+            sprintf('SELECT global_position FROM %s WHERE projector_name = ?%s', $this->tableName(), $readLock),
             [$projectorName]
         );
 
