@@ -22,7 +22,9 @@ use Fight\Test\Common\TestCase\EventSourcing\ConformanceEventMappingProvider;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceHistoricalEventRecord;
 use Fight\Test\Common\TestCase\EventSourcing\ConformanceOrderPlaced;
 use Fight\Test\Common\TestCase\EventSourcing\EventStoreConformanceTestCase;
+use OverflowException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 
 #[CoversClass(InMemoryEventStore::class)]
@@ -139,6 +141,65 @@ final class InMemoryEventStoreTest extends EventStoreConformanceTestCase
             static fn (StoredEvent $event): int => $event->globalPosition(),
             [...$eventStore->readAllAfter(11, 3)],
         ));
+    }
+
+    #[TestWith([1, PHP_INT_MAX - 1], 'global position limit')]
+    #[TestWith([PHP_INT_MAX - 1, 1], 'stream version limit')]
+    public function test_that_append_rejects_a_batch_that_exceeds_position_capacity_without_writing(
+        int $streamVersion,
+        int $globalPosition,
+    ): void {
+        $streamId = new StreamId('order', 'order-42');
+        $eventStore = $this->createEventStoreWithHistory(new EventMapper([new ConformanceEventMappingProvider()]), [
+            self::historicalRecord($streamId, $streamVersion, $globalPosition),
+        ]);
+        $streamBefore = [...$eventStore->readStream($streamId)];
+        $feedBefore = [...$eventStore->readAllAfter(0, 3)];
+        $messages = [self::orderPlacedMessage('order-42'), self::orderPlacedMessage('order-42')];
+
+        $this->expectException(OverflowException::class);
+        $this->expectExceptionMessage('The event batch exceeds the remaining stream or global feed position capacity.');
+
+        try {
+            $eventStore->append($streamId, $streamVersion, $messages);
+        } finally {
+            self::assertEquals(
+                [$streamBefore, $feedBefore],
+                [[...$eventStore->readStream($streamId)], [...$eventStore->readAllAfter(0, 3)]],
+            );
+        }
+    }
+
+    public function test_that_a_batch_that_fills_position_capacity_can_be_retried_without_writing(): void
+    {
+        $streamId = new StreamId('order', 'order-42');
+        $seedPosition = PHP_INT_MAX - 2;
+        $eventStore = $this->createEventStoreWithHistory(new EventMapper([new ConformanceEventMappingProvider()]), [
+            self::historicalRecord($streamId, $seedPosition, $seedPosition),
+        ]);
+        $messages = [self::orderPlacedMessage('order-42'), self::orderPlacedMessage('order-42')];
+
+        $eventStore->append($streamId, $seedPosition, $messages);
+        $stream = [...$eventStore->readStream($streamId)];
+        $appended = [...$eventStore->readAllAfter($seedPosition, 3)];
+
+        self::assertSame([PHP_INT_MAX - 1, PHP_INT_MAX], array_map(
+            static fn (StoredEvent $event): int => $event->globalPosition(),
+            $appended,
+        ));
+        self::assertSame([$seedPosition, PHP_INT_MAX - 1, PHP_INT_MAX], array_map(
+            static fn (StoredEvent $event): int => $event->streamVersion(),
+            $stream,
+        ));
+        self::assertSame(
+            array_map(static fn (EventMessage $message): string => (string) $message->id(), $messages),
+            array_map(static fn (StoredEvent $event): string => (string) $event->message()->id(), $appended),
+        );
+
+        $eventStore->append($streamId, $seedPosition, $messages);
+
+        self::assertEquals($stream, [...$eventStore->readStream($streamId)]);
+        self::assertEquals($appended, [...$eventStore->readAllAfter($seedPosition, 3)]);
     }
 
     private static function historicalRecord(StreamId $streamId, int $version, int $position): ConformanceHistoricalEventRecord

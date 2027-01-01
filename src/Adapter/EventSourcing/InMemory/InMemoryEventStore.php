@@ -13,6 +13,7 @@ use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use InvalidArgumentException;
+use OverflowException;
 
 /**
  * Class InMemoryEventStore
@@ -46,6 +47,9 @@ final class InMemoryEventStore implements EventStore
 
     /**
      * Appends one ordered batch of event messages to a stream
+     *
+     * @throws OptimisticConcurrencyException If the batch conflicts with existing history.
+     * @throws OverflowException If a new batch cannot fit in the remaining position range.
      */
     public function append(StreamId $streamId, int $expectedVersion, array $messages): void
     {
@@ -98,6 +102,13 @@ final class InMemoryEventStore implements EventStore
         }
 
         $globalPosition = array_last($this->records)?->globalPosition() ?? 0;
+        $highestStartingPosition = PHP_INT_MAX - count($mappedMessages);
+
+        if (max($streamVersion, $globalPosition) > $highestStartingPosition) {
+            throw new OverflowException(
+                'The event batch exceeds the remaining stream or global feed position capacity.'
+            );
+        }
 
         foreach ($mappedMessages as [$message, $mappedEvent]) {
             ++$streamVersion;
