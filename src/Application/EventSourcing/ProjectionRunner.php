@@ -6,6 +6,8 @@ namespace Fight\Common\Application\EventSourcing;
 
 use Fight\Common\Domain\EventSourcing\EventStore;
 
+use function iterator_to_array;
+
 /**
  * Class ProjectionRunner
  *
@@ -31,7 +33,7 @@ final readonly class ProjectionRunner
     public function run(Projector $projector, int $limit): void
     {
         $projectorName = $projector->name();
-        $eventClasses = [...$projector->eventClasses()];
+        $eventClasses = iterator_to_array($projector->eventClasses(), false);
         $checkpoint = $this->projectionCheckpointStore->load($projectorName);
 
         foreach ($this->eventStore->readAllAfter($checkpoint, $limit) as $event) {

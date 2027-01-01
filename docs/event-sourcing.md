@@ -436,8 +436,9 @@ the same event therefore has no further effect:
 ```
 
 Keep `orders.order-summary` stable across PHP class refactors because it is the
-durable checkpoint identity. `eventClasses()` contains the current, hydrated
-payload classes from the `EventMapper`, not stored event aliases.
+durable checkpoint identity. The values returned by `eventClasses()` are the
+current, hydrated payload classes from the `EventMapper`, not stored event aliases.
+The runner ignores iterable keys, including repeated keys, and matches exact payload classes.
 
 Install the checkpoint schema independently from the event-store schema as an
 application deployment step, then compose the public worker contracts:

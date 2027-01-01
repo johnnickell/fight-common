@@ -1,11 +1,16 @@
 # TASK Board
 
 <!-- planning:board -->
+## Active Work
+
+| Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
+|---|---|---|---|---|---|---|
+| 4 | [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | — (standalone bug) | in-progress | — | — |
+
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 4 | [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | — (standalone bug) | ready-for-agent | — | — |
 | 5 | [TASK-00358](00358-TASK.md) | Reject a missing DBAL event allocator before writing | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00357](00357-TASK.md) | Keep seeded in-memory event feeds ordered and prefix-stable | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | — (standalone bug) | ready-for-agent | — | — |

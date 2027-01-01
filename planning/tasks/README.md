@@ -9,7 +9,7 @@ Generated from individual records. Preserve IDs and history; archive only on an 
 | [TASK-00345](00345-TASK.md) | Qualify Fight Common lifecycle with the v3 ingress supplier | needs-info | — |
 | [TASK-00354](00354-TASK.md) | Apply zero file permissions through the Laravel filesystem adapter | done | — |
 | [TASK-00355](00355-TASK.md) | Record database subscriber failures without stalling publication | done | — |
-| [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | ready-for-agent | — |
+| [TASK-00356](00356-TASK.md) | Project all declared event classes regardless of iterable keys | in-progress | — |
 | [TASK-00357](00357-TASK.md) | Keep seeded in-memory event feeds ordered and prefix-stable | ready-for-agent | — |
 | [TASK-00358](00358-TASK.md) | Reject a missing DBAL event allocator before writing | ready-for-agent | — |
 | [TASK-00359](00359-TASK.md) | Keep DBAL progress writes correct in PostgreSQL transactions | ready-for-agent | — |
