@@ -168,8 +168,10 @@ index names to coexist with the original table; default event index names and al
 Configuration itself performs no SQL. `install()` explicitly creates missing selected tables and initializes
 a missing singleton at position zero; repeated installation leaves existing tables/state intact. As before,
 it does not validate or repair existing event-column definitions, infer a sequence from history, rename,
-copy, migrate or rewrite data. Missing selected storage raises the existing DBAL errors from reads/appends;
-incompatible selected sequence storage fails initialization, while incompatible existing event storage may
+copy, migrate or rewrite data. Missing selected tables raise the existing DBAL errors when accessed.
+If the selected position table exists but its singleton is missing, `append()` throws `LogicException`
+before reading or writing events. Appending does not recreate the singleton or infer a position from history.
+Incompatible selected sequence storage fails initialization, while incompatible existing event storage may
 fail only when used. Overridden logical tables never fall back to populated defaults.
 
 A changed name selects **different storage**, not migrated history. For a partial override, intentionally

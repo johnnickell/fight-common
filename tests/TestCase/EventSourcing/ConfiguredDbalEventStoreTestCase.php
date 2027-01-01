@@ -14,6 +14,7 @@ use Fight\Common\Domain\EventSourcing\EventMapper;
 use Fight\Common\Domain\EventSourcing\EventStore;
 use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 abstract class ConfiguredDbalEventStoreTestCase extends EventStoreConformanceTestCase
@@ -151,6 +152,30 @@ abstract class ConfiguredDbalEventStoreTestCase extends EventStoreConformanceTes
                 }
             }
         }
+    }
+
+    public function test_that_append_rejects_a_missing_configured_allocator_without_writing(): void
+    {
+        $connection = $this->resetDatabase();
+        $tables = new DbalEventStoreTables('Order', 'Group');
+        (new DbalEventStoreSchema($tables))->install($connection);
+        $positionTable = $tables->globalPositionTable()->quoted($connection->getDatabasePlatform());
+        $connection->delete($positionTable, ['singleton' => 1]);
+        $eventStore = new DbalEventStore($connection, new EventMapper([new ConformanceEventMappingProvider()]), $tables);
+        $streamId = new StreamId('order', 'new');
+        $failure = null;
+
+        try {
+            $eventStore->append($streamId, 0, [EventMessage::create(new ConformanceOrderPlaced('new'))]);
+        } catch (LogicException $logicException) {
+            $failure = $logicException;
+        }
+
+        self::assertFalse($connection->isTransactionActive());
+        self::assertFalse($connection->fetchOne('SELECT position FROM '.$positionTable.' WHERE singleton = ?', [1]));
+        self::assertSame([], array_map(static fn ($event) => $event->globalPosition(), [...$eventStore->readStream($streamId)]));
+        self::assertInstanceOf(LogicException::class, $failure);
+        self::assertSame('The global event position allocator singleton is missing.', $failure->getMessage());
     }
 
     public function test_that_incompatible_selected_storage_is_not_repaired_or_replaced(): void
