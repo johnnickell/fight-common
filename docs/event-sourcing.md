@@ -486,11 +486,11 @@ or reset old checkpoints. A missing row in the new table means position zero the
 model. Consumers own deployment privileges, existing-data operations and coherent worker composition.
 
 Load, first/equal/monotonic saves, duplicate-key recovery and reset all use the selected table. Backward saves
-reject with `InvalidArgumentException`. Within a caller-owned DBAL transaction, `save()` isolates insert attempts
-with a savepoint and does not commit or roll back the outer transaction. An unrelated uniqueness conflict is not
-reported as saved progress. Reset affects only that table's named projector; the stop-worker, read-model cleanup
-and restart responsibilities below are unchanged. Selecting a different table is not a reset or recovery
-procedure, and configuration grants no administrative authority.
+reject with `InvalidArgumentException`. For both checkpoint and publication cursor saves, `save()` isolates insert
+attempts with a savepoint in a caller-owned DBAL transaction and does not commit or roll back the outer transaction.
+An unrelated uniqueness conflict is not reported as saved progress. Reset affects only that table's named projector;
+the stop-worker, read-model cleanup and restart responsibilities below are unchanged. Selecting a different table is
+not a reset or recovery procedure, and configuration grants no administrative authority.
 
 ### Poll and rebuild
 
@@ -616,11 +616,10 @@ selected storage raises existing DBAL errors on use, without implicit installati
 defaults. Installation never renames, migrates or copies old cursor/failure data. A missing cursor row in newly
 selected storage means zero there, not recovered publication progress: switching storage can redispatch history.
 
-Cursor loads, monotonic saves and duplicate-key recovery all use the selected cursor table. Like checkpoint
-saves, cursor saves isolate insert attempts in a savepoint when the caller owns the DBAL transaction and do not
-report an unrelated uniqueness conflict as saved progress. Parent and ordered handler snapshots are recorded
-atomically under their selected names; recording failure rolls back the attempt, and retries retain the first
-evidence per publication name/global position. On Oracle MySQL, both diagnostic
+Cursor loads, monotonic saves and duplicate-key recovery all use the selected cursor table. Cursor saves follow the
+[same transaction guarantees as checkpoint saves](#configure-the-checkpoint-table). Parent and ordered handler snapshots
+are recorded atomically under their selected names; recording failure rolls back the attempt, and retries retain the
+first evidence per publication name/global position. On Oracle MySQL, both diagnostic
 columns compare publication names exactly, like the cursor. See [the upgrade steps](#upgrade-mysql-publication-failure-keys)
 for existing tables. Stored columns, bounded diagnostics and delivery semantics below are unchanged. There is
 no new reset, automatic replay, exactly-once guarantee or public query.

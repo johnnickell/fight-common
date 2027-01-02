@@ -8,6 +8,7 @@ use Closure;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStore;
@@ -123,8 +124,7 @@ final class DbalProjectionCheckpointStoreUnitTest extends UnitTestCase
 
     public function test_that_save_accepts_equal_zero_progress_when_the_update_changes_no_rows(): void
     {
-        $connection = $this->checkpointConnection();
-        $connection->shouldReceive('getDatabasePlatform')->andReturn(new MySQLPlatform());
+        $connection = $this->checkpointConnection(new MySQLPlatform());
         $connection->shouldReceive('executeStatement')->twice()->andReturn(0);
         $connection->shouldReceive('insert')->once()->andThrow($this->uniqueConstraintViolation());
         $connection->shouldReceive('fetchOne')->once()->with(
@@ -191,10 +191,10 @@ final class DbalProjectionCheckpointStoreUnitTest extends UnitTestCase
         new DbalProjectionCheckpointStore($connection, new DbalTableName($tableName))->reset('orders');
     }
 
-    private function checkpointConnection(): Connection&MockInterface
+    private function checkpointConnection(AbstractPlatform $platform = new SQLitePlatform()): Connection&MockInterface
     {
         $connection = $this->mock(Connection::class);
-        $connection->shouldReceive('getDatabasePlatform')->andReturn(new SQLitePlatform())->byDefault();
+        $connection->shouldReceive('getDatabasePlatform')->andReturn($platform);
         $connection->shouldReceive('transactional')->andReturnUsing(static fn(Closure $operation): mixed => $operation($connection));
 
         return $connection;
