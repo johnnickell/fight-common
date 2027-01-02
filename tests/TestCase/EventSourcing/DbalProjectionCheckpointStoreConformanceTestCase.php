@@ -6,6 +6,7 @@ namespace Fight\Test\Common\TestCase\EventSourcing;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStoreSchema;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
@@ -56,6 +57,58 @@ abstract class DbalProjectionCheckpointStoreConformanceTestCase extends Projecti
         $checkpointSchema->install($connection);
         $this->assertStorageOperationsFail($projectionCheckpointStore);
         self::assertSame(99, new DbalProjectionCheckpointStore($connection)->load('orders.order-summary'));
+    }
+
+    public function test_that_equal_and_backward_saves_leave_the_caller_transaction_usable(): void
+    {
+        $connection = $this->resetDatabase();
+        $projectionCheckpointStore = new DbalProjectionCheckpointStore($connection);
+        $projectionCheckpointStore->save('orders', 7);
+        $observer = new DbalProjectionCheckpointStore($this->createConnection());
+
+        $connection->beginTransaction();
+        try {
+            $projectionCheckpointStore->save('prior', 1);
+            $projectionCheckpointStore->save('orders', 7);
+            try {
+                $projectionCheckpointStore->save('orders', 6);
+                self::fail('Expected the backward save to be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertSame('Projection checkpoint orders cannot move backward from 7 to 6.', $exception->getMessage());
+            }
+            self::assertSame(7, $projectionCheckpointStore->load('orders'));
+            self::assertSame(1, $projectionCheckpointStore->load('prior'));
+            self::assertSame(0, $observer->load('prior'));
+            $projectionCheckpointStore->save('later', 2);
+            $connection->commit();
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+        }
+
+        self::assertSame(1, $observer->load('prior'));
+        self::assertSame(2, $observer->load('later'));
+    }
+
+    public function test_that_save_reports_a_unique_position_conflict_for_a_distinct_key(): void
+    {
+        $connection = $this->resetDatabase();
+        $connection->executeStatement('CREATE UNIQUE INDEX checkpoint_position ON projection_checkpoints (global_position)');
+        $projectionCheckpointStore = new DbalProjectionCheckpointStore($connection);
+        $projectionCheckpointStore->save('orders', 7);
+
+        $connection->beginTransaction();
+        try {
+            $projectionCheckpointStore->save('billing', 7);
+            self::fail('Expected a unique constraint violation for the occupied position.');
+        } catch (UniqueConstraintViolationException $exception) {
+            self::assertNotNull($exception->getSQLState());
+            self::assertSame(7, $projectionCheckpointStore->load('orders'));
+            self::assertSame(0, $projectionCheckpointStore->load('billing'));
+        } finally {
+            $connection->rollBack();
+        }
     }
 
     protected function createProjectionCheckpointStore(): ProjectionCheckpointStore

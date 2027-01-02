@@ -7,6 +7,7 @@ namespace Fight\Test\Common\Adapter\EventSourcing\Dbal;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
+use Doctrine\DBAL\TransactionIsolationLevel;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalProjectionCheckpointStoreSchema;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
@@ -59,6 +60,25 @@ final class MysqlDbalProjectionCheckpointStoreTest extends DbalProjectionCheckpo
         $checkpointStore->reset('orders ');
         self::assertSame(0, $checkpointStore->load('orders '));
         self::assertSame(11, $checkpointStore->load('orders'));
+    }
+
+    public function test_that_mysql_accepts_equal_progress_after_the_caller_snapshot(): void
+    {
+        $connection = $this->resetDatabase();
+        $checkpointStore = new DbalProjectionCheckpointStore($connection);
+        $concurrentCheckpointStore = new DbalProjectionCheckpointStore($this->createConnection());
+        $connection->setTransactionIsolation(TransactionIsolationLevel::REPEATABLE_READ);
+        $connection->beginTransaction();
+        try {
+            self::assertSame(0, $checkpointStore->load('orders'));
+            $concurrentCheckpointStore->save('orders', 7);
+
+            $checkpointStore->save('orders', 7);
+
+            self::assertSame(0, $checkpointStore->load('orders'));
+        } finally {
+            $connection->rollBack();
+        }
     }
 
     protected function createConnection(): Connection

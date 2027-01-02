@@ -6,6 +6,7 @@ namespace Fight\Test\Common\TestCase\EventSourcing;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationCursorStore;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalPublicationCursorStoreSchema;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTableName;
@@ -53,6 +54,58 @@ abstract class DbalPublicationCursorStoreConformanceTestCase extends Publication
         $schema->install($connection);
         $this->assertStorageOperationsFail($publicationCursorStore);
         self::assertSame(99, new DbalPublicationCursorStore($connection)->load('orders.primary'));
+    }
+
+    public function test_that_equal_and_backward_saves_leave_the_caller_transaction_usable(): void
+    {
+        $connection = $this->resetDatabase();
+        $publicationCursorStore = new DbalPublicationCursorStore($connection);
+        $publicationCursorStore->save('orders', 7);
+        $observer = new DbalPublicationCursorStore($this->createConnection());
+
+        $connection->beginTransaction();
+        try {
+            $publicationCursorStore->save('prior', 1);
+            $publicationCursorStore->save('orders', 7);
+            try {
+                $publicationCursorStore->save('orders', 6);
+                self::fail('Expected the backward save to be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertSame('Publication cursor orders cannot move backward from 7 to 6.', $exception->getMessage());
+            }
+            self::assertSame(7, $publicationCursorStore->load('orders'));
+            self::assertSame(1, $publicationCursorStore->load('prior'));
+            self::assertSame(0, $observer->load('prior'));
+            $publicationCursorStore->save('later', 2);
+            $connection->commit();
+        } finally {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+        }
+
+        self::assertSame(1, $observer->load('prior'));
+        self::assertSame(2, $observer->load('later'));
+    }
+
+    public function test_that_save_reports_a_unique_position_conflict_for_a_distinct_key(): void
+    {
+        $connection = $this->resetDatabase();
+        $connection->executeStatement('CREATE UNIQUE INDEX cursor_position ON publication_cursors (global_position)');
+        $publicationCursorStore = new DbalPublicationCursorStore($connection);
+        $publicationCursorStore->save('orders', 7);
+
+        $connection->beginTransaction();
+        try {
+            $publicationCursorStore->save('billing', 7);
+            self::fail('Expected a unique constraint violation for the occupied position.');
+        } catch (UniqueConstraintViolationException $exception) {
+            self::assertNotNull($exception->getSQLState());
+            self::assertSame(7, $publicationCursorStore->load('orders'));
+            self::assertSame(0, $publicationCursorStore->load('billing'));
+        } finally {
+            $connection->rollBack();
+        }
     }
 
     /**
